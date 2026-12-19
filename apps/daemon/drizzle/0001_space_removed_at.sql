@@ -1,0 +1,1 @@
+ALTER TABLE `spaces` ADD `removed_at` integer;

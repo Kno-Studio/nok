@@ -60,7 +60,7 @@ describe("global memory", () => {
         const check = () => (idle >= n ? r() : setTimeout(check, 1));
         check();
       });
-    const id = threads.start("one");
+    const id = threads.start("one", "sp_1");
     await waitIdle(1);
     threads.send(id, "two");
     await waitIdle(2);

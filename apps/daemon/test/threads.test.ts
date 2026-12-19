@@ -31,10 +31,11 @@ function setup(adapter = createFakeAdapter(turn)) {
 describe("thread manager", () => {
   it("runs a turn: running, the user's message, agent events, then idle", async () => {
     const { threads, published, settled } = setup();
-    const threadId = threads.start("fix it");
+    const threadId = threads.start("fix it", "sp_1");
     await settled();
 
     expect(published.map((m) => (m.kind === "event" ? m.event.type : m.kind))).toEqual([
+      "thread_space",
       "thread_status",
       "message",
       "session_started",
@@ -42,14 +43,15 @@ describe("thread manager", () => {
       "done",
       "thread_status",
     ]);
-    expect(published[0]).toMatchObject({ threadId, status: "running" });
-    expect(published[1]).toMatchObject({ event: { role: "user", text: "fix it" } });
+    expect(published[0]).toMatchObject({ threadId, spaceId: "sp_1" });
+    expect(published[1]).toMatchObject({ threadId, status: "running" });
+    expect(published[2]).toMatchObject({ event: { role: "user", text: "fix it" } });
     expect(published.at(-1)).toMatchObject({ status: "idle", turnStartedAt: null });
   });
 
   it("resumes the provider session on the next turn", async () => {
     const { threads, adapter, settled, published } = setup();
-    const threadId = threads.start("first");
+    const threadId = threads.start("first", "sp_1");
     await settled();
     published.length = 0;
     threads.send(threadId, "second");
@@ -60,7 +62,7 @@ describe("thread manager", () => {
   it("refuses a second message while a turn runs, and interrupts on request", async () => {
     const adapter = createFakeAdapter([], { waitForAbort: true });
     const { threads, published, settled } = setup(adapter);
-    const threadId = threads.start("long task");
+    const threadId = threads.start("long task", "sp_1");
     expect(() => threads.send(threadId, "again")).toThrow(/still working/);
     threads.interrupt(threadId);
     await settled();
@@ -75,7 +77,7 @@ describe("thread manager", () => {
         { type: "done", reason: "failed" },
       ]),
     );
-    threads.start("x");
+    threads.start("x", "sp_1");
     await settled();
     expect(published.at(-1)).toMatchObject({ status: "failed" });
   });

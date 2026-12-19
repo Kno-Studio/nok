@@ -7,6 +7,8 @@ export interface ClaudeTurnArgs {
   /** Claude's session id from the previous turn; continues that conversation. */
   resumeSessionId?: string;
   model?: string;
+  /** Repos beside the working folder, each passed with --add-dir. */
+  addDirs?: string[];
   /** Added to Claude's system prompt (Nok's memory). */
   appendSystemPrompt?: string;
   /**
@@ -23,6 +25,7 @@ export interface ClaudeTurnArgs {
 export function buildClaudeArgs({
   resumeSessionId,
   model,
+  addDirs = [],
   appendSystemPrompt,
   mcpConfigPath,
 }: ClaudeTurnArgs = {}): string[] {
@@ -47,6 +50,7 @@ export function buildClaudeArgs({
     "--permission-mode",
     "default",
     ...permissions,
+    ...addDirs.flatMap((dir) => ["--add-dir", dir]),
     ...(resumeSessionId ? ["--resume", resumeSessionId] : []),
     ...(model ? ["--model", model] : []),
     ...(appendSystemPrompt ? ["--append-system-prompt", appendSystemPrompt] : []),

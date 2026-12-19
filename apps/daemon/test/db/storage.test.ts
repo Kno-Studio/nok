@@ -44,7 +44,7 @@ describe("storage", () => {
   it("keeps every thread and its transcript across a restart", async () => {
     const db = openDb(":memory:");
     const first = daemon(db);
-    const id = first.threads.start("fix it");
+    const id = first.threads.start("fix it", "sp_1");
     await first.until(() => first.status(id)?.status === "idle");
     const before = first.log.snapshot();
 
@@ -66,7 +66,7 @@ describe("storage", () => {
   it("never stores streaming deltas", async () => {
     const db = openDb(":memory:");
     const run = daemon(db);
-    const id = run.threads.start("fix it");
+    const id = run.threads.start("fix it", "sp_1");
     await run.until(() => run.status(id)?.status === "idle");
     const stored = createEventStore(db).load();
     expect(stored.some((p) => p.kind === "event" && p.event.type === "message_delta")).toBe(false);
@@ -76,7 +76,7 @@ describe("storage", () => {
   it("continues the Claude session after a restart", async () => {
     const db = openDb(":memory:");
     const first = daemon(db);
-    const id = first.threads.start("first");
+    const id = first.threads.start("first", "sp_1");
     await first.until(() => first.status(id)?.status === "idle");
 
     const second = daemon(db);
@@ -89,7 +89,7 @@ describe("storage", () => {
     const db = openDb(":memory:");
     const hanging = createFakeAdapter([], { waitForAbort: true });
     const first = daemon(db, hanging);
-    const id = first.threads.start("edit a.ts");
+    const id = first.threads.start("edit a.ts", "sp_1");
     await first.until(() => first.status(id)?.status === "running");
     // Fake an open approval, as if the turn were waiting on one when the daemon died.
     first.log.append({
@@ -116,5 +116,69 @@ describe("storage", () => {
     const path = join(mkdtempSync(join(tmpdir(), "nok-db-")), "nested", "nok.db");
     const db = openDb(path);
     expect(createEventStore(db).load()).toEqual([]);
+  });
+});
+
+describe("threads in spaces", () => {
+  it("records the thread's space, keeps it across a restart, and passes the space's repos", async () => {
+    const db = openDb(":memory:");
+    const repos = [{ name: "api", path: "/dev/api" }];
+    const log = createPushLog(createEventStore(db));
+    const adapter = createFakeAdapter([{ type: "done", reason: "completed" }]);
+    const threads = createThreadManager({
+      runTurn: adapter,
+      publish: (p) => log.append(p),
+      reposFor: (spaceId) => (spaceId === "sp_1" ? repos : []),
+    });
+    const id = threads.start("go", "sp_1");
+    expect(log.snapshot().pushes[0]).toMatchObject({
+      kind: "thread_space",
+      threadId: id,
+      spaceId: "sp_1",
+    });
+    await new Promise((r) => setTimeout(r, 5));
+    expect(adapter.inputs[0]?.repos).toEqual(repos);
+
+    const again = createFakeAdapter([{ type: "done", reason: "completed" }]);
+    const restarted = createThreadManager({
+      runTurn: again,
+      publish: () => {},
+      reposFor: (spaceId) => (spaceId === "sp_1" ? repos : []),
+    });
+    restarted.restore(createEventStore(db).load());
+    restarted.send(id, "more");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(again.inputs[0]?.repos).toEqual(repos);
+  });
+
+  it("gives threads from before spaces to the first space, once", () => {
+    const pushes: string[] = [];
+    const threads = createThreadManager({
+      runTurn: createFakeAdapter([]),
+      publish: (p) =>
+        pushes.push(p.kind === "thread_space" ? `${p.threadId}>${p.spaceId}` : p.kind),
+    });
+    threads.restore([
+      { kind: "thread_status", seq: 1, threadId: "th_old", status: "idle", turnStartedAt: null },
+    ]);
+    threads.adopt("sp_1");
+    threads.adopt("sp_2");
+    expect(pushes).toEqual(["th_old>sp_1"]);
+  });
+
+  it("fails the turn when its space was removed", async () => {
+    const pushes: ThreadPush[] = [];
+    let seq = 0;
+    const threads = createThreadManager({
+      runTurn: createFakeAdapter([]),
+      publish: (p) => pushes.push({ ...p, seq: ++seq } as ThreadPush),
+      reposFor: () => {
+        throw new Error("That space was removed.");
+      },
+    });
+    threads.start("go", "sp_gone");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(pushes.at(-1)).toMatchObject({ kind: "thread_status", status: "failed" });
+    expect(pushes.some((p) => p.kind === "event" && p.event.type === "error")).toBe(true);
   });
 });

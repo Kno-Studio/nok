@@ -2,29 +2,39 @@ import type { ServerMessage } from "@nok/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { createFakeAdapter } from "../src/adapters/fake.ts";
+import { openDb } from "../src/db/open.ts";
 import { createHandler } from "../src/handlers.ts";
 import { createHub } from "../src/hub.ts";
 import { createPushLog } from "../src/orchestrator/push-log.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
 import { type DaemonServer, startServer } from "../src/server.ts";
+import { createSpaceStore } from "../src/spaces/store.ts";
 
 let server: DaemonServer;
 
 beforeEach(async () => {
   const hub = createHub();
   const log = createPushLog();
+  const repo = (path: string) => ({ path, name: path.split("/").pop() ?? path, branch: "main" });
+  const spaces = createSpaceStore(openDb(":memory:"), {
+    inspect: async (path) => repo(path),
+    describe: async (path) => repo(path),
+  });
   const threads = createThreadManager({
     runTurn: createFakeAdapter([
       { type: "message", messageId: "m1", role: "assistant", text: "Hi." },
       { type: "done", reason: "completed" },
     ]),
     publish: (push) => hub.broadcast(log.append(push)),
+    reposFor: (spaceId) => spaces.repoPaths(spaceId).map((path) => repo(path)),
   });
   const handle = createHandler({
     threads,
-    repo: { path: "/repo", name: "repo" },
+    spaces,
     log,
     agentStatus: async () => ({ installed: true, version: "1.0.0", signedIn: true, message: null }),
+    suggestRepos: async () => [repo("/dev/suggested")],
+    broadcast: hub.broadcast,
   });
   server = await startServer({ port: 0, handle, hub });
 });
@@ -58,7 +68,7 @@ describe("daemon server", () => {
     expect(reply).toMatchObject({
       kind: "result",
       id: "1",
-      result: { protocolVersion: 1, repo: { name: "repo" } },
+      result: { protocolVersion: 2 },
     });
     ws.close();
   });
@@ -87,7 +97,22 @@ describe("daemon server", () => {
         if (msg.kind === "thread_status" && msg.status === "idle") resolve();
       });
     });
-    ws.send(JSON.stringify({ id: "s1", method: "thread.start", params: { prompt: "hello" } }));
+    ws.send(
+      JSON.stringify({
+        id: "c1",
+        method: "space.create",
+        params: { name: "FAE", repoPaths: ["/dev/api"] },
+      }),
+    );
+    const spaceId = await new Promise<string>((resolve) => {
+      ws.on("message", (raw) => {
+        const msg = JSON.parse(raw.toString()) as ServerMessage;
+        if (msg.kind === "result" && msg.id === "c1") resolve((msg.result as { id: string }).id);
+      });
+    });
+    ws.send(
+      JSON.stringify({ id: "s1", method: "thread.start", params: { spaceId, prompt: "hello" } }),
+    );
     await finished;
 
     expect(received.some((m) => m.kind === "result" && m.id === "s1")).toBe(true);

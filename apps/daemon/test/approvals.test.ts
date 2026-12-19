@@ -69,7 +69,7 @@ describe("approvals", () => {
   it("pauses the turn as waiting, then continues when allowed", async () => {
     const decisions: ApprovalDecision[] = [];
     const { threads, requested, settled, statuses, pushes } = setup(editTurn(decisions));
-    const threadId = threads.start("edit a.ts");
+    const threadId = threads.start("edit a.ts", "sp_1");
     const { approval } = await requested();
     expect(approval).toMatchObject({ toolName: "Edit", toolCallId: "c1", requestedAt: 1000 });
     expect(statuses()).toEqual(["running", "waiting"]);
@@ -93,7 +93,7 @@ describe("approvals", () => {
   it("tells the agent the user denied it", async () => {
     const decisions: ApprovalDecision[] = [];
     const { threads, requested, settled } = setup(editTurn(decisions));
-    const threadId = threads.start("edit a.ts");
+    const threadId = threads.start("edit a.ts", "sp_1");
     const { approval } = await requested();
     threads.approve(threadId, approval.id, "deny");
     await settled();
@@ -102,7 +102,7 @@ describe("approvals", () => {
 
   it("refuses a second answer and an unknown approval", async () => {
     const { threads, requested, settled } = setup(editTurn([]));
-    const threadId = threads.start("edit a.ts");
+    const threadId = threads.start("edit a.ts", "sp_1");
     const { approval } = await requested();
     threads.approve(threadId, approval.id, "allow");
     expect(() => threads.approve(threadId, approval.id, "deny")).toThrow(/already answered/);
@@ -113,7 +113,7 @@ describe("approvals", () => {
   it("denies pending approvals when the user presses Stop", async () => {
     const decisions: ApprovalDecision[] = [];
     const { threads, requested, settled, pushes } = setup(editTurn(decisions));
-    const threadId = threads.start("edit a.ts");
+    const threadId = threads.start("edit a.ts", "sp_1");
     const { approval } = await requested();
     threads.interrupt(threadId);
     await settled();
@@ -136,7 +136,7 @@ describe("approvals", () => {
       yield { type: "done", reason: "completed" } satisfies AgentEvent;
     };
     const { threads, settled, pushes } = setup(runTurn);
-    threads.start("go");
+    threads.start("go", "sp_1");
     await settled();
     await Promise.resolve();
     expect(decision).toEqual({ allow: false, message: "The turn ended before the user answered." });
@@ -147,7 +147,7 @@ describe("approvals", () => {
 
   it("is busy while waiting on an approval", async () => {
     const { threads, requested } = setup(editTurn([]));
-    const threadId = threads.start("edit a.ts");
+    const threadId = threads.start("edit a.ts", "sp_1");
     await requested();
     expect(() => threads.send(threadId, "and another thing")).toThrow(/still working/);
     threads.interrupt(threadId);
