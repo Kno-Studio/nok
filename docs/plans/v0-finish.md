@@ -57,6 +57,14 @@ Each milestone is one PR into `staging`. They're ordered so each one builds on t
 
 **Exit:** restart the daemon and every thread is still there, transcript included.
 
+**Decisions (M1, built):**
+- GLOBAL.md is read once when a thread starts and reused for every turn of that thread (the frozen snapshot rule). After a restart, restored threads take a fresh read.
+- The cap is 8 KB of UTF-8, cut on a character boundary; an empty file counts as absent.
+- `message_delta` pushes are never stored: they're dropped once the final message lands anyway. A turn cut off by a restart loses its half-streamed text, and the thread shows as failed.
+- `NOK_DB` overrides the database path (the replay dev config points it at a scratch file, so fake threads stay out of `~/.nok/nok.db`).
+- A thread left mid-turn gets, in order: its open approvals resolved as `ended`, an error row, `done: failed`, then status `failed`. These are stored like any other push, so recovery runs once.
+- `spaces` and `space_repos` exist from the first migration but stay empty until M2.
+
 ### M2 — Spaces: multi-repo workspaces
 `feat(contracts)`, `feat(daemon)`, `feat(web)`
 
