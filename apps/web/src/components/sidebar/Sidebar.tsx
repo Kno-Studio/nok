@@ -62,7 +62,8 @@ export function Sidebar({
           {profiles.map((profile, i) => (
             <div
               key={profile.id}
-              className="px-3"
+              // min-w-0: a long thread title must truncate, not widen the panel.
+              className="min-w-0 shrink-0 px-3"
               style={{ flexBasis: `${100 / profiles.length}%` }}
               aria-hidden={i !== profileIndex}
               inert={i !== profileIndex}

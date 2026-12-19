@@ -1,34 +1,14 @@
 import { cn } from "cn";
-import {
-  Bot,
-  FileText,
-  Globe,
-  ListChecks,
-  Pencil,
-  Search,
-  SquareTerminal,
-  Wrench,
-} from "lucide-react";
 import { useState } from "react";
 import type { ToolCallView } from "@/lib/thread-store";
-import { summarizeTool, type ToolKind } from "@/lib/tool-summary";
-
-const icons: Record<ToolKind, typeof FileText> = {
-  read: FileText,
-  edit: Pencil,
-  run: SquareTerminal,
-  search: Search,
-  web: Globe,
-  agent: Bot,
-  plan: ListChecks,
-  other: Wrench,
-};
+import { summarizeTool } from "@/lib/tool-summary";
+import { toolIcons } from "./toolIcons";
 
 /** One tool call as a flat row. Collapsed by default; click to see its output. */
 export function ToolRow({ call, repoPath }: { call: ToolCallView; repoPath?: string }) {
   const [open, setOpen] = useState(false);
   const summary = summarizeTool(call.name, call.input, call.result, repoPath);
-  const Icon = icons[summary.kind];
+  const Icon = toolIcons[summary.kind];
   const hasOutput = Boolean(call.result?.output.trim());
 
   return (

@@ -62,7 +62,12 @@ function Shell() {
         <ThreadHeader
           spaceName={activeSpace?.name ?? "No space"}
           threadTitle={thread?.title ?? "New thread"}
-          workingSince={thread?.status === "running" ? thread.turnStartedAt : null}
+          workingSince={
+            thread?.status === "running" || thread?.status === "waiting"
+              ? thread.turnStartedAt
+              : null
+          }
+          waiting={thread?.status === "waiting"}
           workbenchOpen={workbenchOpen}
           onToggleWorkbench={toggleWorkbench}
         />
@@ -77,6 +82,7 @@ function Shell() {
                 canSend={canSend}
                 onSend={daemon.sendMessage}
                 onStop={daemon.interrupt}
+                onAnswer={daemon.answerApproval}
               />
             ) : (
               <NewThread

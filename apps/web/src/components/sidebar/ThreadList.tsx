@@ -13,6 +13,15 @@ function ThreadStatusMark({ thread }: { thread: ThreadState }) {
       />
     );
   }
+  if (thread.status === "waiting") {
+    return (
+      <span
+        role="img"
+        aria-label="Needs approval"
+        className="box-border size-2 rounded-full border-[1.5px] border-ink"
+      />
+    );
+  }
   if (thread.status === "failed") {
     return <X aria-label="Failed" className="size-3 text-danger" strokeWidth={2} />;
   }
@@ -29,14 +38,12 @@ function ThreadRow({
   onOpen: () => void;
 }) {
   const elapsed = useElapsed(thread.status === "running" ? thread.turnStartedAt : null);
-  const meta =
-    thread.status === "running"
-      ? elapsed
-      : thread.status === "failed"
-        ? "failed"
-        : thread.unread
-          ? "done"
-          : "";
+  const meta = {
+    running: elapsed,
+    waiting: "approve",
+    failed: "failed",
+    idle: thread.unread ? "done" : "",
+  }[thread.status];
   return (
     <button
       type="button"
@@ -62,7 +69,9 @@ function ThreadRow({
         <span
           className={cn(
             "font-mono text-kbd",
-            thread.status === "failed" ? "text-danger" : "text-fg-subtle",
+            thread.status === "failed" && "text-danger",
+            thread.status === "waiting" && "text-ink",
+            (thread.status === "running" || thread.status === "idle") && "text-fg-subtle",
           )}
         >
           {meta}

@@ -11,6 +11,8 @@ interface ThreadHeaderProps {
   usage?: { plan: string; percentLeft: number };
   /** Set while a turn runs: shows "Claude is working · 1m 12s". */
   workingSince?: number | null;
+  /** The turn is paused on an approval. */
+  waiting?: boolean;
   workbenchOpen: boolean;
   onToggleWorkbench: () => void;
 }
@@ -20,6 +22,7 @@ export function ThreadHeader({
   threadTitle,
   usage,
   workingSince = null,
+  waiting = false,
   workbenchOpen,
   onToggleWorkbench,
 }: ThreadHeaderProps) {
@@ -33,9 +36,18 @@ export function ThreadHeader({
       </div>
       <div className="flex items-center gap-3.5">
         {elapsed && (
-          <span className="inline-flex items-center gap-1.5 text-xs text-fg-muted">
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-ink" />
-            Claude is working · <span className="font-mono">{elapsed}</span>
+          <span role="status" className="inline-flex items-center gap-1.5 text-xs text-fg-muted">
+            {waiting ? (
+              <span aria-hidden="true" className="size-2 rounded-full border-[1.5px] border-ink" />
+            ) : (
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-ink" />
+            )}
+            {waiting ? (
+              <span className="font-medium text-ink">Needs your approval</span>
+            ) : (
+              "Claude is working"
+            )}{" "}
+            · <span className="font-mono">{elapsed}</span>
           </span>
         )}
         {usage && <UsageMeter {...usage} />}
