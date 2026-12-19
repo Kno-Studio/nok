@@ -1,83 +1,91 @@
+import type { Space } from "@nok/contracts";
 import { Plus, Search, SlidersVertical } from "lucide-react";
 import type { ReactNode } from "react";
 import { NokMark } from "@/components/NokMark";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Profile } from "@/lib/demo";
-import { ProfileDots } from "./ProfileDots";
-import { ProfilePanel } from "./ProfilePanel";
 import { SidebarRow } from "./SidebarRow";
+import { SpaceRow } from "./SpaceRow";
 
 interface SidebarProps {
-  profiles: Profile[];
-  profileIndex: number;
-  onProfileChange: (index: number) => void;
+  /** null while the first list loads. */
+  spaces: Space[] | null;
   activeSpaceId: string | undefined;
   onSelectSpace: (spaceId: string) => void;
+  onNewSpace: () => void;
+  onRenameSpace: (space: Space, name: string) => void;
+  onEditRepos: (space: Space) => void;
+  onRemoveSpace: (space: Space) => void;
   onNewThread: () => void;
-  /** Shown under the current profile's spaces. */
+  /** The active space's threads; the empty note shows when this is missing. */
   threads?: ReactNode;
 }
 
 export function Sidebar({
-  profiles,
-  profileIndex,
-  onProfileChange,
+  spaces,
   activeSpaceId,
   onSelectSpace,
+  onNewSpace,
+  onRenameSpace,
+  onEditRepos,
+  onRemoveSpace,
   onNewThread,
   threads,
 }: SidebarProps) {
   return (
-    <aside className="relative isolate flex max-w-68 flex-[1_1_256px] flex-col px-3 pt-2.5 pb-3.5">
+    <aside className="relative isolate flex max-w-68 min-w-0 flex-[1_1_256px] flex-col px-3 pt-2.5 pb-3.5">
       <div className="flex h-8 items-center justify-between pr-1 pl-2.5">
         <div className="flex items-center gap-2">
           <NokMark />
           <span className="text-base font-semibold tracking-brand">nok</span>
         </div>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button variant="ghost" size="icon-sm" aria-label="New thread" onClick={onNewThread}>
-                <Plus className="size-3.75" strokeWidth={1.75} />
-              </Button>
-            }
-          />
-          <TooltipContent side="right">New thread</TooltipContent>
-        </Tooltip>
+        {spaces && spaces.length > 0 && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="New thread"
+                  onClick={onNewThread}
+                >
+                  <Plus className="size-3.75" strokeWidth={1.75} />
+                </Button>
+              }
+            />
+            <TooltipContent side="right">New thread</TooltipContent>
+          </Tooltip>
+        )}
       </div>
 
-      <div className="-mx-3 overflow-hidden">
-        <div
-          className="flex transition-transform duration-200 ease-nok"
-          style={{
-            width: `${profiles.length * 100}%`,
-            transform: `translateX(-${(profileIndex * 100) / profiles.length}%)`,
-          }}
-        >
-          {profiles.map((profile, i) => (
-            <div
-              key={profile.id}
-              // min-w-0: a long thread title must truncate, not widen the panel.
-              className="min-w-0 shrink-0 px-3"
-              style={{ flexBasis: `${100 / profiles.length}%` }}
-              aria-hidden={i !== profileIndex}
-              inert={i !== profileIndex}
-            >
-              <ProfilePanel
-                profile={profile}
-                activeSpaceId={activeSpaceId}
-                onSelectSpace={onSelectSpace}
-                threads={i === profileIndex ? threads : undefined}
-              />
-            </div>
-          ))}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex items-baseline justify-between px-2.5 pt-5.5 pb-2">
+          <span className="text-xs font-semibold text-ink">Spaces</span>
         </div>
+        <nav aria-label="Spaces" className="flex flex-col gap-px">
+          {spaces?.map((space) => (
+            <SpaceRow
+              key={space.id}
+              space={space}
+              active={space.id === activeSpaceId}
+              onSelect={() => onSelectSpace(space.id)}
+              onRename={(name) => onRenameSpace(space, name)}
+              onEditRepos={() => onEditRepos(space)}
+              onRemove={() => onRemoveSpace(space)}
+            />
+          ))}
+          <SidebarRow icon={<Plus />} label="New space" tone="muted" onClick={onNewSpace} />
+        </nav>
+        {spaces && spaces.length > 0 && (
+          <div className="flex flex-col gap-1.5 px-2.5 pt-6">
+            <span className="text-meta text-fg-subtle">Threads</span>
+            {threads ?? <p className="text-note text-fg-muted">No threads in this space yet.</p>}
+          </div>
+        )}
       </div>
 
-      <div className="mt-auto flex flex-col gap-px">
-        <ProfileDots profiles={profiles} activeIndex={profileIndex} onSelect={onProfileChange} />
+      <div className="flex flex-col gap-px pt-2">
         <SidebarRow icon={<Search />} label="Search" tone="nav" trailing={<Kbd>⌘K</Kbd>} />
         <SidebarRow
           icon={<SlidersVertical />}

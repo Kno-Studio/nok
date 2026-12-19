@@ -1,7 +1,11 @@
+import type { Space } from "@nok/contracts";
 import { useCallback, useState } from "react";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { ThreadList } from "@/components/sidebar/ThreadList";
+import { RemoveSpaceDialog } from "@/components/spaces/RemoveSpaceDialog";
+import { SpaceDialog } from "@/components/spaces/SpaceDialog";
 import { NewThread } from "@/components/thread/NewThread";
+import { RepoChip } from "@/components/thread/RepoChip";
 import { ShortcutHints } from "@/components/thread/ShortcutHints";
 import { ThreadHeader } from "@/components/thread/ThreadHeader";
 import { ThreadView } from "@/components/thread/ThreadView";
@@ -9,43 +13,53 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Workbench } from "@/components/workbench/Workbench";
 import { DaemonProvider, useDaemon } from "@/hooks/useDaemon";
 import { useShortcut } from "@/hooks/useShortcut";
-import { demoProfiles } from "@/lib/demo";
 
 const OFFLINE = "Can’t reach the Nok daemon. Run pnpm dev; this page reconnects by itself.";
 
+/** Which space dialog is open: none, a new space, or editing one. */
+type SpaceDialogState = { open: false } | { open: true; space?: Space };
+
 function Shell() {
   const daemon = useDaemon();
-  const [profileIndex, setProfileIndex] = useState(0);
-  const [activeSpaceId, setActiveSpaceId] = useState(demoProfiles[0]?.spaces[0]?.id);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [workbenchOpen, setWorkbenchOpen] = useState(false);
+  const [spaceDialog, setSpaceDialog] = useState<SpaceDialogState>({ open: false });
+  const [removing, setRemoving] = useState<Space | null>(null);
 
   const toggleSidebar = useCallback(() => setSidebarOpen((open) => !open), []);
   const toggleWorkbench = useCallback(() => setWorkbenchOpen((open) => !open), []);
   useShortcut("b", toggleSidebar);
   useShortcut("j", toggleWorkbench);
 
-  const activeSpace = demoProfiles
-    .flatMap((profile) => profile.spaces)
-    .find((space) => space.id === activeSpaceId);
+  const space = daemon.activeSpace;
   const thread = daemon.activeThreadId ? daemon.threads.byId[daemon.activeThreadId] : undefined;
-  const threadList = daemon.threads.order.flatMap((id) => daemon.threads.byId[id] ?? []);
+  const threadSpace = daemon.spaces?.find((s) => s.id === thread?.spaceId) ?? space;
+  const threadList = daemon.threads.order
+    .flatMap((id) => daemon.threads.byId[id] ?? [])
+    .filter((t) => t.spaceId === space?.id);
 
   const connected = daemon.status === "connected";
   const agentReady = daemon.agent === null || (daemon.agent.installed && daemon.agent.signedIn);
   const blocker =
     daemon.status === "offline" ? OFFLINE : !agentReady ? (daemon.agent?.message ?? null) : null;
   const canSend = connected && agentReady;
+  const editRepos = (s: Space) => setSpaceDialog({ open: true, space: s });
+  const repoChip = (s: Space | null) =>
+    s ? <RepoChip space={s} onEditRepos={() => editRepos(s)} /> : undefined;
 
   return (
     <div className="flex h-full bg-wash text-ink">
       {sidebarOpen && (
         <Sidebar
-          profiles={demoProfiles}
-          profileIndex={profileIndex}
-          onProfileChange={setProfileIndex}
-          activeSpaceId={activeSpaceId}
-          onSelectSpace={setActiveSpaceId}
+          spaces={daemon.spaces}
+          activeSpaceId={space?.id}
+          onSelectSpace={daemon.selectSpace}
+          onNewSpace={() => setSpaceDialog({ open: true })}
+          onRenameSpace={(s, name) => {
+            daemon.updateSpace({ spaceId: s.id, name }).catch(() => {});
+          }}
+          onEditRepos={editRepos}
+          onRemoveSpace={setRemoving}
           onNewThread={() => daemon.openThread(null)}
           threads={
             threadList.length > 0 ? (
@@ -60,7 +74,7 @@ function Shell() {
       )}
       <main className="relative flex min-w-0 flex-[999_1_560px] flex-col">
         <ThreadHeader
-          spaceName={activeSpace?.name ?? "No space"}
+          spaceName={threadSpace?.name ?? "No space"}
           threadTitle={thread?.title ?? "New thread"}
           workingSince={
             thread?.status === "running" || thread?.status === "waiting"
@@ -76,8 +90,8 @@ function Shell() {
             {thread ? (
               <ThreadView
                 thread={thread}
-                repoName={daemon.repo?.name}
-                repoPath={daemon.repo?.path}
+                repos={threadSpace?.repos ?? []}
+                repoChip={repoChip(threadSpace)}
                 notice={blocker ?? daemon.requestError}
                 canSend={canSend}
                 onSend={daemon.sendMessage}
@@ -87,15 +101,40 @@ function Shell() {
             ) : (
               <NewThread
                 notice={blocker ?? daemon.requestError}
-                repoLabel={daemon.repo?.name ?? "No repo"}
-                onSubmit={canSend ? daemon.startThread : undefined}
+                needsSpace={daemon.spaces !== null && daemon.spaces.length === 0}
+                onAddSpace={() => setSpaceDialog({ open: true })}
+                repoChip={repoChip(space)}
+                onSubmit={canSend && space ? daemon.startThread : undefined}
               />
             )}
           </div>
           {workbenchOpen && <Workbench />}
         </div>
-        {!thread && <ShortcutHints />}
+        {!thread && space && <ShortcutHints />}
       </main>
+
+      <SpaceDialog
+        open={spaceDialog.open}
+        space={spaceDialog.open ? spaceDialog.space : undefined}
+        onOpenChange={(open) => {
+          if (!open) setSpaceDialog({ open: false });
+        }}
+        inspectRepo={daemon.inspectRepo}
+        suggestRepos={daemon.suggestRepos}
+        onSave={(name, repoPaths) => {
+          const editing = spaceDialog.open ? spaceDialog.space : undefined;
+          return editing
+            ? daemon.updateSpace({ spaceId: editing.id, name, repoPaths })
+            : daemon.createSpace({ name, repoPaths });
+        }}
+      />
+      <RemoveSpaceDialog
+        space={removing}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null);
+        }}
+        onRemove={(s) => daemon.removeSpace(s.id)}
+      />
     </div>
   );
 }

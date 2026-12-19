@@ -1,4 +1,11 @@
-import type { AgentStatus, ApprovalDecision, RpcResult, ThreadPush } from "@nok/contracts";
+import type {
+  AgentStatus,
+  ApprovalDecision,
+  RepoInfo,
+  RpcParams,
+  Space,
+  ThreadPush,
+} from "@nok/contracts";
 import {
   createContext,
   type ReactNode,
@@ -19,16 +26,25 @@ import {
   type ThreadsState,
 } from "@/lib/thread-store";
 
-type Repo = RpcResult<"hello">["repo"];
+const ACTIVE_SPACE_KEY = "nok.activeSpace";
 
 interface DaemonContextValue {
   status: DaemonStatus;
-  repo: Repo | null;
   agent: AgentStatus | null;
+  /** null until the first list arrives. */
+  spaces: Space[] | null;
+  activeSpace: Space | null;
   threads: ThreadsState;
   activeThreadId: string | null;
   /** Last request that failed, as one line of copy. Cleared on the next action. */
   requestError: string | null;
+  selectSpace: (spaceId: string) => void;
+  /** Space requests reject with the daemon's message, for the dialog to show inline. */
+  createSpace: (params: RpcParams<"space.create">) => Promise<Space>;
+  updateSpace: (params: RpcParams<"space.update">) => Promise<Space>;
+  removeSpace: (spaceId: string) => void;
+  inspectRepo: (path: string) => Promise<RepoInfo>;
+  suggestRepos: () => Promise<RepoInfo[]>;
   openThread: (threadId: string | null) => void;
   startThread: (prompt: string) => void;
   sendMessage: (prompt: string) => void;
@@ -64,11 +80,16 @@ function reducer(state: ThreadsState, action: Action): ThreadsState {
   }
 }
 
-/** Owns the socket to the daemon and the client's view of every thread. */
+const offline = () => Promise.reject(new Error("Not connected to the Nok daemon."));
+
+/** Owns the socket to the daemon and the client's view of spaces and threads. */
 export function DaemonProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<DaemonStatus>("connecting");
-  const [repo, setRepo] = useState<Repo | null>(null);
   const [agent, setAgent] = useState<AgentStatus | null>(null);
+  const [spaces, setSpaces] = useState<Space[] | null>(null);
+  const [activeSpaceId, setActiveSpaceId] = useState<string | null>(() =>
+    localStorage.getItem(ACTIVE_SPACE_KEY),
+  );
   const [threads, dispatch] = useReducer(reducer, emptyThreads);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
@@ -85,6 +106,7 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
         if (buffer) buffer.push(msg);
         else dispatch({ type: "push", msg, active: activeRef.current });
       },
+      onSpaces: setSpaces,
       onConnect: (c) => {
         buffer = [];
         c.request("threads.snapshot", {}).then(
@@ -102,8 +124,8 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
             buffer = null;
           },
         );
-        c.request("hello", { client: "web" }).then(
-          (r) => setRepo(r.repo),
+        c.request("spaces.list", {}).then(
+          (r) => setSpaces(r.spaces),
           () => {},
         );
         c.request("agent.status", {}).then(setAgent, () => {});
@@ -111,6 +133,15 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
     });
     clientRef.current = client;
     return () => client.close();
+  }, []);
+
+  // A remembered space that no longer exists falls back to the first one.
+  const activeSpace = spaces?.find((s) => s.id === activeSpaceId) ?? spaces?.[0] ?? null;
+
+  const selectSpace = useCallback((spaceId: string) => {
+    setActiveSpaceId(spaceId);
+    localStorage.setItem(ACTIVE_SPACE_KEY, spaceId);
+    setActiveThreadId(null);
   }, []);
 
   const call = useCallback(<T,>(promise: Promise<T> | undefined, onOk?: (value: T) => void) => {
@@ -123,31 +154,48 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
     if (threadId) dispatch({ type: "read", threadId });
   }, []);
 
-  const value = useMemo<DaemonContextValue>(
-    () => ({
+  const value = useMemo<DaemonContextValue>(() => {
+    const client = () => clientRef.current;
+    return {
       status,
-      repo,
       agent,
+      spaces,
+      activeSpace,
       threads,
       activeThreadId,
       requestError,
+      selectSpace,
+      createSpace: (params) =>
+        (client()?.request("space.create", params) ?? offline()).then((space) => {
+          selectSpace(space.id);
+          return space;
+        }),
+      updateSpace: (params) => client()?.request("space.update", params) ?? offline(),
+      removeSpace: (spaceId) => call(client()?.request("space.remove", { spaceId })),
+      inspectRepo: (path) => client()?.request("repo.inspect", { path }) ?? offline(),
+      suggestRepos: () =>
+        (client()?.request("repos.suggest", {}) ?? offline()).then((r) => r.repos),
       openThread,
-      startThread: (prompt) =>
-        call(clientRef.current?.request("thread.start", { prompt }), (r) => openThread(r.threadId)),
+      startThread: (prompt) => {
+        if (!activeSpace) return;
+        call(client()?.request("thread.start", { spaceId: activeSpace.id, prompt }), (r) =>
+          openThread(r.threadId),
+        );
+      },
       sendMessage: (prompt) => {
         if (activeThreadId) {
-          call(clientRef.current?.request("thread.send", { threadId: activeThreadId, prompt }));
+          call(client()?.request("thread.send", { threadId: activeThreadId, prompt }));
         }
       },
       interrupt: () => {
         if (activeThreadId) {
-          call(clientRef.current?.request("thread.interrupt", { threadId: activeThreadId }));
+          call(client()?.request("thread.interrupt", { threadId: activeThreadId }));
         }
       },
       answerApproval: (approvalId, decision) => {
         if (activeThreadId) {
           call(
-            clientRef.current?.request("thread.approve", {
+            client()?.request("thread.approve", {
               threadId: activeThreadId,
               approvalId,
               decision,
@@ -155,9 +203,19 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
           );
         }
       },
-    }),
-    [status, repo, agent, threads, activeThreadId, requestError, openThread, call],
-  );
+    };
+  }, [
+    status,
+    agent,
+    spaces,
+    activeSpace,
+    threads,
+    activeThreadId,
+    requestError,
+    selectSpace,
+    openThread,
+    call,
+  ]);
 
   return <DaemonContext.Provider value={value}>{children}</DaemonContext.Provider>;
 }

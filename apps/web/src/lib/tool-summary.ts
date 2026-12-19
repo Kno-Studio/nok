@@ -24,10 +24,23 @@ const str = (input: unknown, key: string): string | undefined => {
   return undefined;
 };
 
-/** Shows paths relative to the repo; anything outside stays absolute. */
-export function relativePath(path: string, repoPath: string | undefined): string {
-  if (repoPath && path.startsWith(`${repoPath}/`)) return path.slice(repoPath.length + 1);
-  return path;
+/** The thread's repos, for showing paths: the first is the working folder. */
+export type RepoScope = readonly { name: string; path: string }[];
+
+/** The repo a path is in, if any. */
+export function repoOf(path: string, repos: RepoScope = []) {
+  return repos.find((r) => path.startsWith(`${r.path}/`));
+}
+
+/**
+ * Shows paths relative to their repo, prefixed with the repo's name when the space has several.
+ * Anything outside the repos stays absolute.
+ */
+export function relativePath(path: string, repos: RepoScope = []): string {
+  const repo = repoOf(path, repos);
+  if (!repo) return path;
+  const rel = path.slice(repo.path.length + 1);
+  return repos.length > 1 ? `${repo.name}/${rel}` : rel;
 }
 
 const lineCount = (text: string) => text.split("\n").filter((l) => l.trim()).length;
@@ -39,9 +52,9 @@ export function summarizeTool(
   name: string,
   input: unknown,
   result: Result | undefined,
-  repoPath?: string,
+  repos?: RepoScope,
 ): ToolSummary {
-  const path = relativePath(str(input, "file_path") ?? str(input, "path") ?? "", repoPath);
+  const path = relativePath(str(input, "file_path") ?? str(input, "path") ?? "", repos);
   let kind: ToolKind = "other";
   let label = name;
   let meta = "";
@@ -95,7 +108,7 @@ export function summarizeTool(
   }
 
   // Not run (pending, denied or stopped): say what it would do, not what it did.
-  const action = describeAction(name, input, repoPath);
+  const action = describeAction(name, input, repos);
   const request =
     name === "Read" || action.kind === "other" ? label : `${action.verb} ${clip(action.target)}`;
   if (!result) return { kind, label: request, meta: "", tone: "pending" };
@@ -127,8 +140,8 @@ function capped(lines: [string, string][]): [string, string][] {
 }
 
 /** An action waiting for approval, phrased as the request it is. */
-export function describeAction(name: string, input: unknown, repoPath?: string): ActionSummary {
-  const path = relativePath(str(input, "file_path") ?? str(input, "notebook_path") ?? "", repoPath);
+export function describeAction(name: string, input: unknown, repos?: RepoScope): ActionSummary {
+  const path = relativePath(str(input, "file_path") ?? str(input, "notebook_path") ?? "", repos);
   switch (name) {
     case "Bash": {
       const command = str(input, "command") ?? "";

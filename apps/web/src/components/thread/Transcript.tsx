@@ -1,6 +1,7 @@
 import type { ApprovalDecision } from "@nok/contracts";
 import { useLayoutEffect, useRef } from "react";
 import type { TranscriptItem } from "@/lib/thread-store";
+import type { RepoScope } from "@/lib/tool-summary";
 import { ApprovalRow } from "./ApprovalRow";
 import { Markdown } from "./Markdown";
 import { Notice } from "./Notice";
@@ -9,12 +10,11 @@ import { ToolRow } from "./ToolRow";
 /** The conversation: your messages, Claude's replies as they stream, and flat tool rows. */
 interface TranscriptProps {
   items: TranscriptItem[];
-  repoName?: string;
-  repoPath?: string;
+  repos?: RepoScope;
   onAnswer: (approvalId: string, decision: ApprovalDecision) => void;
 }
 
-export function Transcript({ items, repoName, repoPath, onAnswer }: TranscriptProps) {
+export function Transcript({ items, repos, onAnswer }: TranscriptProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
 
@@ -68,19 +68,13 @@ export function Transcript({ items, repoName, repoPath, onAnswer }: TranscriptPr
               return (
                 <div key={key} className="flex flex-col border-l-2 border-panel-line py-1 pl-3.5">
                   {item.calls.map((call) => (
-                    <ToolRow key={call.id} call={call} repoPath={repoPath} />
+                    <ToolRow key={call.id} call={call} repos={repos} />
                   ))}
                 </div>
               );
             case "approval":
               return (
-                <ApprovalRow
-                  key={key}
-                  approval={item.approval}
-                  repoName={repoName}
-                  repoPath={repoPath}
-                  onAnswer={onAnswer}
-                />
+                <ApprovalRow key={key} approval={item.approval} repos={repos} onAnswer={onAnswer} />
               );
             case "error":
               return (

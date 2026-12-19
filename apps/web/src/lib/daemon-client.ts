@@ -6,6 +6,7 @@ import {
   type RpcResult,
   rpcMethods,
   ServerMessage,
+  type Space,
   type ThreadPush,
 } from "@nok/contracts";
 
@@ -20,6 +21,8 @@ export interface DaemonClientOptions {
   onStatus: (status: DaemonStatus) => void;
   /** Daemon pushes about threads: agent events, status, approvals. */
   onPush: (msg: ThreadPush) => void;
+  /** The full space list, whenever any space changes. */
+  onSpaces?: (spaces: Space[]) => void;
   /** Called after each (re)connect, once the socket is open. */
   onConnect?: (client: DaemonClient) => void;
   url?: string;
@@ -43,6 +46,7 @@ function requestError(code: string, message: string): DaemonRequestError {
 export function connectDaemon({
   onStatus,
   onPush,
+  onSpaces,
   onConnect,
   url = import.meta.env.VITE_NOK_DAEMON_URL ?? DEFAULT_URL,
 }: DaemonClientOptions): DaemonClient {
@@ -91,6 +95,10 @@ export function connectDaemon({
     const parsed = ServerMessage.safeParse(data);
     if (!parsed.success) return;
     const msg = parsed.data;
+    if (msg.kind === "spaces_changed") {
+      onSpaces?.(msg.spaces);
+      return;
+    }
     if (msg.kind !== "result" && msg.kind !== "error") {
       onPush(msg);
       return;
