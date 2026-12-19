@@ -1,5 +1,19 @@
 import type { AgentEvent } from "@nok/contracts";
 
+/** An agent asking to do something that needs the user's OK. */
+export interface ApprovalRequest {
+  toolName: string;
+  input: unknown;
+  /** The tool call this is about, when the provider says. */
+  toolCallId: string | null;
+}
+
+export interface ApprovalDecision {
+  allow: boolean;
+  /** Told to the agent on deny. */
+  message?: string;
+}
+
 /** A turn's input. Grows with later milestones (repos, memory, permission mode). */
 export interface TurnInput {
   prompt: string;
@@ -7,6 +21,11 @@ export interface TurnInput {
   resumeSessionId?: string;
   /** Aborting ends the turn early; the adapter still finishes with a `done` event. */
   signal?: AbortSignal;
+  /**
+   * Asks the user to approve an action. Must resolve (never reject); a missing handler means
+   * the adapter denies anything that needs approval.
+   */
+  requestApproval?: (request: ApprovalRequest) => Promise<ApprovalDecision>;
 }
 
 /** What every provider adapter exposes: a turn in, normalised events out, always ending in `done`. */
