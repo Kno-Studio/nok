@@ -1,0 +1,20 @@
+{
+  "cliVersion": "2.1.347 (Claude Code)",
+  "args": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--include-partial-messages",
+    "--permission-mode",
+    "default",
+    "--permission-prompts",
+    "none",
+    "--resume",
+    "<session>",
+    "--model",
+    "sonnet"
+  ],
+  "exitCodes": [0, 0],
+  "recordedAt": "2026-12-19"
+}

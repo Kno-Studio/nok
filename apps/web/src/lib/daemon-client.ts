@@ -3,62 +3,120 @@ import {
   DAEMON_DEFAULT_PORT,
   type RpcMethod,
   type RpcParams,
+  type RpcResult,
+  rpcMethods,
   ServerMessage,
 } from "@nok/contracts";
 
 export type DaemonStatus = "connecting" | "connected" | "offline";
 
 export interface DaemonClient {
-  request: <M extends RpcMethod>(method: M, params: RpcParams<M>) => void;
+  request: <M extends RpcMethod>(method: M, params: RpcParams<M>) => Promise<RpcResult<M>>;
   close: () => void;
+}
+
+export interface DaemonClientOptions {
+  onStatus: (status: DaemonStatus) => void;
+  /** Daemon pushes: agent events and thread status. */
+  onPush: (msg: Extract<ServerMessage, { kind: "event" | "thread_status" }>) => void;
+  /** Called after each (re)connect, once the socket is open. */
+  onConnect?: (client: DaemonClient) => void;
+  url?: string;
 }
 
 const DEFAULT_URL = `ws://127.0.0.1:${DAEMON_DEFAULT_PORT}`;
 const MAX_BACKOFF_MS = 5000;
 
+export interface DaemonRequestError extends Error {
+  code: string;
+}
+
+function requestError(code: string, message: string): DaemonRequestError {
+  return Object.assign(new Error(message), { code });
+}
+
 /**
- * Keeps one socket to the daemon open, reconnecting with backoff, and says hello on each connect.
- * Typed against @nok/contracts; anything the daemon sends that fails the schema is dropped.
+ * One socket to the daemon, reconnecting with backoff. Requests return promises typed by
+ * @nok/contracts; results are validated against the method's schema.
  */
-export function connectDaemon(
-  onStatus: (status: DaemonStatus) => void,
-  url: string = import.meta.env.VITE_NOK_DAEMON_URL ?? DEFAULT_URL,
-): DaemonClient {
+export function connectDaemon({
+  onStatus,
+  onPush,
+  onConnect,
+  url = import.meta.env.VITE_NOK_DAEMON_URL ?? DEFAULT_URL,
+}: DaemonClientOptions): DaemonClient {
   let socket: WebSocket | undefined;
   let attempt = 0;
   let nextId = 1;
   let closed = false;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  const pending = new Map<
+    string,
+    { method: RpcMethod; resolve: (v: unknown) => void; reject: (e: Error) => void }
+  >();
 
-  const send = (req: ClientRequest) => {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(req));
+  const failPending = (reason: string) => {
+    for (const p of pending.values()) p.reject(requestError("offline", reason));
+    pending.clear();
   };
 
-  const request = <M extends RpcMethod>(method: M, params: RpcParams<M>) => {
-    send({ id: String(nextId++), method, params } as ClientRequest);
+  const client: DaemonClient = {
+    request(method, params) {
+      return new Promise((resolve, reject) => {
+        if (socket?.readyState !== WebSocket.OPEN) {
+          reject(requestError("offline", "Not connected to the Nok daemon."));
+          return;
+        }
+        const id = String(nextId++);
+        pending.set(id, { method, resolve: resolve as (v: unknown) => void, reject });
+        socket.send(JSON.stringify({ id, method, params } as ClientRequest));
+      });
+    },
+    close() {
+      closed = true;
+      clearTimeout(retryTimer);
+      failPending("Connection closed.");
+      socket?.close();
+    },
+  };
+
+  const onMessage = (raw: string) => {
+    let data: unknown;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    const parsed = ServerMessage.safeParse(data);
+    if (!parsed.success) return;
+    const msg = parsed.data;
+    if (msg.kind === "event" || msg.kind === "thread_status") {
+      onPush(msg);
+      return;
+    }
+    const entry = msg.id === null ? undefined : pending.get(msg.id);
+    if (!entry || msg.id === null) return;
+    pending.delete(msg.id);
+    if (msg.kind === "error") {
+      entry.reject(requestError(msg.error.code, msg.error.message));
+      return;
+    }
+    const result = rpcMethods[entry.method].result.safeParse(msg.result);
+    if (result.success) entry.resolve(result.data);
+    else entry.reject(requestError("bad_response", result.error.message));
   };
 
   const open = () => {
-    onStatus(attempt === 0 ? "connecting" : "offline");
+    if (attempt === 0) onStatus("connecting");
     socket = new WebSocket(url);
-
     socket.addEventListener("open", () => {
       attempt = 0;
-      request("hello", { client: "web" });
+      onStatus("connected");
+      onConnect?.(client);
     });
-
-    socket.addEventListener("message", (e) => {
-      let data: unknown;
-      try {
-        data = JSON.parse(String(e.data));
-      } catch {
-        return;
-      }
-      const parsed = ServerMessage.safeParse(data);
-      if (parsed.success && parsed.data.kind === "result") onStatus("connected");
-    });
-
+    socket.addEventListener("message", (e) => onMessage(String(e.data)));
     socket.addEventListener("close", () => {
+      failPending("Lost connection to the Nok daemon.");
       if (closed) return;
       onStatus("offline");
       const delay = Math.min(250 * 2 ** attempt, MAX_BACKOFF_MS);
@@ -68,13 +126,5 @@ export function connectDaemon(
   };
 
   open();
-
-  return {
-    request,
-    close: () => {
-      closed = true;
-      clearTimeout(retryTimer);
-      socket?.close();
-    },
-  };
+  return client;
 }

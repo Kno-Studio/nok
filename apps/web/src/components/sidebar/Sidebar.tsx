@@ -1,4 +1,5 @@
 import { Plus, Search, SlidersVertical } from "lucide-react";
+import type { ReactNode } from "react";
 import { FilmGrain } from "@/components/FilmGrain";
 import { NokMark } from "@/components/NokMark";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,9 @@ interface SidebarProps {
   onProfileChange: (index: number) => void;
   activeSpaceId: string | undefined;
   onSelectSpace: (spaceId: string) => void;
+  onNewThread: () => void;
+  /** Shown under the current profile's spaces. */
+  threads?: ReactNode;
 }
 
 export function Sidebar({
@@ -23,6 +27,8 @@ export function Sidebar({
   onProfileChange,
   activeSpaceId,
   onSelectSpace,
+  onNewThread,
+  threads,
 }: SidebarProps) {
   return (
     <aside className="relative isolate flex max-w-68 flex-[1_1_256px] flex-col px-3 pt-2.5 pb-3.5">
@@ -36,7 +42,7 @@ export function Sidebar({
         <Tooltip>
           <TooltipTrigger
             render={
-              <Button variant="ghost" size="icon-sm" aria-label="New thread">
+              <Button variant="ghost" size="icon-sm" aria-label="New thread" onClick={onNewThread}>
                 <Plus className="size-3.75" strokeWidth={1.75} />
               </Button>
             }
@@ -65,6 +71,7 @@ export function Sidebar({
                 profile={profile}
                 activeSpaceId={activeSpaceId}
                 onSelectSpace={onSelectSpace}
+                threads={i === profileIndex ? threads : undefined}
               />
             </div>
           ))}

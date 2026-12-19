@@ -28,6 +28,8 @@ const ToolCall = z.object({
   toolCallId: z.string(),
   name: z.string(),
   input: z.unknown(),
+  /** Set when a subagent made the call: the tool call that started that subagent. */
+  parentToolUseId: z.string().nullable(),
 });
 
 const ToolResult = z.object({
@@ -35,6 +37,8 @@ const ToolResult = z.object({
   toolCallId: z.string(),
   output: z.string(),
   isError: z.boolean(),
+  /** True when the call never ran because permission was refused. */
+  denied: z.boolean(),
 });
 
 const ApprovalRequest = z.object({

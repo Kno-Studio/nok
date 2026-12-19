@@ -1,0 +1,91 @@
+import { z } from "zod";
+
+/**
+ * The parts of Claude Code's stream-json output Nok reads. Objects are loose:
+ * extra fields pass through, and message types not listed here are ignored, so a
+ * CLI update that adds fields or events doesn't break the adapter.
+ */
+
+const ParentToolUseId = z.string().nullable().optional();
+
+export const InitMessage = z.looseObject({
+  type: z.literal("system"),
+  subtype: z.literal("init"),
+  session_id: z.string(),
+});
+
+export const PermissionDeniedMessage = z.looseObject({
+  type: z.literal("system"),
+  subtype: z.literal("permission_denied"),
+  tool_use_id: z.string(),
+});
+
+export const TextDeltaEvent = z.looseObject({
+  type: z.literal("stream_event"),
+  api_message_id: z.string(),
+  parent_tool_use_id: ParentToolUseId,
+  event: z.looseObject({
+    type: z.literal("content_block_delta"),
+    delta: z.looseObject({ type: z.literal("text_delta"), text: z.string() }),
+  }),
+});
+
+const TextBlock = z.looseObject({ type: z.literal("text"), text: z.string() });
+const ToolUseBlock = z.looseObject({
+  type: z.literal("tool_use"),
+  id: z.string(),
+  name: z.string(),
+  input: z.unknown(),
+});
+const OtherBlock = z.looseObject({ type: z.string() });
+
+export const AssistantMessage = z.looseObject({
+  type: z.literal("assistant"),
+  parent_tool_use_id: ParentToolUseId,
+  message: z.looseObject({
+    id: z.string(),
+    content: z.array(z.union([TextBlock, ToolUseBlock, OtherBlock])),
+  }),
+});
+
+const ToolResultBlock = z.looseObject({
+  type: z.literal("tool_result"),
+  tool_use_id: z.string(),
+  content: z.union([z.string(), z.array(z.looseObject({ type: z.string() }))]).optional(),
+  is_error: z.boolean().nullable().optional(),
+});
+
+export const UserMessage = z.looseObject({
+  type: z.literal("user"),
+  message: z.looseObject({
+    content: z.union([z.string(), z.array(z.union([ToolResultBlock, OtherBlock]))]),
+  }),
+  tool_result_meta: z
+    .array(
+      z.looseObject({
+        id: z.string(),
+        permission_decision: z.looseObject({ decision: z.string() }).optional(),
+      }),
+    )
+    .optional(),
+});
+
+export const ResultMessage = z.looseObject({
+  type: z.literal("result"),
+  subtype: z.string(),
+  is_error: z.boolean(),
+  result: z.string().optional(),
+  terminal_reason: z.string().optional(),
+  usage: z
+    .looseObject({
+      input_tokens: z.number().optional(),
+      cache_creation_input_tokens: z.number().optional(),
+      cache_read_input_tokens: z.number().optional(),
+      output_tokens: z.number().optional(),
+    })
+    .optional(),
+});
+
+export type AssistantMessage = z.infer<typeof AssistantMessage>;
+export type UserMessage = z.infer<typeof UserMessage>;
+export type ResultMessage = z.infer<typeof ResultMessage>;

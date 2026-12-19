@@ -1,22 +1,28 @@
-import { AgentEvent } from "@nok/contracts";
-import type { RunTurn } from "./types.ts";
+import type { AgentEvent } from "@nok/contracts";
+import type { RunTurn, TurnInput } from "./types.ts";
 
-/** Parses a recorded stream: one normalised event per line, blank lines ignored. */
-export function parseRecording(jsonl: string): AgentEvent[] {
-  return jsonl
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .map((line, i) => {
-      const result = AgentEvent.safeParse(JSON.parse(line));
-      if (!result.success) throw new Error(`Recording line ${i + 1}: ${result.error.message}`);
-      return result.data;
-    });
+export interface FakeAdapter extends RunTurn {
+  inputs: TurnInput[];
 }
 
-/** An adapter that replays a recording, so tests never call a real agent or spend quota. */
-export function createFakeAdapter(events: AgentEvent[]): RunTurn {
-  return async function* replay() {
+/**
+ * An adapter that replays normalised events, for orchestrator and server tests.
+ * With `waitForAbort`, it emits the events and then holds the turn open until aborted.
+ */
+export function createFakeAdapter(
+  events: AgentEvent[],
+  { waitForAbort = false }: { waitForAbort?: boolean } = {},
+): FakeAdapter {
+  const inputs: TurnInput[] = [];
+  async function* replay(input: TurnInput): AsyncGenerator<AgentEvent> {
+    inputs.push(input);
     for (const event of events) yield event;
-  };
+    if (!waitForAbort) return;
+    await new Promise<void>((resolve) => {
+      if (input.signal?.aborted) resolve();
+      input.signal?.addEventListener("abort", () => resolve(), { once: true });
+    });
+    yield { type: "done", reason: "interrupted" };
+  }
+  return Object.assign(replay, { inputs });
 }

@@ -61,6 +61,3 @@ export const demoStartItems: StartItem[] = [
   },
   { id: "s3", kind: "impact", label: "What breaks if I rename user.phone?", meta: "3 repos" },
 ];
-
-export const demoUsage = { plan: "Claude Max", percentLeft: 62 };
-export const demoRepoChip = "fae-crm-api +2";

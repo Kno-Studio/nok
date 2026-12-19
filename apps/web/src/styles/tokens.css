@@ -24,6 +24,8 @@
   --nok-on-ink: #ffffff;
   --nok-panel: #fafafa;
   --nok-panel-line: #ededef;
+  --nok-bubble: #f1f1f3;
+  --nok-code-bg: #f4f4f5;
 
   /* Sidebar wash: gradient across the first 640px, plus film grain. */
   --nok-wash-0: #f2f2f3;
@@ -71,6 +73,8 @@
     --nok-on-ink: #0a0a0a;
     --nok-panel: #111113;
     --nok-panel-line: #1f1f22;
+    --nok-bubble: #1c1c1f;
+    --nok-code-bg: #1c1c1f;
     --nok-wash-0: #151517;
     --nok-wash-1: #121214;
     --nok-wash-2: #0e0e10;

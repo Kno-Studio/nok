@@ -2,12 +2,15 @@ import { PanelRight, Slash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useElapsed } from "@/hooks/useElapsed";
 import { UsageMeter } from "./UsageMeter";
 
 interface ThreadHeaderProps {
   spaceName: string;
   threadTitle: string;
   usage?: { plan: string; percentLeft: number };
+  /** Set while a turn runs: shows "Claude is working · 1m 12s". */
+  workingSince?: number | null;
   workbenchOpen: boolean;
   onToggleWorkbench: () => void;
 }
@@ -16,9 +19,11 @@ export function ThreadHeader({
   spaceName,
   threadTitle,
   usage,
+  workingSince = null,
   workbenchOpen,
   onToggleWorkbench,
 }: ThreadHeaderProps) {
+  const elapsed = useElapsed(workingSince);
   return (
     <header className="flex h-13 items-center justify-between gap-4 pr-3.5 pl-5.5">
       <div className="flex min-w-0 items-center gap-1.5 text-sm">
@@ -27,6 +32,12 @@ export function ThreadHeader({
         <span className="truncate font-medium">{threadTitle}</span>
       </div>
       <div className="flex items-center gap-3.5">
+        {elapsed && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-fg-muted">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-ink" />
+            Claude is working · <span className="font-mono">{elapsed}</span>
+          </span>
+        )}
         {usage && <UsageMeter {...usage} />}
         <Tooltip>
           <TooltipTrigger

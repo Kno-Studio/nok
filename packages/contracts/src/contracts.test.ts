@@ -8,6 +8,7 @@ describe("AgentEvent", () => {
       toolCallId: "t1",
       name: "Read",
       input: { file_path: "README.md" },
+      parentToolUseId: null,
     });
     expect(event.type).toBe("tool_call");
   });
@@ -25,6 +26,24 @@ describe("ClientRequest", () => {
 
   it("rejects a request without an id", () => {
     expect(ClientRequest.safeParse({ method: "ping", params: {} }).success).toBe(false);
+  });
+});
+
+describe("thread RPCs", () => {
+  it("rejects an empty prompt", () => {
+    expect(
+      ClientRequest.safeParse({ id: "1", method: "thread.start", params: { prompt: "   " } })
+        .success,
+    ).toBe(false);
+  });
+
+  it("accepts thread.send", () => {
+    const req = ClientRequest.parse({
+      id: "2",
+      method: "thread.send",
+      params: { threadId: "th_1", prompt: "go on" },
+    });
+    expect(req.method).toBe("thread.send");
   });
 });
 

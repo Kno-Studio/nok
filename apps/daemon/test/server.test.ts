@@ -1,12 +1,29 @@
 import type { ServerMessage } from "@nok/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
+import { createFakeAdapter } from "../src/adapters/fake.ts";
+import { createHandler } from "../src/handlers.ts";
+import { createHub } from "../src/hub.ts";
+import { createThreadManager } from "../src/orchestrator/threads.ts";
 import { type DaemonServer, startServer } from "../src/server.ts";
 
 let server: DaemonServer;
 
 beforeEach(async () => {
-  server = await startServer({ port: 0 });
+  const hub = createHub();
+  const threads = createThreadManager({
+    runTurn: createFakeAdapter([
+      { type: "message", messageId: "m1", role: "assistant", text: "Hi." },
+      { type: "done", reason: "completed" },
+    ]),
+    publish: hub.broadcast,
+  });
+  const handle = createHandler({
+    threads,
+    repo: { path: "/repo", name: "repo" },
+    agentStatus: async () => ({ installed: true, version: "1.0.0", signedIn: true, message: null }),
+  });
+  server = await startServer({ port: 0, handle, hub });
 });
 
 afterEach(async () => {
@@ -35,7 +52,11 @@ describe("daemon server", () => {
       ws,
       JSON.stringify({ id: "1", method: "hello", params: { client: "test" } }),
     );
-    expect(reply).toMatchObject({ kind: "result", id: "1", result: { protocolVersion: 1 } });
+    expect(reply).toMatchObject({
+      kind: "result",
+      id: "1",
+      result: { protocolVersion: 1, repo: { name: "repo" } },
+    });
     ws.close();
   });
 
@@ -50,6 +71,37 @@ describe("daemon server", () => {
     const ws = await connect();
     const reply = await request(ws, JSON.stringify({ id: "7", method: "rm_rf", params: {} }));
     expect(reply).toMatchObject({ kind: "error", id: "7", error: { code: "bad_request" } });
+    ws.close();
+  });
+
+  it("starts a thread and pushes its events to the client", async () => {
+    const ws = await connect();
+    const received: ServerMessage[] = [];
+    const finished = new Promise<void>((resolve) => {
+      ws.on("message", (raw) => {
+        const msg = JSON.parse(raw.toString()) as ServerMessage;
+        received.push(msg);
+        if (msg.kind === "thread_status" && msg.status === "idle") resolve();
+      });
+    });
+    ws.send(JSON.stringify({ id: "s1", method: "thread.start", params: { prompt: "hello" } }));
+    await finished;
+
+    expect(received.some((m) => m.kind === "result" && m.id === "s1")).toBe(true);
+    const texts = received.flatMap((m) =>
+      m.kind === "event" && m.event.type === "message" ? [`${m.event.role}:${m.event.text}`] : [],
+    );
+    expect(texts).toEqual(["user:hello", "assistant:Hi."]);
+    ws.close();
+  });
+
+  it("answers not_found for an unknown thread", async () => {
+    const ws = await connect();
+    const reply = await request(
+      ws,
+      JSON.stringify({ id: "9", method: "thread.interrupt", params: { threadId: "nope" } }),
+    );
+    expect(reply).toMatchObject({ kind: "error", id: "9", error: { code: "not_found" } });
     ws.close();
   });
 

@@ -1,8 +1,10 @@
 import type { AddressInfo } from "node:net";
 import { ClientRequest, type ServerMessage } from "@nok/contracts";
 import { type WebSocket, WebSocketServer } from "ws";
-import { handleRequest } from "./handlers.ts";
+import type { Handler } from "./handlers.ts";
+import type { Hub } from "./hub.ts";
 import { isAllowedOrigin } from "./origin.ts";
+import { isRpcError } from "./rpc-error.ts";
 
 export interface DaemonServer {
   port: number;
@@ -12,13 +14,15 @@ export interface DaemonServer {
 export interface ServerOptions {
   port: number;
   host?: string;
+  handle: Handler;
+  hub: Hub;
 }
 
 function send(socket: WebSocket, msg: ServerMessage): void {
-  socket.send(JSON.stringify(msg));
+  if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(msg));
 }
 
-function onMessage(socket: WebSocket, raw: string): void {
+async function onMessage(socket: WebSocket, raw: string, handle: Handler): Promise<void> {
   let data: unknown;
   try {
     data = JSON.parse(raw);
@@ -44,18 +48,25 @@ function onMessage(socket: WebSocket, raw: string): void {
   }
 
   try {
-    send(socket, { kind: "result", id: parsed.data.id, result: handleRequest(parsed.data) });
+    send(socket, { kind: "result", id: parsed.data.id, result: await handle(parsed.data) });
   } catch (err) {
     send(socket, {
       kind: "error",
       id: parsed.data.id,
-      error: { code: "internal", message: err instanceof Error ? err.message : String(err) },
+      error: isRpcError(err)
+        ? { code: err.code, message: err.message }
+        : { code: "internal", message: err instanceof Error ? err.message : String(err) },
     });
   }
 }
 
 /** Starts the daemon's WebSocket server on localhost. Port 0 picks a free port. */
-export function startServer({ port, host = "127.0.0.1" }: ServerOptions): Promise<DaemonServer> {
+export function startServer({
+  port,
+  host = "127.0.0.1",
+  handle,
+  hub,
+}: ServerOptions): Promise<DaemonServer> {
   return new Promise((resolve, reject) => {
     const wss = new WebSocketServer({
       port,
@@ -64,7 +75,9 @@ export function startServer({ port, host = "127.0.0.1" }: ServerOptions): Promis
     });
 
     wss.on("connection", (socket) => {
-      socket.on("message", (raw) => onMessage(socket, raw.toString()));
+      const remove = hub.add((msg) => send(socket, msg));
+      socket.on("close", remove);
+      socket.on("message", (raw) => void onMessage(socket, raw.toString(), handle));
     });
 
     wss.once("error", reject);
