@@ -2,7 +2,12 @@ import type { Space } from "@nok/contracts";
 import { cn } from "cn";
 import { Folder, FolderGit2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { RowCount } from "./SidebarRow";
 
 interface SpaceRowProps {
@@ -87,7 +92,7 @@ export function SpaceRow({
           <RowCount value={space.repos.length} />
         </span>
       </button>
-      <Menu
+      <DropdownMenu
         open={menuOpen}
         onOpenChange={setMenuOpen}
         onOpenChangeComplete={(open) => {
@@ -97,7 +102,7 @@ export function SpaceRow({
           }
         }}
       >
-        <MenuTrigger
+        <DropdownMenuTrigger
           aria-label={`${space.name} options`}
           className={cn(
             "absolute top-1/2 right-1 flex size-6 -translate-y-1/2 items-center justify-center rounded-control text-fg-muted opacity-0 transition-opacity hover:bg-hover hover:text-ink focus-visible:opacity-100 group-hover:opacity-100",
@@ -105,23 +110,23 @@ export function SpaceRow({
           )}
         >
           <MoreHorizontal className="size-3.5" strokeWidth={1.75} />
-        </MenuTrigger>
-        <MenuContent align="end" finalFocus={() => !renameNext.current}>
-          <MenuItem
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" finalFocus={() => !renameNext.current}>
+          <DropdownMenuItem
             onClick={() => {
               renameNext.current = true;
             }}
           >
             <Pencil /> Rename
-          </MenuItem>
-          <MenuItem onClick={onEditRepos}>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onEditRepos}>
             <FolderGit2 /> Edit repos
-          </MenuItem>
-          <MenuItem onClick={onRemove}>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onRemove}>
             <Trash2 /> Remove
-          </MenuItem>
-        </MenuContent>
-      </Menu>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

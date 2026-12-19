@@ -17,10 +17,8 @@ export function RepoChip({ space, onEditRepos }: { space: Space; onEditRepos: ()
         {label}
         <ChevronDown aria-hidden="true" className="size-2.75 opacity-70" strokeWidth={2} />
       </PopoverTrigger>
-      <PopoverContent className="w-96">
-        <PopoverTitle className="px-2 pt-1 pb-0.5 text-meta text-fg-subtle">
-          Repos in {space.name}
-        </PopoverTitle>
+      <PopoverContent side="top" align="start" sideOffset={6} className="w-96">
+        <PopoverTitle className="px-2 pt-1 pb-0.5">Repos in {space.name}</PopoverTitle>
         <div className="flex flex-col">
           {space.repos.map((repo, i) => (
             <RepoLine

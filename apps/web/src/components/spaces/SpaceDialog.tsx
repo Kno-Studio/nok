@@ -3,7 +3,13 @@ import { Plus, X } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Notice } from "@/components/thread/Notice";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { RepoLine } from "./RepoLine";
 
@@ -108,7 +114,7 @@ export function SpaceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent showCloseButton={false}>
         <form onSubmit={save} className="flex flex-col gap-5">
           <DialogTitle>{space ? "Edit space" : "New space"}</DialogTitle>
 
@@ -218,12 +224,12 @@ export function SpaceDialog({
 
           {saveError && <Notice tone="danger">{saveError}</Notice>}
 
-          <div className="flex justify-end gap-1.5">
+          <DialogFooter>
             <DialogClose render={<Button type="button" variant="ghost" />}>Cancel</DialogClose>
             <Button type="submit" disabled={!canSave}>
               {space ? "Save" : "Create space"}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
