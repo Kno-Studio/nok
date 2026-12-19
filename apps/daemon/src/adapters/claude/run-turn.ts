@@ -92,6 +92,7 @@ export function createClaudeAdapter({
   return function runTurn({
     prompt,
     resumeSessionId,
+    systemPrompt,
     signal,
     requestApproval,
   }: TurnInput): AsyncIterable<AgentEvent> {
@@ -128,7 +129,12 @@ export function createClaudeAdapter({
       return queue;
     }
 
-    const args = buildClaudeArgs({ resumeSessionId, model, mcpConfigPath: turnMcp?.configPath });
+    const args = buildClaudeArgs({
+      resumeSessionId,
+      model,
+      appendSystemPrompt: systemPrompt,
+      mcpConfigPath: turnMcp?.configPath,
+    });
     const child = spawn(command, args, {
       cwd,
       env: turnMcp ? { ...process.env, ...APPROVAL_ENV } : process.env,

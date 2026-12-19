@@ -3,6 +3,7 @@ import type {
   AgentEvent,
   Approval,
   ApprovalDecision,
+  ThreadPush,
   ThreadStatus,
   UnsequencedPush,
 } from "@nok/contracts";
@@ -26,6 +27,8 @@ interface Thread {
   turnStartedAt: number | null;
   /** The provider's session id, so the next turn continues the same conversation. */
   sessionId?: string;
+  /** Memory snapshot taken when the thread started; the same for every turn. */
+  systemPrompt?: string;
   controller?: AbortController;
   pending: Map<string, PendingApproval>;
 }
@@ -33,9 +36,13 @@ interface Thread {
 export interface ThreadManagerOptions {
   runTurn: RunTurn;
   publish: (msg: UnsequencedPush) => void;
+  /** Reads Nok's memory when a thread starts (GLOBAL.md for now). */
+  readMemory?: () => string | undefined;
   newId?: () => string;
   now?: () => number;
 }
+
+export const RESTARTED_MESSAGE = "The daemon restarted during this turn.";
 
 const DENY_MESSAGES: Record<ResolvedBy, string> = {
   user: "The user denied this action.",
@@ -50,6 +57,7 @@ const DENY_MESSAGES: Record<ResolvedBy, string> = {
 export function createThreadManager({
   runTurn,
   publish,
+  readMemory = () => undefined,
   newId = () => randomUUID().slice(0, 8),
   now = Date.now,
 }: ThreadManagerOptions) {
@@ -125,6 +133,7 @@ export function createThreadManager({
       for await (const event of runTurn({
         prompt,
         resumeSessionId: thread.sessionId,
+        systemPrompt: thread.systemPrompt,
         signal: controller.signal,
         requestApproval: (request) => requestApproval(thread, request),
       })) {
@@ -152,12 +161,69 @@ export function createThreadManager({
     return thread;
   }
 
+  /** Rebuilds threads from their pushes; approvals still open come back as ids only. */
+  function replay(history: ThreadPush[]) {
+    const open = new Map<string, Set<string>>();
+    // Restored threads share one fresh snapshot; the old one went with the last run.
+    const memory = history.length > 0 ? readMemory() : undefined;
+    for (const push of history) {
+      let thread = threads.get(push.threadId);
+      if (!thread) {
+        thread = {
+          id: push.threadId,
+          status: "idle",
+          turnStartedAt: null,
+          systemPrompt: memory,
+          pending: new Map(),
+        };
+        threads.set(thread.id, thread);
+        open.set(thread.id, new Set());
+      }
+      const ids = open.get(thread.id) as Set<string>;
+      if (push.kind === "thread_status") {
+        thread.status = push.status;
+        thread.turnStartedAt = push.turnStartedAt;
+      } else if (push.kind === "event" && push.event.type === "session_started") {
+        thread.sessionId = push.event.sessionId;
+      } else if (push.kind === "approval_requested") {
+        ids.add(push.approval.id);
+      } else if (push.kind === "approval_resolved") {
+        ids.delete(push.approvalId);
+      }
+    }
+    return open;
+  }
+
   return {
+    /**
+     * Loads threads saved by an earlier daemon run. A turn can't outlive the daemon, so threads
+     * that were mid-turn end as failed, and their open approvals as ended.
+     */
+    restore(history: ThreadPush[]): void {
+      for (const [threadId, approvalIds] of replay(history)) {
+        const thread = get(threadId);
+        if (thread.status !== "running" && thread.status !== "waiting") continue;
+        for (const approvalId of approvalIds) {
+          publish({
+            kind: "approval_resolved",
+            threadId,
+            approvalId,
+            decision: "deny",
+            by: "ended",
+          });
+        }
+        publishEvent(thread, { type: "error", message: RESTARTED_MESSAGE });
+        publishEvent(thread, { type: "done", reason: "failed" });
+        thread.turnStartedAt = null;
+        setStatus(thread, "failed");
+      }
+    },
     start(prompt: string): string {
       const thread: Thread = {
         id: `th_${newId()}`,
         status: "idle",
         turnStartedAt: null,
+        systemPrompt: readMemory(),
         pending: new Map(),
       };
       threads.set(thread.id, thread);

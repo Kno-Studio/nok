@@ -9,18 +9,23 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "record:claude": "tsx scripts/record-claude.ts",
-    "record:approvals": "tsx scripts/record-approvals.ts"
+    "record:approvals": "tsx scripts/record-approvals.ts",
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "@nok/contracts": "workspace:*",
     "@vscode/ripgrep": "1.18.0",
+    "better-sqlite3": "13.2.0",
+    "drizzle-orm": "0.45.4",
     "ws": "8.23.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
     "@types/node": "26.6.12",
     "@types/ws": "8.18.2",
+    "drizzle-kit": "0.31.11",
     "tsx": "4.23.16",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
