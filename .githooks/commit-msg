@@ -1,0 +1,33 @@
+#!/bin/sh
+# Checks the commit message follows `type(scope): summary`. See CONTRIBUTING.md.
+# Skip once with `git commit --no-verify`.
+
+subject=$(grep -v '^#' "$1" | sed -n '1p')
+
+# Git's own messages: merges, reverts, and fixup/squash commits for autosquash.
+case "$subject" in
+  "Merge "* | "Revert \""* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
+esac
+
+types='feat|fix|refactor|perf|test|docs|style|build|ci|chore|revert'
+pattern="^($types)(\([a-z0-9][a-z0-9-]*\))?!?: [^ ].*[^.]$"
+
+if ! printf '%s\n' "$subject" | grep -Eq "$pattern"; then
+  cat >&2 <<MSG
+✗ Commit message doesn't match the format:
+
+    $subject
+
+  Expected: type(scope): summary
+  Types:    feat, fix, refactor, perf, test, docs, style, build, ci, chore, revert
+  Example:  feat(daemon): add approval bar
+  The summary has no trailing full stop. See CONTRIBUTING.md.
+MSG
+  exit 1
+fi
+
+length=$(printf '%s' "$subject" | wc -m | tr -d ' ')
+if [ "$length" -gt 72 ]; then
+  echo "✗ Commit summary is $length characters; keep it to 72." >&2
+  exit 1
+fi
