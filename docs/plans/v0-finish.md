@@ -103,6 +103,7 @@ Each milestone is one PR into `staging`. They're ordered so each one builds on t
 - The demo "Pick up or start from" list is hidden until M4 brings the real one.
 - Red stays off menus: Remove is ink, per the design rules.
 - The sidebar's gradient wash is removed on request (it was kept when the grain went); the app background is plain. `docs/design/README.md` says so.
+- The workbench is flat like the sidebar: no card, border or radius, full height. Sidebar, thread and workbench sit in a shadcn `resizable` group (react-resizable-panels). Limits: sidebar 208–360px (default 256), workbench 360–720px (default 470), thread at least 480px. Handles are invisible until hovered or dragged. Sizes are saved in localStorage per set of open panes.
 - UI primitives (dialog, dropdown menu, popover, input) come from the shadcn CLI on Base UI and are restyled with Nok tokens, like button and tooltip.
 
 ### M3 — Worktrees, Changes and commit

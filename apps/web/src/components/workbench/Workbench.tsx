@@ -1,16 +1,13 @@
-/** Right pane. Closed by default; opens on the first diff or with ⌘J. Only Changes in V0. */
+/** Right pane, flat like the sidebar. Closed by default; opens with ⌘J. Only Changes in V0. */
 export function Workbench() {
   return (
-    <section
-      aria-label="Workbench"
-      className="mr-3 mb-3 flex w-117.5 shrink-0 flex-col overflow-hidden rounded-panel border border-panel-line bg-panel"
-    >
-      <div role="tablist" className="flex h-11 items-center gap-0.5 px-2.5">
+    <section aria-label="Workbench" className="flex h-full min-w-0 flex-col">
+      <div role="tablist" className="flex h-13 items-center gap-0.5 px-3">
         <button
           type="button"
           role="tab"
           aria-selected="true"
-          className="inline-flex min-h-7.5 items-center rounded-row bg-surface px-2.5 text-note font-semibold shadow-xs"
+          className="inline-flex min-h-7.5 items-center rounded-row bg-hover px-2.5 text-note font-semibold"
         >
           Changes
         </button>

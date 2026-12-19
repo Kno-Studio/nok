@@ -34,7 +34,7 @@ export function Sidebar({
   threads,
 }: SidebarProps) {
   return (
-    <aside className="relative isolate flex max-w-68 min-w-0 flex-[1_1_256px] flex-col px-3 pt-2.5 pb-3.5">
+    <aside className="relative isolate flex h-full min-w-0 flex-col px-3 pt-2.5 pb-3.5">
       <div className="flex h-8 items-center justify-between pr-1 pl-2.5">
         <div className="flex items-center gap-2">
           <NokMark />

@@ -1,5 +1,6 @@
 import type { Space } from "@nok/contracts";
 import { useCallback, useState } from "react";
+import { useDefaultLayout } from "react-resizable-panels";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { ThreadList } from "@/components/sidebar/ThreadList";
 import { RemoveSpaceDialog } from "@/components/spaces/RemoveSpaceDialog";
@@ -9,12 +10,18 @@ import { RepoChip } from "@/components/thread/RepoChip";
 import { ShortcutHints } from "@/components/thread/ShortcutHints";
 import { ThreadHeader } from "@/components/thread/ThreadHeader";
 import { ThreadView } from "@/components/thread/ThreadView";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Workbench } from "@/components/workbench/Workbench";
 import { DaemonProvider, useDaemon } from "@/hooks/useDaemon";
 import { useShortcut } from "@/hooks/useShortcut";
 
 const OFFLINE = "Can’t reach the Nok daemon. Run pnpm dev; this page reconnects by itself.";
+
+/** Pane limits in pixels. Sizes are saved per set of open panes. */
+const SIDEBAR = { defaultSize: 256, minSize: 208, maxSize: 360 };
+const WORKBENCH = { defaultSize: 470, minSize: 360, maxSize: 720 };
+const MAIN_MIN = 480;
 
 /** Which space dialog is open: none, a new space, or editing one. */
 type SpaceDialogState = { open: false } | { open: true; space?: Space };
@@ -30,6 +37,10 @@ function Shell() {
   const toggleWorkbench = useCallback(() => setWorkbenchOpen((open) => !open), []);
   useShortcut("b", toggleSidebar);
   useShortcut("j", toggleWorkbench);
+  const panes = [sidebarOpen && "sidebar", "main", workbenchOpen && "workbench"].filter(
+    (id): id is string => typeof id === "string",
+  );
+  const layout = useDefaultLayout({ id: "nok.shell", panelIds: panes, storage: localStorage });
 
   const space = daemon.activeSpace;
   const opened = daemon.activeThreadId ? daemon.threads.byId[daemon.activeThreadId] : undefined;
@@ -50,70 +61,89 @@ function Shell() {
     s ? <RepoChip space={s} onEditRepos={() => editRepos(s)} /> : undefined;
 
   return (
-    <div className="flex h-full bg-background text-ink">
+    <ResizablePanelGroup
+      orientation="horizontal"
+      className="bg-background text-ink"
+      defaultLayout={layout.defaultLayout}
+      onLayoutChanged={layout.onLayoutChanged}
+    >
       {sidebarOpen && (
-        <Sidebar
-          spaces={daemon.spaces}
-          activeSpaceId={space?.id}
-          onSelectSpace={daemon.selectSpace}
-          onNewSpace={() => setSpaceDialog({ open: true })}
-          onRenameSpace={(s, name) => {
-            daemon.updateSpace({ spaceId: s.id, name }).catch(() => {});
-          }}
-          onEditRepos={editRepos}
-          onRemoveSpace={setRemoving}
-          onNewThread={() => daemon.openThread(null)}
-          threads={
-            threadList.length > 0 ? (
-              <ThreadList
-                threads={threadList}
-                activeThreadId={daemon.activeThreadId}
-                onOpen={daemon.openThread}
-              />
-            ) : undefined
-          }
-        />
+        <>
+          <ResizablePanel id="sidebar" groupResizeBehavior="preserve-pixel-size" {...SIDEBAR}>
+            <Sidebar
+              spaces={daemon.spaces}
+              activeSpaceId={space?.id}
+              onSelectSpace={daemon.selectSpace}
+              onNewSpace={() => setSpaceDialog({ open: true })}
+              onRenameSpace={(s, name) => {
+                daemon.updateSpace({ spaceId: s.id, name }).catch(() => {});
+              }}
+              onEditRepos={editRepos}
+              onRemoveSpace={setRemoving}
+              onNewThread={() => daemon.openThread(null)}
+              threads={
+                threadList.length > 0 ? (
+                  <ThreadList
+                    threads={threadList}
+                    activeThreadId={daemon.activeThreadId}
+                    onOpen={daemon.openThread}
+                  />
+                ) : undefined
+              }
+            />
+          </ResizablePanel>
+          <ResizableHandle />
+        </>
       )}
-      <main className="relative flex min-w-0 flex-[999_1_560px] flex-col">
-        <ThreadHeader
-          spaceName={(thread ? threadSpace : space)?.name ?? "No space"}
-          threadTitle={thread?.title ?? "New thread"}
-          workingSince={
-            thread?.status === "running" || thread?.status === "waiting"
-              ? thread.turnStartedAt
-              : null
-          }
-          waiting={thread?.status === "waiting"}
-          workbenchOpen={workbenchOpen}
-          onToggleWorkbench={toggleWorkbench}
-        />
-        <div className="relative flex min-h-0 flex-1">
-          <div className="relative min-w-0 flex-1">
-            {thread ? (
-              <ThreadView
-                thread={thread}
-                repos={threadSpace?.repos ?? []}
-                repoChip={repoChip(threadSpace)}
-                notice={blocker ?? daemon.requestError}
-                canSend={canSend}
-                onSend={daemon.sendMessage}
-                onStop={daemon.interrupt}
-                onAnswer={daemon.answerApproval}
-              />
-            ) : (
-              <NewThread
-                notice={blocker ?? daemon.requestError}
-                needsSpace={daemon.spaces !== null && daemon.spaces.length === 0}
-                onAddSpace={() => setSpaceDialog({ open: true })}
-                repoChip={repoChip(space)}
-                onSubmit={canSend && space ? daemon.startThread : undefined}
-              />
-            )}
+      <ResizablePanel id="main" minSize={MAIN_MIN}>
+        <main className="relative flex h-full min-w-0 flex-col">
+          <ThreadHeader
+            spaceName={(thread ? threadSpace : space)?.name ?? "No space"}
+            threadTitle={thread?.title ?? "New thread"}
+            workingSince={
+              thread?.status === "running" || thread?.status === "waiting"
+                ? thread.turnStartedAt
+                : null
+            }
+            waiting={thread?.status === "waiting"}
+            workbenchOpen={workbenchOpen}
+            onToggleWorkbench={toggleWorkbench}
+          />
+          <div className="relative flex min-h-0 flex-1">
+            <div className="relative min-w-0 flex-1">
+              {thread ? (
+                <ThreadView
+                  thread={thread}
+                  repos={threadSpace?.repos ?? []}
+                  repoChip={repoChip(threadSpace)}
+                  notice={blocker ?? daemon.requestError}
+                  canSend={canSend}
+                  onSend={daemon.sendMessage}
+                  onStop={daemon.interrupt}
+                  onAnswer={daemon.answerApproval}
+                />
+              ) : (
+                <NewThread
+                  notice={blocker ?? daemon.requestError}
+                  needsSpace={daemon.spaces !== null && daemon.spaces.length === 0}
+                  onAddSpace={() => setSpaceDialog({ open: true })}
+                  repoChip={repoChip(space)}
+                  onSubmit={canSend && space ? daemon.startThread : undefined}
+                />
+              )}
+            </div>
           </div>
-          {workbenchOpen && <Workbench />}
-        </div>
-        {!thread && space && <ShortcutHints />}
-      </main>
+          {!thread && space && <ShortcutHints />}
+        </main>
+      </ResizablePanel>
+      {workbenchOpen && (
+        <>
+          <ResizableHandle />
+          <ResizablePanel id="workbench" groupResizeBehavior="preserve-pixel-size" {...WORKBENCH}>
+            <Workbench />
+          </ResizablePanel>
+        </>
+      )}
 
       <SpaceDialog
         open={spaceDialog.open}
@@ -137,7 +167,7 @@ function Shell() {
         }}
         onRemove={(s) => daemon.removeSpace(s.id)}
       />
-    </div>
+    </ResizablePanelGroup>
   );
 }
 
