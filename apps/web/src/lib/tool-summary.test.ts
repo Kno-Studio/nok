@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { describeAction, summarizeTool } from "./tool-summary";
+import { describeAction, relativePath, summarizeTool } from "./tool-summary";
+
+const R = [{ name: "r", path: "/r" }];
 
 const ok = (output: string) => ({ output, isError: false, denied: false });
 
 describe("summarizeTool", () => {
   it("reads a file relative to the repo, with a line count", () => {
-    expect(summarizeTool("Read", { file_path: "/r/src/a.ts" }, ok("1\tx\n2\ty\n"), "/r")).toEqual({
+    expect(summarizeTool("Read", { file_path: "/r/src/a.ts" }, ok("1\tx\n2\ty\n"), R)).toEqual({
       kind: "read",
       label: "Read src/a.ts",
       meta: "2 lines",
@@ -18,7 +20,7 @@ describe("summarizeTool", () => {
       "Edit",
       { file_path: "/r/README.md" },
       { output: "no", isError: true, denied: true },
-      "/r",
+      R,
     );
     expect(s).toMatchObject({ label: "Edit README.md", meta: "denied", tone: "denied" });
   });
@@ -28,7 +30,7 @@ describe("summarizeTool", () => {
       label: "Run pnpm test",
       tone: "pending",
     });
-    expect(summarizeTool("Edit", { file_path: "/r/a.ts" }, undefined, "/r")).toMatchObject({
+    expect(summarizeTool("Edit", { file_path: "/r/a.ts" }, undefined, R)).toMatchObject({
       label: "Edit a.ts",
     });
   });
@@ -56,7 +58,7 @@ describe("describeAction", () => {
     const a = describeAction(
       "Edit",
       { file_path: "/r/README.md", old_string: "# Demo app", new_string: "# Hello Nok" },
-      "/r",
+      R,
     );
     expect(a).toEqual({
       kind: "edit",
@@ -71,12 +73,26 @@ describe("describeAction", () => {
 
   it("previews a new file and caps long content", () => {
     const content = Array.from({ length: 50 }, (_, i) => `line ${i}`).join("\n");
-    const a = describeAction("Write", { file_path: "/r/notes.txt", content }, "/r");
+    const a = describeAction("Write", { file_path: "/r/notes.txt", content }, R);
     expect(a.preview).toHaveLength(41);
     expect(a.preview?.at(-1)).toEqual([" ", "… 10 more lines"]);
   });
 
   it("falls back to the tool name", () => {
     expect(describeAction("mcp__x__y", {})).toMatchObject({ verb: "Use", target: "mcp__x__y" });
+  });
+});
+
+describe("relativePath", () => {
+  it("prefixes the repo name when the space has several repos", () => {
+    const repos = [
+      { name: "api", path: "/dev/api" },
+      { name: "web", path: "/dev/web" },
+    ];
+    expect(relativePath("/dev/web/src/a.ts", repos)).toBe("web/src/a.ts");
+    expect(relativePath("/dev/web/src/a.ts", [repos[1] as (typeof repos)[number]])).toBe(
+      "src/a.ts",
+    );
+    expect(relativePath("/etc/hosts", repos)).toBe("/etc/hosts");
   });
 });

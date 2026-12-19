@@ -1,5 +1,7 @@
 import type { ApprovalDecision } from "@nok/contracts";
+import type { ReactNode } from "react";
 import type { ThreadState } from "@/lib/thread-store";
+import type { RepoScope } from "@/lib/tool-summary";
 import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
 import { Notice } from "./Notice";
@@ -7,8 +9,8 @@ import { Transcript } from "./Transcript";
 
 interface ThreadViewProps {
   thread: ThreadState;
-  repoName: string | undefined;
-  repoPath: string | undefined;
+  repos: RepoScope;
+  repoChip?: ReactNode;
   notice: string | null;
   canSend: boolean;
   onSend: (text: string) => void;
@@ -19,8 +21,8 @@ interface ThreadViewProps {
 /** A thread in progress: transcript above, reply composer and its settings below. */
 export function ThreadView({
   thread,
-  repoName,
-  repoPath,
+  repos,
+  repoChip,
   notice,
   canSend,
   onSend,
@@ -29,12 +31,7 @@ export function ThreadView({
 }: ThreadViewProps) {
   return (
     <div className="flex h-full flex-col">
-      <Transcript
-        items={thread.items}
-        repoName={repoName}
-        repoPath={repoPath}
-        onAnswer={onAnswer}
-      />
+      <Transcript items={thread.items} repos={repos} onAnswer={onAnswer} />
       <div className="flex justify-center px-10 pt-3 pb-5.5">
         <div className="flex w-full max-w-3xl flex-col">
           {notice && (
@@ -50,7 +47,7 @@ export function ThreadView({
             onStop={onStop}
             onSubmit={canSend ? onSend : undefined}
           />
-          <ComposerOptions repoLabel={repoName} agentLabel="Claude" modeLabel="Supervised" />
+          <ComposerOptions repoChip={repoChip} agentLabel="Claude" modeLabel="Supervised" />
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import type { AgentEvent } from "@nok/contracts";
+import type { RepoRef } from "../mcp/types.ts";
 
 /** An agent asking to do something that needs the user's OK. */
 export interface ApprovalRequest {
@@ -17,6 +18,8 @@ export interface ApprovalDecision {
 /** A turn's input. Grows with later milestones (repos, memory, permission mode). */
 export interface TurnInput {
   prompt: string;
+  /** The thread's repos. The first is the working folder; the rest are added alongside it. */
+  repos: RepoRef[];
   /** The provider's session id from the previous turn, to continue that conversation. */
   resumeSessionId?: string;
   /** Extra system prompt for the turn: Nok's memory snapshot, taken when the thread started. */

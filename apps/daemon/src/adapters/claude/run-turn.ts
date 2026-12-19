@@ -1,8 +1,8 @@
 import { type ChildProcessWithoutNullStreams, spawn as nodeSpawn } from "node:child_process";
-import { basename } from "node:path";
 import type { AgentEvent } from "@nok/contracts";
 import { createAsyncQueue } from "../../lib/async-queue.ts";
 import type { McpHost } from "../../mcp/host.ts";
+import type { RepoRef } from "../../mcp/types.ts";
 import type { RunTurn, TurnInput } from "../types.ts";
 import { registerApproveTool } from "./approval-tool.ts";
 import { APPROVAL_ENV, buildClaudeArgs } from "./args.ts";
@@ -23,8 +23,6 @@ export type SpawnClaude = (
 ) => ClaudeProcess;
 
 export interface ClaudeAdapterOptions {
-  /** Folder Claude runs in. */
-  cwd: string;
   command?: string;
   model?: string;
   /** Injected in tests so no real process starts. */
@@ -45,11 +43,11 @@ interface TurnMcp {
 
 function setUpMcp(
   mcp: NonNullable<ClaudeAdapterOptions["mcp"]>,
-  cwd: string,
+  repos: RepoRef[],
   requestApproval: TurnInput["requestApproval"],
 ): TurnMcp {
   const registration = mcp.host.register({
-    repos: [{ name: basename(cwd), path: cwd }],
+    repos,
     registerTools: (server) =>
       registerApproveTool(server, (request) =>
         requestApproval
@@ -82,7 +80,6 @@ const defaultSpawn: SpawnClaude = (command, args, options) =>
  * credentials: the CLI uses whatever login the user set up.
  */
 export function createClaudeAdapter({
-  cwd,
   command = "claude",
   model,
   spawn = defaultSpawn,
@@ -91,6 +88,7 @@ export function createClaudeAdapter({
 }: ClaudeAdapterOptions): RunTurn {
   return function runTurn({
     prompt,
+    repos,
     resumeSessionId,
     systemPrompt,
     signal,
@@ -116,8 +114,18 @@ export function createClaudeAdapter({
       queue.end();
     };
 
+    const [workdir, ...others] = repos;
+    if (!workdir) {
+      finish([
+        { type: "error", message: claudeCopy.noRepos },
+        { type: "done", reason: "failed" },
+      ]);
+      return queue;
+    }
+    const cwd = workdir.path;
+
     try {
-      turnMcp = mcp ? setUpMcp(mcp, cwd, requestApproval) : undefined;
+      turnMcp = mcp ? setUpMcp(mcp, repos, requestApproval) : undefined;
     } catch (err) {
       finish([
         {
@@ -132,6 +140,7 @@ export function createClaudeAdapter({
     const args = buildClaudeArgs({
       resumeSessionId,
       model,
+      addDirs: others.map((r) => r.path),
       appendSystemPrompt: systemPrompt,
       mcpConfigPath: turnMcp?.configPath,
     });

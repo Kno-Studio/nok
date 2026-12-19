@@ -12,6 +12,7 @@ import type {
   RunTurn,
   ApprovalDecision as TurnDecision,
 } from "../adapters/types.ts";
+import type { RepoRef } from "../mcp/types.ts";
 import { rpcError } from "../rpc-error.ts";
 
 type ResolvedBy = "user" | "stopped" | "ended";
@@ -23,6 +24,8 @@ interface PendingApproval {
 
 interface Thread {
   id: string;
+  /** Unset only for threads from before spaces existed, until a space adopts them. */
+  spaceId?: string;
   status: ThreadStatus;
   turnStartedAt: number | null;
   /** The provider's session id, so the next turn continues the same conversation. */
@@ -36,6 +39,8 @@ interface Thread {
 export interface ThreadManagerOptions {
   runTurn: RunTurn;
   publish: (msg: UnsequencedPush) => void;
+  /** The space's repos, looked up at each turn. Throws when the space is gone. */
+  reposFor?: (spaceId: string) => RepoRef[];
   /** Reads Nok's memory when a thread starts (GLOBAL.md for now). */
   readMemory?: () => string | undefined;
   newId?: () => string;
@@ -58,6 +63,7 @@ export function createThreadManager({
   runTurn,
   publish,
   readMemory = () => undefined,
+  reposFor = () => [],
   newId = () => randomUUID().slice(0, 8),
   now = Date.now,
 }: ThreadManagerOptions) {
@@ -130,8 +136,10 @@ export function createThreadManager({
 
     let reason: "completed" | "interrupted" | "failed" = "failed";
     try {
+      const repos = thread.spaceId ? reposFor(thread.spaceId) : [];
       for await (const event of runTurn({
         prompt,
+        repos,
         resumeSessionId: thread.sessionId,
         systemPrompt: thread.systemPrompt,
         signal: controller.signal,
@@ -180,7 +188,9 @@ export function createThreadManager({
         open.set(thread.id, new Set());
       }
       const ids = open.get(thread.id) as Set<string>;
-      if (push.kind === "thread_status") {
+      if (push.kind === "thread_space") {
+        thread.spaceId = push.spaceId;
+      } else if (push.kind === "thread_status") {
         thread.status = push.status;
         thread.turnStartedAt = push.turnStartedAt;
       } else if (push.kind === "event" && push.event.type === "session_started") {
@@ -218,15 +228,25 @@ export function createThreadManager({
         setStatus(thread, "failed");
       }
     },
-    start(prompt: string): string {
+    /** Gives threads from before spaces existed to this space. */
+    adopt(spaceId: string): void {
+      for (const thread of threads.values()) {
+        if (thread.spaceId) continue;
+        thread.spaceId = spaceId;
+        publish({ kind: "thread_space", threadId: thread.id, spaceId });
+      }
+    },
+    start(prompt: string, spaceId: string): string {
       const thread: Thread = {
         id: `th_${newId()}`,
+        spaceId,
         status: "idle",
         turnStartedAt: null,
         systemPrompt: readMemory(),
         pending: new Map(),
       };
       threads.set(thread.id, thread);
+      publish({ kind: "thread_space", threadId: thread.id, spaceId });
       void runInThread(thread, prompt);
       return thread.id;
     },

@@ -2,13 +2,12 @@ import type { Approval, ApprovalDecision } from "@nok/contracts";
 import { cn } from "cn";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { describeAction } from "@/lib/tool-summary";
+import { describeAction, type RepoScope, repoOf } from "@/lib/tool-summary";
 import { toolIcons } from "./toolIcons";
 
 interface ApprovalRowProps {
   approval: Approval;
-  repoName?: string;
-  repoPath?: string;
+  repos?: RepoScope;
   onAnswer: (approvalId: string, decision: ApprovalDecision) => void;
 }
 
@@ -16,8 +15,12 @@ interface ApprovalRowProps {
  * The agent is paused until you answer. A solid ink bar, the action as code, Allow / Deny.
  * "Always" waits for V1: Claude's prompt tool can't save a rule.
  */
-export function ApprovalRow({ approval, repoName, repoPath, onAnswer }: ApprovalRowProps) {
-  const action = describeAction(approval.toolName, approval.input, repoPath);
+export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
+  const action = describeAction(approval.toolName, approval.input, repos);
+  const input = approval.input as Record<string, unknown> | null;
+  const filePath = typeof input?.file_path === "string" ? input.file_path : "";
+  // With one repo the name says nothing new; with several the path already starts with it.
+  const repoName = repos?.length === 1 ? repoOf(filePath, repos)?.name : undefined;
   const Icon = toolIcons[action.kind];
   const [answered, setAnswered] = useState(false);
   const answer = (decision: ApprovalDecision) => {

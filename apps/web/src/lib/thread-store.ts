@@ -25,6 +25,8 @@ export type TranscriptItem =
 
 export interface ThreadState {
   id: string;
+  /** The space it runs in; null for a thread from before spaces, until one adopts it. */
+  spaceId: string | null;
   title: string;
   status: ThreadStatus;
   turnStartedAt: number | null;
@@ -45,6 +47,7 @@ export const emptyThreads: ThreadsState = { order: [], byId: {}, seq: 0 };
 function newThread(id: string): ThreadState {
   return {
     id,
+    spaceId: null,
     title: "New thread",
     status: "running",
     turnStartedAt: null,
@@ -186,6 +189,8 @@ function applyToThread(
   switch (msg.kind) {
     case "event":
       return applyEvent(thread, msg.event);
+    case "thread_space":
+      return { ...thread, spaceId: msg.spaceId };
     case "thread_status":
       return {
         ...thread,

@@ -104,17 +104,6 @@
   --radius-xl: 10px;
 }
 
-/* The app background: a grey wash across the first 640px (sidebar side). */
-@utility bg-wash {
-  background: linear-gradient(
-    90deg,
-    var(--nok-wash-0) 0px,
-    var(--nok-wash-1) 210px,
-    var(--nok-wash-2) 380px,
-    var(--nok-wash-3) 640px
-  );
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;

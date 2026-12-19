@@ -9,36 +9,41 @@ import { createMcpHost, MCP_PATH } from "./mcp/host.ts";
 import { readGlobalMemory } from "./memory/global.ts";
 import { createPushLog } from "./orchestrator/push-log.ts";
 import { createThreadManager } from "./orchestrator/threads.ts";
-import { resolveRepo } from "./repo.ts";
 import { startServer } from "./server.ts";
+import { labelRepos } from "./spaces/labels.ts";
+import { createSpaceStore } from "./spaces/store.ts";
+import { suggestRepos } from "./spaces/suggest.ts";
 
 const port = Number(process.env.NOK_PORT ?? DAEMON_DEFAULT_PORT);
-const repo = resolveRepo();
+const db = openDb();
 const hub = createHub();
-const log = createPushLog(createEventStore(openDb()));
+const log = createPushLog(createEventStore(db));
+const spaces = createSpaceStore(db);
 const mcp = createMcpHost();
 let mcpUrl = "";
 const threads = createThreadManager({
   runTurn: createClaudeAdapter({
-    cwd: repo.path,
     // Points at a claude binary outside PATH (or a replay script in development).
     command: process.env.NOK_CLAUDE_COMMAND,
     mcp: { host: mcp, url: () => mcpUrl },
   }),
   publish: (push) => hub.broadcast(log.append(push)),
+  reposFor: (spaceId) => labelRepos(spaces.repoPaths(spaceId)),
   readMemory: () => readGlobalMemory(),
 });
 threads.restore(log.snapshot().pushes);
 const handle = createHandler({
   threads,
-  repo,
+  spaces,
   log,
   agentStatus: () => detectClaude(undefined, process.env.NOK_CLAUDE_COMMAND),
+  suggestRepos: () => suggestRepos(),
+  broadcast: hub.broadcast,
 });
 
 const server = await startServer({ port, handle, hub, mcp });
 mcpUrl = `http://127.0.0.1:${server.port}${MCP_PATH}`;
-console.log(`${PRODUCT_NAME} daemon listening on ws://127.0.0.1:${server.port}, repo ${repo.path}`);
+console.log(`${PRODUCT_NAME} daemon listening on ws://127.0.0.1:${server.port}`);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {

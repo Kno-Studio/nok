@@ -32,6 +32,17 @@ const approval: Approval = {
 };
 
 describe("thread store", () => {
+  it("records the thread's space", () => {
+    const stamp = sequencer();
+    const state = applyPush(
+      emptyThreads,
+      stamp({ kind: "thread_space", threadId: "t1", spaceId: "sp_1" }),
+      "t1",
+    );
+    expect(state.byId.t1?.spaceId).toBe("sp_1");
+    expect(run([{ type: "done", reason: "completed" }]).byId.t1?.spaceId).toBeNull();
+  });
+
   it("titles the thread from the first user message", () => {
     const state = run([
       { type: "message", messageId: "u1", role: "user", text: "Fix login\nmore detail" },

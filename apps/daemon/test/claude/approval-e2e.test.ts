@@ -88,11 +88,11 @@ function setup(fixture: string, raw: { tool_use_id: string }) {
   const pushes: UnsequencedPush[] = [];
   const threads = createThreadManager({
     runTurn: createClaudeAdapter({
-      cwd: "/tmp/nok-fixture-repo",
       spawn: replayingClaude(fixture, raw, seen),
       mcp: { host: mcp, url: () => `http://127.0.0.1:${server.port}/mcp`, configDir },
     }),
     publish: (p) => pushes.push(p),
+    reposFor: () => [{ name: "nok-fixture-repo", path: "/tmp/nok-fixture-repo" }],
   });
   const waitFor = <K extends UnsequencedPush["kind"]>(
     kind: K,
@@ -114,7 +114,7 @@ function setup(fixture: string, raw: { tool_use_id: string }) {
 describe("approvals end to end (fake claude, real MCP over HTTP)", () => {
   it("allows the recorded edit and the turn completes", async () => {
     const { threads, seen, waitFor, pushes } = setup("approve-allow-edit.jsonl", allowRequest);
-    const threadId = threads.start("Change the README title");
+    const threadId = threads.start("Change the README title", "sp_1");
     const { approval } = await waitFor("approval_requested");
     expect(approval).toMatchObject({
       toolName: "Edit",
@@ -141,7 +141,7 @@ describe("approvals end to end (fake claude, real MCP over HTTP)", () => {
 
   it("denies the recorded write and tells Claude why", async () => {
     const { threads, seen, waitFor } = setup("approve-deny-write.jsonl", denyRequest);
-    const threadId = threads.start("Create notes.txt");
+    const threadId = threads.start("Create notes.txt", "sp_1");
     const { approval } = await waitFor("approval_requested");
     threads.approve(threadId, approval.id, "deny");
     await waitFor("thread_status", (p) => p.status === "idle");
