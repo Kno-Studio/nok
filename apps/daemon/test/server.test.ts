@@ -4,6 +4,7 @@ import WebSocket from "ws";
 import { createFakeAdapter } from "../src/adapters/fake.ts";
 import { createHandler } from "../src/handlers.ts";
 import { createHub } from "../src/hub.ts";
+import { createPushLog } from "../src/orchestrator/push-log.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
 import { type DaemonServer, startServer } from "../src/server.ts";
 
@@ -11,16 +12,18 @@ let server: DaemonServer;
 
 beforeEach(async () => {
   const hub = createHub();
+  const log = createPushLog();
   const threads = createThreadManager({
     runTurn: createFakeAdapter([
       { type: "message", messageId: "m1", role: "assistant", text: "Hi." },
       { type: "done", reason: "completed" },
     ]),
-    publish: hub.broadcast,
+    publish: (push) => hub.broadcast(log.append(push)),
   });
   const handle = createHandler({
     threads,
     repo: { path: "/repo", name: "repo" },
+    log,
     agentStatus: async () => ({ installed: true, version: "1.0.0", signedIn: true, message: null }),
   });
   server = await startServer({ port: 0, handle, hub });

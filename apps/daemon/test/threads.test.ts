@@ -1,4 +1,4 @@
-import type { AgentEvent, ServerMessage } from "@nok/contracts";
+import type { AgentEvent, UnsequencedPush as ServerMessage } from "@nok/contracts";
 import { describe, expect, it } from "vitest";
 import { createFakeAdapter } from "../src/adapters/fake.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";

@@ -1,4 +1,5 @@
 import { type AgentStatus, type ClientRequest, PROTOCOL_VERSION } from "@nok/contracts";
+import type { PushLog } from "./orchestrator/push-log.ts";
 import type { ThreadManager } from "./orchestrator/threads.ts";
 import { DAEMON_VERSION } from "./version.ts";
 
@@ -6,10 +7,11 @@ export interface HandlerDeps {
   threads: ThreadManager;
   repo: { path: string; name: string };
   agentStatus: () => Promise<AgentStatus>;
+  log: PushLog;
 }
 
 /** Runs one validated request and returns its result. Throws RpcError for expected failures. */
-export function createHandler({ threads, repo, agentStatus }: HandlerDeps) {
+export function createHandler({ threads, repo, agentStatus, log }: HandlerDeps) {
   return async function handle(req: ClientRequest): Promise<unknown> {
     switch (req.method) {
       case "ping":
@@ -26,6 +28,11 @@ export function createHandler({ threads, repo, agentStatus }: HandlerDeps) {
       case "thread.interrupt":
         threads.interrupt(req.params.threadId);
         return { ok: true };
+      case "thread.approve":
+        threads.approve(req.params.threadId, req.params.approvalId, req.params.decision);
+        return { ok: true };
+      case "threads.snapshot":
+        return log.snapshot();
     }
   };
 }
