@@ -1,0 +1,235 @@
+# V0 finish plan
+
+Status on 2026-12-20, after PR #2 (approvals and the Nok MCP server).
+
+V0 exit test (from `docs/architecture.md`): **fix a real bug across two repos from Nok.**
+V0 gate: provider terms checked before going further.
+
+## Where V0 stands
+
+| V0 item | State |
+| --- | --- |
+| Monorepo: daemon, web, contracts | Done |
+| Daemon WebSocket server, Claude Code adapter | Done |
+| Thread view, streaming transcript, tool rows, Allow / Deny | Done |
+| Nok MCP server: `nok_search`, `nok_repo_map` | Done |
+| Git worktree per thread, diff view, commit | **Not started** |
+| Workspace = list of repo paths, passed with `--add-dir` | **Not started** (one repo from `$NOK_REPO` / cwd) |
+| `~/.nok/memory/GLOBAL.md` via `--append-system-prompt` | **Not started** (path helper only) |
+| SQLite + Drizzle storage | **Not started** (threads live in memory; a restart loses them) |
+| CI: typecheck, lint, tests, replay tests on every PR | **Not started** |
+| Designs listed as V0: Setup, Add space, thread states, usage limit, plan, dark mode | Partly (thread states, dark mode) |
+
+## What the UI shows that isn't real yet
+
+- **Sidebar:**
+  - Spaces and profiles come from `lib/demo.ts`. The profile swipe and dots go against "Not in V0: profiles".
+  - Search (⌘K) and Settings (⌘,) are buttons that do nothing; both are V1.
+- **Start screen:** "Pick up or start from" is demo data.
+- **Composer:**
+  - The paperclip does nothing.
+  - The repo, agent and mode chips show a chevron but open nothing.
+- **Header:** the usage meter exists but isn't shown, and it has no data.
+- **Workbench:** a placeholder for Changes.
+- **Missing states:** no loading state on first connect, and no paused (usage limit) state.
+
+**V0 UI rule: every visible control works, or it isn't shown.**
+
+## Milestones
+
+Each milestone is one PR into `staging`. They're ordered so each one builds on the last.
+
+### M1 — Foundations: CI, global memory, storage
+`ci(repo)`, `feat(memory)`, `feat(daemon)`
+
+1. **CI.** Add `.github/workflows/ci.yml`: pnpm install (frozen), then typecheck, lint and test on every PR and on pushes to `staging` and `main`. No model calls: the replay tests already use fixtures.
+2. **Global memory.** If `~/.nok/memory/GLOBAL.md` exists, pass it with `--append-system-prompt`.
+   - Cap it at 8 KB and warn in the daemon log when it's cut.
+   - Never create the file.
+   - A test covers both cases (file present, file absent).
+3. **SQLite + Drizzle** in `~/.nok/nok.db`:
+   - Tables: `spaces`, `space_repos`, `threads`, `thread_events` (an append-only log of sequenced pushes).
+   - On startup, the push log loads from `thread_events`, so threads and transcripts survive a restart.
+   - Threads that were running when the daemon stopped load as `failed` with the note "The daemon restarted during this turn."
+   - Pending approvals can't survive a restart; the turn they belonged to is gone.
+   - Drizzle migrations live in the daemon.
+   - Tests use an in-memory database.
+
+**Exit:** restart the daemon and every thread is still there, transcript included.
+
+### M2 — Spaces: multi-repo workspaces
+`feat(contracts)`, `feat(daemon)`, `feat(web)`
+
+**Daemon:**
+- RPCs: `spaces.list`, `space.create {name, repoPaths}`, `space.update`, `space.remove`, `repos.suggest`.
+- `repos.suggest` offers git repos found in recent `~/.claude/projects` session folders. It reads folder names and session metadata only.
+- Each thread belongs to a space.
+
+**Claude adapter:**
+- The first repo is the working folder; the other repos go in with `--add-dir`.
+- The MCP turn context gets every repo, so `nok_search` searches across all of them. The tools already support several repos.
+
+**Web:**
+- The sidebar lists real spaces from the daemon, each with its threads; demo data goes.
+- Profile switcher: removed (profiles are not in V0).
+- "+ New space" opens the Add space dialog, a design gap to sketch first:
+  - Name the space.
+  - Add repos from suggestions, or paste a path. The daemon checks it's a git repo and shows its name and current branch.
+- Each space row gets a menu with Rename and Remove. Removing a space never touches the repos on disk.
+- The repo chip under the composer shows the space's repos, e.g. "fae-crm-api +2". Clicking it lists them.
+
+**Empty states:**
+- No spaces yet: the start screen says "Add a repo to start" and has the Add space action.
+
+**Exit:** a thread in a two-repo space can search and edit both repos.
+
+### M3 — Worktrees, Changes and commit
+`feat(daemon)`, `feat(web)`
+
+**Daemon git service** (`src/git/`, plain functions over the `git` CLI):
+- **When a thread starts:**
+  - For each repo, `git worktree add -b nok/<thread-slug> ~/.nok/worktrees/<thread-id>/<repo> HEAD`.
+  - The agent runs in those worktrees, never in your checkout.
+  - The worktree base (commit) is saved on the thread.
+- **Diff:**
+  - Compares each worktree with its base, including untracked files.
+  - Pushed to the client as a `thread_changes` push after any edit tool result and when the turn ends.
+  - Gives the file list with +/− counts and per-file hunks.
+- **`thread.commit {message}`:**
+  - Commits every changed worktree on its `nok/…` branch.
+  - Returns the short SHAs.
+  - Uses your git identity, with no extra trailers.
+- **`thread.discard`:**
+  - Removes the thread's worktrees and branches.
+  - This and push are the only actions that ask for confirmation.
+- **Dirty or detached repos:** a worktree still works, since it's based on HEAD. The start screen notes when your checkout has uncommitted changes the thread won't see.
+
+**Web Workbench, Changes tab** (from `Workbench.html`):
+- Opens by itself on the first diff; ⌘J still toggles it.
+- Lists files grouped by repo, with +/− counts. Clicking a file scrolls to its diff.
+- Diff rendering: try `@pierre/diffs` first, as the architecture doc says; fall back to our own hunk renderer.
+- Footer:
+  - The branch name (`nok/fix-safari-login`).
+  - Commit, which opens an inline message field pre-filled from the thread title. ⌘↵ commits.
+  - The "Open PR" button from the design is hidden until V1.
+- After a commit, the header shows "Committed a1b2c3d" and the tool rows link to the files.
+- Thread menu: Discard changes (with confirmation, removes the worktrees).
+
+**Exit test runs here:** fix a real bug across two repos, see the diff, commit.
+
+### M4 — First launch and history
+`feat(daemon)`, `feat(web)`
+
+**Setup screen** (`Setup.html`), shown once on first launch and again from the thread menu:
+- **Agents:** Claude Code with its version and whether you're signed in. Not installed or signed out gets one line with the fix. Codex and Gemini rows are left out (not in V0).
+- **History:** "Claude Code sessions: 12 in 4 repos", read from `~/.claude/projects` metadata. Nothing is copied in V0.
+- **Continue** creates the first space from your most recent repos; **Skip for now** goes straight to the start screen.
+
+**Pick up** (replaces the demo start list):
+- Shows recent Claude Code sessions for the current space's repos, with title (first prompt), repo and age.
+- Clicking one starts a Nok thread with `--resume <session-id>`.
+- The earlier transcript isn't replayed in V0; a notice row says "Resumed from Claude Code · 2h ago".
+
+### M5 — Usage limits and the plan
+`feat(adapter-claude)`, `feat(contracts)`, `feat(web)`
+
+**Usage:**
+- The adapter normalises Claude's `rate_limit_event` (`utilization`, `resetsAt`, `rateLimitType`, `status`) into a provider-neutral `usage` event.
+- **Header:** the usage meter shows "Claude Max · 62% left", using the plan name from `claude auth status` where available.
+- **Limit reached** (`UsageLimit.html`, without the Codex option, which is V1):
+  - The thread goes to a new `paused` status, and the sidebar shows "paused".
+  - A notice row reads "Claude Max limit reached. Resets at 6:40 am, in 2h 14m".
+  - Actions:
+    - **Resume at 6:40:** queues the follow-up and sends it after the reset; you can cancel.
+    - **Stop here.**
+
+**Plan:**
+- Claude's `TodoWrite` calls render as a plan block (steps that tick off) instead of a tool row.
+- The header shows "Step 4 of 6".
+- Plan *mode* (read-only, approve the plan first) is V1, with the other permission modes.
+
+### M6 — UI and UX finish
+`feat(web)`, `style(web)`, `docs(design)`
+
+**Composer:**
+- Typing `@` opens a file picker over the space's repos (daemon `repo.files`, from `rg --files`). Picking a file inserts `@repo/path`, which Claude reads as a file mention.
+- The paperclip opens the same picker. If the picker slips, the paperclip is removed.
+- The agent and mode chips lose their chevrons and become plain labels with a tooltip ("Codex comes in V1", "More modes come in V1").
+
+**Sidebar:**
+- Search and Settings are hidden until V1. ⌘K and ⌘, do nothing until then.
+- Thread rows get a context menu: Rename, Discard changes, Delete.
+- Every thread state from `UsageLimit.html` is shown: running (elapsed), approve, paused, done (unread), failed, idle (age such as "1d").
+
+**Keyboard:**
+
+| Keys | Action |
+| --- | --- |
+| ⌘N | New thread |
+| Esc | Stop the turn (while running) |
+| ⌘↵ | Allow the approval in focus |
+| ⌘⌫ | Deny the approval in focus |
+| ⌘B | Toggle sidebar (exists) |
+| ⌘J | Toggle workbench (exists) |
+
+- The shortcut hints at the bottom of the start screen list only shortcuts that work.
+
+**States:**
+- **Loading:** quiet skeleton rows while the first snapshot loads.
+- **Reconnecting:** a notice when the daemon drops, which clears by itself.
+- **Errors:** every RPC error shows as a notice row, in the copy style from the architecture doc.
+- **Approvals:**
+  - A short, quiet sound when one arrives and the tab isn't in front, with an off switch saved locally.
+  - The tab title shows "(1) Nok" while an approval waits.
+
+**Transcript:**
+- Auto-scroll sticks to the bottom only while you're already there; otherwise a "Jump to latest" pill appears.
+- Long threads get a virtualised list if scrolling drops below 60 fps on a 500-row thread. Measure first.
+
+**Accessibility:**
+- Focus rings on every control.
+- WCAG AA contrast in light and dark.
+- Reduced-motion pass.
+- Labels on every icon button.
+
+**Design docs:**
+- Remove the film-grain rule from `docs/design/README.md`. It was removed from the UI on request.
+- Note the composer layout change (text above, attach and send below).
+
+### M7 — V0 sign-off
+`chore(repo)`
+
+- Run the exit test on two real repos from Nok, and write down what broke.
+- **Provider terms check (your step).** Confirm that driving the Claude Code CLI from a local app on your own subscription is allowed. Note the result in `docs/architecture.md`.
+- Merge `staging` into `main` and tag `v0.1.0`.
+
+## Out of V0
+
+Each item below is deliberately left for later, in line with `CLAUDE.md` and the architecture doc:
+
+- Electron
+- Codex (including "Continue with Codex")
+- Profiles
+- ⌘K palette
+- Settings
+- Always allow
+- Permission modes other than Supervised
+- Terminal and file viewer tabs
+- Open PR and push
+- Mobile
+- Cloud
+- Copying history into `~/.nok`
+
+## Sizes and order
+
+| Milestone | Size | Depends on |
+| --- | --- | --- |
+| M1 Foundations | S–M | — |
+| M2 Spaces | M | M1 (storage) |
+| M3 Worktrees, Changes, commit | L | M2 |
+| M4 First launch, history | M | M2 |
+| M5 Usage, plan | S–M | — |
+| M6 UI and UX finish | M | M2, M3 |
+| M7 Sign-off | S | everything |
+
+M4 and M5 don't depend on M3, so they can go in any order after M2.
