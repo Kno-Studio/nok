@@ -38,3 +38,9 @@ Not in V0: Electron, Codex, profiles, mobile, design system, cloud. Don't add th
 - Keep files small and focused. Prefer plain functions over classes.
 - Before a large change, propose a plan and wait for approval.
 - After changes: run typecheck and tests, then summarise what changed.
+
+## Git
+Full conventions in `CONTRIBUTING.md`.
+- Branch from `staging` as `feat/<scope>-<topic>`, `fix/…`, `chore/…` etc. PRs go into `staging`; `staging` merges into `main` for releases. `hotfix/*` branches from `main` and merges into both.
+- Never commit or push directly to `main` or `staging`; never force-push them.
+- Commit messages: `type(scope): summary`. Types: feat, fix, refactor, perf, test, docs, style, build, ci, chore, revert. Scopes: daemon, web, contracts, adapter-claude, orchestrator, mcp, memory, design, deps, repo.
