@@ -32,8 +32,10 @@ function Shell() {
   useShortcut("j", toggleWorkbench);
 
   const space = daemon.activeSpace;
-  const thread = daemon.activeThreadId ? daemon.threads.byId[daemon.activeThreadId] : undefined;
-  const threadSpace = daemon.spaces?.find((s) => s.id === thread?.spaceId) ?? space;
+  const opened = daemon.activeThreadId ? daemon.threads.byId[daemon.activeThreadId] : undefined;
+  const threadSpace = daemon.spaces?.find((s) => s.id === opened?.spaceId);
+  // A thread whose space was removed (here or in another tab) goes with it.
+  const thread = threadSpace ? opened : undefined;
   const threadList = daemon.threads.order
     .flatMap((id) => daemon.threads.byId[id] ?? [])
     .filter((t) => t.spaceId === space?.id);
@@ -44,7 +46,7 @@ function Shell() {
     daemon.status === "offline" ? OFFLINE : !agentReady ? (daemon.agent?.message ?? null) : null;
   const canSend = connected && agentReady;
   const editRepos = (s: Space) => setSpaceDialog({ open: true, space: s });
-  const repoChip = (s: Space | null) =>
+  const repoChip = (s: Space | null | undefined) =>
     s ? <RepoChip space={s} onEditRepos={() => editRepos(s)} /> : undefined;
 
   return (
@@ -74,7 +76,7 @@ function Shell() {
       )}
       <main className="relative flex min-w-0 flex-[999_1_560px] flex-col">
         <ThreadHeader
-          spaceName={threadSpace?.name ?? "No space"}
+          spaceName={(thread ? threadSpace : space)?.name ?? "No space"}
           threadTitle={thread?.title ?? "New thread"}
           workingSince={
             thread?.status === "running" || thread?.status === "waiting"
