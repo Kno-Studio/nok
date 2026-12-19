@@ -4,6 +4,7 @@ import { createClaudeAdapter } from "./adapters/claude/run-turn.ts";
 import { createHandler } from "./handlers.ts";
 import { createHub } from "./hub.ts";
 import { createMcpHost, MCP_PATH } from "./mcp/host.ts";
+import { readGlobalMemory } from "./memory/global.ts";
 import { createPushLog } from "./orchestrator/push-log.ts";
 import { createThreadManager } from "./orchestrator/threads.ts";
 import { resolveRepo } from "./repo.ts";
@@ -23,6 +24,7 @@ const threads = createThreadManager({
     mcp: { host: mcp, url: () => mcpUrl },
   }),
   publish: (push) => hub.broadcast(log.append(push)),
+  readMemory: () => readGlobalMemory(),
 });
 const handle = createHandler({
   threads,

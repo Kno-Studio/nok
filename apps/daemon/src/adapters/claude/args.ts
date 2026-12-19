@@ -7,6 +7,8 @@ export interface ClaudeTurnArgs {
   /** Claude's session id from the previous turn; continues that conversation. */
   resumeSessionId?: string;
   model?: string;
+  /** Added to Claude's system prompt (Nok's memory). */
+  appendSystemPrompt?: string;
   /**
    * The turn's --mcp-config file. With it, permission prompts go to Nok's approve tool and
    * Nok's read-only tools are pre-approved. Without it, anything that would ask is denied.
@@ -21,6 +23,7 @@ export interface ClaudeTurnArgs {
 export function buildClaudeArgs({
   resumeSessionId,
   model,
+  appendSystemPrompt,
   mcpConfigPath,
 }: ClaudeTurnArgs = {}): string[] {
   const permissions = mcpConfigPath
@@ -46,6 +49,7 @@ export function buildClaudeArgs({
     ...permissions,
     ...(resumeSessionId ? ["--resume", resumeSessionId] : []),
     ...(model ? ["--model", model] : []),
+    ...(appendSystemPrompt ? ["--append-system-prompt", appendSystemPrompt] : []),
   ];
 }
 

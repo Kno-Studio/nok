@@ -19,6 +19,8 @@ export interface TurnInput {
   prompt: string;
   /** The provider's session id from the previous turn, to continue that conversation. */
   resumeSessionId?: string;
+  /** Extra system prompt for the turn: Nok's memory snapshot, taken when the thread started. */
+  systemPrompt?: string;
   /** Aborting ends the turn early; the adapter still finishes with a `done` event. */
   signal?: AbortSignal;
   /**

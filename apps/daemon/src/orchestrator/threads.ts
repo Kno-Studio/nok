@@ -26,6 +26,8 @@ interface Thread {
   turnStartedAt: number | null;
   /** The provider's session id, so the next turn continues the same conversation. */
   sessionId?: string;
+  /** Memory snapshot taken when the thread started; the same for every turn. */
+  systemPrompt?: string;
   controller?: AbortController;
   pending: Map<string, PendingApproval>;
 }
@@ -33,6 +35,8 @@ interface Thread {
 export interface ThreadManagerOptions {
   runTurn: RunTurn;
   publish: (msg: UnsequencedPush) => void;
+  /** Reads Nok's memory when a thread starts (GLOBAL.md for now). */
+  readMemory?: () => string | undefined;
   newId?: () => string;
   now?: () => number;
 }
@@ -50,6 +54,7 @@ const DENY_MESSAGES: Record<ResolvedBy, string> = {
 export function createThreadManager({
   runTurn,
   publish,
+  readMemory = () => undefined,
   newId = () => randomUUID().slice(0, 8),
   now = Date.now,
 }: ThreadManagerOptions) {
@@ -125,6 +130,7 @@ export function createThreadManager({
       for await (const event of runTurn({
         prompt,
         resumeSessionId: thread.sessionId,
+        systemPrompt: thread.systemPrompt,
         signal: controller.signal,
         requestApproval: (request) => requestApproval(thread, request),
       })) {
@@ -158,6 +164,7 @@ export function createThreadManager({
         id: `th_${newId()}`,
         status: "idle",
         turnStartedAt: null,
+        systemPrompt: readMemory(),
         pending: new Map(),
       };
       threads.set(thread.id, thread);
