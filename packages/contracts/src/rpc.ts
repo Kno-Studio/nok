@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { AgentEvent } from "./events.ts";
 import { PROTOCOL_VERSION } from "./product.ts";
+import { RepoInfo, RepoPaths, Space, SpaceName } from "./spaces.ts";
 
 const Ok = z.object({ ok: z.literal(true) });
 const ThreadId = z.string().min(1);
+const SpaceId = z.string().min(1);
 const Prompt = z.string().trim().min(1).max(100_000);
 
 /** Whether the agent CLI is installed and signed in. `message` is one line of plain copy when not. */
@@ -50,6 +52,8 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     /** When the current turn started (ms since epoch); null when idle or failed. */
     turnStartedAt: z.number().nullable(),
   }),
+  /** Which space the thread belongs to. Sent when it starts (or when an older thread is adopted). */
+  z.object({ kind: z.literal("thread_space"), seq: Seq, threadId: ThreadId, spaceId: SpaceId }),
   z.object({
     kind: z.literal("approval_requested"),
     seq: Seq,
@@ -85,8 +89,6 @@ export const rpcMethods = {
     result: z.object({
       protocolVersion: z.literal(PROTOCOL_VERSION),
       daemonVersion: z.string(),
-      /** The repo threads run in until workspaces exist. */
-      repo: z.object({ path: z.string(), name: z.string() }),
     }),
   },
   "agent.status": {
@@ -94,7 +96,7 @@ export const rpcMethods = {
     result: AgentStatus,
   },
   "thread.start": {
-    params: z.object({ prompt: Prompt }),
+    params: z.object({ spaceId: SpaceId, prompt: Prompt }),
     result: z.object({ threadId: ThreadId }),
   },
   "thread.send": {
@@ -118,6 +120,37 @@ export const rpcMethods = {
     params: z.object({}),
     /** `seq`: the last push the snapshot includes (0 when empty). */
     result: z.object({ pushes: z.array(ThreadPush), seq: Seq }),
+  },
+  "spaces.list": {
+    params: z.object({}),
+    result: z.object({ spaces: z.array(Space) }),
+  },
+  "space.create": {
+    params: z.object({ name: SpaceName, repoPaths: RepoPaths }),
+    result: Space,
+  },
+  "space.update": {
+    params: z.object({
+      spaceId: SpaceId,
+      name: SpaceName.optional(),
+      repoPaths: RepoPaths.optional(),
+    }),
+    result: Space,
+  },
+  /** Hides the space and its threads. Never touches the repos on disk. */
+  "space.remove": {
+    params: z.object({ spaceId: SpaceId }),
+    result: Ok,
+  },
+  /** Git repos from recent Claude Code sessions, most recent first. */
+  "repos.suggest": {
+    params: z.object({}),
+    result: z.object({ repos: z.array(RepoInfo) }),
+  },
+  /** Checks a path is (inside) a git repo and returns the repo. bad_request when it isn't. */
+  "repo.inspect": {
+    params: z.object({ path: z.string().trim().min(1) }),
+    result: RepoInfo,
   },
 } as const;
 
@@ -151,6 +184,16 @@ export const ClientRequest = z.discriminatedUnion("method", [
     method: z.literal("threads.snapshot"),
     params: m["threads.snapshot"].params,
   }),
+  z.object({ id: RequestId, method: z.literal("spaces.list"), params: m["spaces.list"].params }),
+  z.object({ id: RequestId, method: z.literal("space.create"), params: m["space.create"].params }),
+  z.object({ id: RequestId, method: z.literal("space.update"), params: m["space.update"].params }),
+  z.object({ id: RequestId, method: z.literal("space.remove"), params: m["space.remove"].params }),
+  z.object({
+    id: RequestId,
+    method: z.literal("repos.suggest"),
+    params: m["repos.suggest"].params,
+  }),
+  z.object({ id: RequestId, method: z.literal("repo.inspect"), params: m["repo.inspect"].params }),
 ]);
 export type ClientRequest = z.infer<typeof ClientRequest>;
 
@@ -166,5 +209,7 @@ export const ServerMessage = z.discriminatedUnion("kind", [
     error: z.object({ code: RpcErrorCode, message: z.string() }),
   }),
   ...ThreadPush.options,
+  /** Every space, after any change; not part of the thread log. */
+  z.object({ kind: z.literal("spaces_changed"), spaces: z.array(Space) }),
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;
