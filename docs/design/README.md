@@ -19,7 +19,7 @@ Live canvas (newest version): https://claude.ai/artifact/GX3VtTAT8pAXtxpX4bChmS
 - Monochrome only. Ink #0A0A0A for emphasis; greys #52525B, #6B6B70, #76767C (lowest allowed for text); lines #E4E4E7.
 - Red and green only in diffs (and red for a failed thread).
 - No dividers and no outlined cards. Separate with space. Approvals and notices are flat rows with a 2px ink bar on the left.
-- Sidebar: gradient #F2F2F3 → #FFFFFF across the first 640px, film grain (feTurbulence 0.85, opacity .34, multiply).
+- Sidebar: plain background, no gradient wash and no film grain (both removed from the UI on request).
 - System UI font for text, Geist Mono for code, paths and numbers.
 - Small controls: buttons 26px tall, 12px text, radius 7. Main send button 34px.
 - Keyboard first: show kbd chips (⌘K, ⌘J, ⌘B, ↵).

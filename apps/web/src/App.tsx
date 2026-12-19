@@ -50,7 +50,7 @@ function Shell() {
     s ? <RepoChip space={s} onEditRepos={() => editRepos(s)} /> : undefined;
 
   return (
-    <div className="flex h-full bg-wash text-ink">
+    <div className="flex h-full bg-background text-ink">
       {sidebarOpen && (
         <Sidebar
           spaces={daemon.spaces}

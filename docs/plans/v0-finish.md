@@ -102,6 +102,8 @@ Each milestone is one PR into `staging`. They're ordered so each one builds on t
 - `repos.suggest` reads only the `cwd` field from the first 64 KB of the newest session file in the 12 most recent `~/.claude/projects` folders, and skips temp folders.
 - The demo "Pick up or start from" list is hidden until M4 brings the real one.
 - Red stays off menus: Remove is ink, per the design rules.
+- The sidebar's gradient wash is removed on request (it was kept when the grain went); the app background is plain. `docs/design/README.md` says so.
+- UI primitives (dialog, dropdown menu, popover, input) come from the shadcn CLI on Base UI and are restyled with Nok tokens, like button and tooltip.
 
 ### M3 — Worktrees, Changes and commit
 `feat(daemon)`, `feat(web)`
@@ -213,7 +215,7 @@ Each milestone is one PR into `staging`. They're ordered so each one builds on t
 - Labels on every icon button.
 
 **Design docs:**
-- Remove the film-grain rule from `docs/design/README.md`. It was removed from the UI on request.
+- The film-grain and gradient rules are already gone from `docs/design/README.md` (done in M2).
 - Note the composer layout change (text above, attach and send below).
 
 ### M7 — V0 sign-off
