@@ -15,6 +15,65 @@ export const AgentStatus = z.object({
 });
 export type AgentStatus = z.infer<typeof AgentStatus>;
 
+/**
+ * running: a turn is in progress. waiting: the turn is paused on an approval.
+ * idle: the turn ended; your move. failed: the last turn errored.
+ */
+export const ThreadStatus = z.enum(["running", "waiting", "idle", "failed"]);
+export type ThreadStatus = z.infer<typeof ThreadStatus>;
+
+/** The agent asking to do something that needs the user's OK. */
+export const Approval = z.object({
+  id: z.string().min(1),
+  toolName: z.string(),
+  input: z.unknown(),
+  /** The tool call this approves, when the agent says which. */
+  toolCallId: z.string().nullable(),
+  requestedAt: z.number(),
+});
+export type Approval = z.infer<typeof Approval>;
+
+export const ApprovalDecision = z.enum(["allow", "deny"]);
+export type ApprovalDecision = z.infer<typeof ApprovalDecision>;
+
+/** Position in the daemon's push log; lets a reconnecting client skip what its snapshot covers. */
+const Seq = z.number().int().nonnegative();
+
+/** Daemon → client pushes about threads. A thread's pushes, replayed in order, rebuild it. */
+export const ThreadPush = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("event"), seq: Seq, threadId: ThreadId, event: AgentEvent }),
+  z.object({
+    kind: z.literal("thread_status"),
+    seq: Seq,
+    threadId: ThreadId,
+    status: ThreadStatus,
+    /** When the current turn started (ms since epoch); null when idle or failed. */
+    turnStartedAt: z.number().nullable(),
+  }),
+  z.object({
+    kind: z.literal("approval_requested"),
+    seq: Seq,
+    threadId: ThreadId,
+    approval: Approval,
+  }),
+  z.object({
+    kind: z.literal("approval_resolved"),
+    seq: Seq,
+    threadId: ThreadId,
+    approvalId: z.string().min(1),
+    decision: ApprovalDecision,
+    /** user: answered in Nok. stopped: the user pressed Stop. ended: the turn ended first. */
+    by: z.enum(["user", "stopped", "ended"]),
+  }),
+]);
+export type ThreadPush = z.infer<typeof ThreadPush>;
+/** A push before the log numbers it. */
+export type UnsequencedPush = ThreadPush extends infer P
+  ? P extends unknown
+    ? Omit<P, "seq">
+    : never
+  : never;
+
 /** Every RPC method: its params and its result. Add a method here first, then handle it in the daemon. */
 export const rpcMethods = {
   ping: {
@@ -46,6 +105,20 @@ export const rpcMethods = {
     params: z.object({ threadId: ThreadId }),
     result: Ok,
   },
+  "thread.approve": {
+    params: z.object({
+      threadId: ThreadId,
+      approvalId: z.string().min(1),
+      decision: ApprovalDecision,
+    }),
+    result: Ok,
+  },
+  /** Every thread's pushes so far, oldest first, so a client that (re)connects can catch up. */
+  "threads.snapshot": {
+    params: z.object({}),
+    /** `seq`: the last push the snapshot includes (0 when empty). */
+    result: z.object({ pushes: z.array(ThreadPush), seq: Seq }),
+  },
 } as const;
 
 export type RpcMethod = keyof typeof rpcMethods;
@@ -68,17 +141,23 @@ export const ClientRequest = z.discriminatedUnion("method", [
     method: z.literal("thread.interrupt"),
     params: m["thread.interrupt"].params,
   }),
+  z.object({
+    id: RequestId,
+    method: z.literal("thread.approve"),
+    params: m["thread.approve"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("threads.snapshot"),
+    params: m["threads.snapshot"].params,
+  }),
 ]);
 export type ClientRequest = z.infer<typeof ClientRequest>;
 
 export const RpcErrorCode = z.enum(["bad_request", "not_found", "busy", "internal"]);
 export type RpcErrorCode = z.infer<typeof RpcErrorCode>;
 
-/** running: a turn is in progress. idle: waiting for the user. failed: the last turn errored. */
-export const ThreadStatus = z.enum(["running", "idle", "failed"]);
-export type ThreadStatus = z.infer<typeof ThreadStatus>;
-
-/** Daemon → client. */
+/** Daemon → client: a reply to a request, or a push. */
 export const ServerMessage = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("result"), id: RequestId, result: z.unknown() }),
   z.object({
@@ -86,13 +165,6 @@ export const ServerMessage = z.discriminatedUnion("kind", [
     id: RequestId.nullable(),
     error: z.object({ code: RpcErrorCode, message: z.string() }),
   }),
-  z.object({ kind: z.literal("event"), threadId: ThreadId, event: AgentEvent }),
-  z.object({
-    kind: z.literal("thread_status"),
-    threadId: ThreadId,
-    status: ThreadStatus,
-    /** When the current turn started (ms since epoch); null when idle or failed. */
-    turnStartedAt: z.number().nullable(),
-  }),
+  ...ThreadPush.options,
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;

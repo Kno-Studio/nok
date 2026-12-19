@@ -13,6 +13,7 @@ interface Result {
   output: string;
   isError: boolean;
   denied: boolean;
+  stopped?: boolean;
 }
 
 const str = (input: unknown, key: string): string | undefined => {
@@ -93,8 +94,83 @@ export function summarizeTool(
       break;
   }
 
-  if (!result) return { kind, label, meta: "", tone: "pending" };
-  if (result.denied) return { kind, label, meta: "denied", tone: "denied" };
+  // Not run (pending, denied or stopped): say what it would do, not what it did.
+  const action = describeAction(name, input, repoPath);
+  const request =
+    name === "Read" || action.kind === "other" ? label : `${action.verb} ${clip(action.target)}`;
+  if (!result) return { kind, label: request, meta: "", tone: "pending" };
+  if (result.stopped) return { kind, label: request, meta: "stopped", tone: "default" };
+  if (result.denied) return { kind, label: request, meta: "denied", tone: "denied" };
   if (result.isError) return { kind, label, meta: "failed", tone: "failed" };
   return { kind, label, meta, tone: "default" };
+}
+
+export interface ActionSummary {
+  kind: ToolKind;
+  /** What the agent wants to do, as a request: "Edit", "Run", "Write". */
+  verb: string;
+  /** The target, shown as code: a path, a command, a URL. */
+  target: string;
+  /** A preview of the change, line by line: [sign, text] where sign is "+", "-" or " ". */
+  preview: [string, string][] | null;
+}
+
+const PREVIEW_LINES = 40;
+
+function previewLines(sign: string, value: string): [string, string][] {
+  return value.split("\n").map((line): [string, string] => [sign, line]);
+}
+
+function capped(lines: [string, string][]): [string, string][] {
+  if (lines.length <= PREVIEW_LINES) return lines;
+  return [...lines.slice(0, PREVIEW_LINES), [" ", `… ${lines.length - PREVIEW_LINES} more lines`]];
+}
+
+/** An action waiting for approval, phrased as the request it is. */
+export function describeAction(name: string, input: unknown, repoPath?: string): ActionSummary {
+  const path = relativePath(str(input, "file_path") ?? str(input, "notebook_path") ?? "", repoPath);
+  switch (name) {
+    case "Bash": {
+      const command = str(input, "command") ?? "";
+      const description = str(input, "description");
+      return {
+        kind: "run",
+        verb: "Run",
+        target: command,
+        preview: description ? [[" ", description]] : null,
+      };
+    }
+    case "Edit":
+    case "MultiEdit": {
+      const before = str(input, "old_string");
+      const after = str(input, "new_string");
+      const preview =
+        before !== undefined && after !== undefined
+          ? capped([...previewLines("-", before), ...previewLines("+", after)])
+          : null;
+      return { kind: "edit", verb: "Edit", target: path, preview };
+    }
+    case "Write": {
+      const content = str(input, "content");
+      return {
+        kind: "edit",
+        verb: "Write",
+        target: path,
+        preview: content ? capped(previewLines("+", content.replace(/\n$/, ""))) : null,
+      };
+    }
+    case "NotebookEdit":
+      return { kind: "edit", verb: "Edit", target: path, preview: null };
+    case "WebFetch":
+      return { kind: "web", verb: "Fetch", target: str(input, "url") ?? "", preview: null };
+    case "WebSearch":
+      return {
+        kind: "web",
+        verb: "Search the web for",
+        target: str(input, "query") ?? "",
+        preview: null,
+      };
+    default:
+      return { kind: "other", verb: "Use", target: name, preview: null };
+  }
 }

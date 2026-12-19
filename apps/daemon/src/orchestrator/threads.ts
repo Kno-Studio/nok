@@ -1,46 +1,124 @@
 import { randomUUID } from "node:crypto";
-import type { AgentEvent, ServerMessage, ThreadStatus } from "@nok/contracts";
-import type { RunTurn } from "../adapters/types.ts";
+import type {
+  AgentEvent,
+  Approval,
+  ApprovalDecision,
+  ThreadStatus,
+  UnsequencedPush,
+} from "@nok/contracts";
+import type {
+  ApprovalRequest,
+  RunTurn,
+  ApprovalDecision as TurnDecision,
+} from "../adapters/types.ts";
 import { rpcError } from "../rpc-error.ts";
+
+type ResolvedBy = "user" | "stopped" | "ended";
+
+interface PendingApproval {
+  approval: Approval;
+  resolve: (decision: TurnDecision) => void;
+}
 
 interface Thread {
   id: string;
   status: ThreadStatus;
+  turnStartedAt: number | null;
   /** The provider's session id, so the next turn continues the same conversation. */
   sessionId?: string;
   controller?: AbortController;
+  pending: Map<string, PendingApproval>;
 }
 
 export interface ThreadManagerOptions {
   runTurn: RunTurn;
-  publish: (msg: ServerMessage) => void;
+  publish: (msg: UnsequencedPush) => void;
   newId?: () => string;
+  now?: () => number;
 }
 
+const DENY_MESSAGES: Record<ResolvedBy, string> = {
+  user: "The user denied this action.",
+  stopped: "The user stopped the turn.",
+  ended: "The turn ended before the user answered.",
+};
+
 /**
- * Threads and their turns. In memory for now; SQLite arrives with the worktree milestone.
- * Sees only normalised events, never provider-specific ones.
+ * Threads, their turns and the approvals turns wait on. In memory for now; SQLite arrives
+ * later. Sees only normalised events, never provider-specific ones.
  */
 export function createThreadManager({
   runTurn,
   publish,
-  newId = () => `th_${randomUUID().slice(0, 8)}`,
+  newId = () => randomUUID().slice(0, 8),
+  now = Date.now,
 }: ThreadManagerOptions) {
   const threads = new Map<string, Thread>();
 
-  const setStatus = (thread: Thread, status: ThreadStatus, turnStartedAt: number | null) => {
+  const setStatus = (thread: Thread, status: ThreadStatus) => {
     thread.status = status;
-    publish({ kind: "thread_status", threadId: thread.id, status, turnStartedAt });
+    publish({
+      kind: "thread_status",
+      threadId: thread.id,
+      status,
+      turnStartedAt: thread.turnStartedAt,
+    });
   };
 
   const publishEvent = (thread: Thread, event: AgentEvent) =>
     publish({ kind: "event", threadId: thread.id, event });
 
+  function resolveApproval(
+    thread: Thread,
+    approvalId: string,
+    decision: ApprovalDecision,
+    by: ResolvedBy,
+  ) {
+    const pending = thread.pending.get(approvalId);
+    if (!pending) return false;
+    thread.pending.delete(approvalId);
+    pending.resolve(
+      decision === "allow" ? { allow: true } : { allow: false, message: DENY_MESSAGES[by] },
+    );
+    publish({ kind: "approval_resolved", threadId: thread.id, approvalId, decision, by });
+    if (thread.pending.size === 0 && thread.status === "waiting") setStatus(thread, "running");
+    return true;
+  }
+
+  const denyAll = (thread: Thread, by: ResolvedBy) => {
+    for (const id of [...thread.pending.keys()]) resolveApproval(thread, id, "deny", by);
+  };
+
+  function requestApproval(thread: Thread, request: ApprovalRequest): Promise<TurnDecision> {
+    return new Promise((resolve) => {
+      if (!thread.controller || thread.controller.signal.aborted) {
+        resolve({ allow: false, message: DENY_MESSAGES.ended });
+        return;
+      }
+      const approval: Approval = {
+        id: `ap_${newId()}`,
+        toolName: request.toolName,
+        input: request.input,
+        toolCallId: request.toolCallId,
+        requestedAt: now(),
+      };
+      thread.pending.set(approval.id, { approval, resolve });
+      publish({ kind: "approval_requested", threadId: thread.id, approval });
+      if (thread.status !== "waiting") setStatus(thread, "waiting");
+    });
+  }
+
   async function runInThread(thread: Thread, prompt: string): Promise<void> {
     const controller = new AbortController();
     thread.controller = controller;
-    setStatus(thread, "running", Date.now());
-    publishEvent(thread, { type: "message", messageId: newId(), role: "user", text: prompt });
+    thread.turnStartedAt = now();
+    setStatus(thread, "running");
+    publishEvent(thread, {
+      type: "message",
+      messageId: `msg_${newId()}`,
+      role: "user",
+      text: prompt,
+    });
 
     let reason: "completed" | "interrupted" | "failed" = "failed";
     try {
@@ -48,6 +126,7 @@ export function createThreadManager({
         prompt,
         resumeSessionId: thread.sessionId,
         signal: controller.signal,
+        requestApproval: (request) => requestApproval(thread, request),
       })) {
         if (event.type === "session_started") thread.sessionId = event.sessionId;
         if (event.type === "done") reason = event.reason;
@@ -61,7 +140,9 @@ export function createThreadManager({
       publishEvent(thread, { type: "done", reason: "failed" });
     } finally {
       thread.controller = undefined;
-      setStatus(thread, reason === "failed" ? "failed" : "idle", null);
+      denyAll(thread, "ended");
+      thread.turnStartedAt = null;
+      setStatus(thread, reason === "failed" ? "failed" : "idle");
     }
   }
 
@@ -73,20 +154,32 @@ export function createThreadManager({
 
   return {
     start(prompt: string): string {
-      const thread: Thread = { id: newId(), status: "idle" };
+      const thread: Thread = {
+        id: `th_${newId()}`,
+        status: "idle",
+        turnStartedAt: null,
+        pending: new Map(),
+      };
       threads.set(thread.id, thread);
       void runInThread(thread, prompt);
       return thread.id;
     },
     send(threadId: string, prompt: string): void {
       const thread = get(threadId);
-      if (thread.status === "running") {
+      if (thread.controller) {
         throw rpcError("busy", "Claude is still working. Stop it or wait for it to finish.");
       }
       void runInThread(thread, prompt);
     },
     interrupt(threadId: string): void {
-      get(threadId).controller?.abort();
+      const thread = get(threadId);
+      denyAll(thread, "stopped");
+      thread.controller?.abort();
+    },
+    approve(threadId: string, approvalId: string, decision: ApprovalDecision): void {
+      if (!resolveApproval(get(threadId), approvalId, decision, "user")) {
+        throw rpcError("not_found", "That approval was already answered or has expired.");
+      }
     },
   };
 }

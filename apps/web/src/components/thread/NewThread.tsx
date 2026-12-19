@@ -19,7 +19,7 @@ interface NewThreadProps {
 export function NewThread({ notice, repoLabel, onSubmit }: NewThreadProps) {
   return (
     <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center px-8">
-      <div className="relative w-full max-w-160">
+      <div className="relative w-full max-w-3xl">
         <div className="absolute inset-x-0 bottom-full flex flex-col gap-5.5 pb-5.5">
           {notice && <Notice>{notice}</Notice>}
           <div>
@@ -31,7 +31,12 @@ export function NewThread({ notice, repoLabel, onSubmit }: NewThreadProps) {
         <Composer onSubmit={onSubmit} />
 
         <div className="absolute inset-x-0 top-full">
-          <ComposerOptions repoLabel={repoLabel} agentLabel="Claude" modeLabel="Supervised" />
+          <ComposerOptions
+            repoLabel={repoLabel}
+            agentLabel="Claude"
+            modeLabel="Supervised"
+            sendHint
+          />
           <StartList items={demoStartItems} />
         </div>
       </div>

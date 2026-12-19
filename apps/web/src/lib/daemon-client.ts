@@ -6,6 +6,7 @@ import {
   type RpcResult,
   rpcMethods,
   ServerMessage,
+  type ThreadPush,
 } from "@nok/contracts";
 
 export type DaemonStatus = "connecting" | "connected" | "offline";
@@ -17,8 +18,8 @@ export interface DaemonClient {
 
 export interface DaemonClientOptions {
   onStatus: (status: DaemonStatus) => void;
-  /** Daemon pushes: agent events and thread status. */
-  onPush: (msg: Extract<ServerMessage, { kind: "event" | "thread_status" }>) => void;
+  /** Daemon pushes about threads: agent events, status, approvals. */
+  onPush: (msg: ThreadPush) => void;
   /** Called after each (re)connect, once the socket is open. */
   onConnect?: (client: DaemonClient) => void;
   url?: string;
@@ -90,7 +91,7 @@ export function connectDaemon({
     const parsed = ServerMessage.safeParse(data);
     if (!parsed.success) return;
     const msg = parsed.data;
-    if (msg.kind === "event" || msg.kind === "thread_status") {
+    if (msg.kind !== "result" && msg.kind !== "error") {
       onPush(msg);
       return;
     }

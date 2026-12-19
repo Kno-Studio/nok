@@ -1,4 +1,4 @@
-import type { AgentStatus, RpcResult } from "@nok/contracts";
+import type { AgentStatus, ApprovalDecision, RpcResult, ThreadPush } from "@nok/contracts";
 import {
   createContext,
   type ReactNode,
@@ -11,7 +11,13 @@ import {
   useState,
 } from "react";
 import { connectDaemon, type DaemonClient, type DaemonStatus } from "@/lib/daemon-client";
-import { applyPush, emptyThreads, markRead, type ThreadsState } from "@/lib/thread-store";
+import {
+  applyPush,
+  emptyThreads,
+  fromSnapshot,
+  markRead,
+  type ThreadsState,
+} from "@/lib/thread-store";
 
 type Repo = RpcResult<"hello">["repo"];
 
@@ -27,18 +33,35 @@ interface DaemonContextValue {
   startThread: (prompt: string) => void;
   sendMessage: (prompt: string) => void;
   interrupt: () => void;
+  answerApproval: (approvalId: string, decision: ApprovalDecision) => void;
 }
 
 const DaemonContext = createContext<DaemonContextValue | null>(null);
 
 type Action =
-  | { type: "push"; msg: Parameters<typeof applyPush>[1]; active: string | null }
+  | { type: "push"; msg: ThreadPush; active: string | null }
+  | {
+      type: "snapshot";
+      pushes: ThreadPush[];
+      seq: number;
+      buffered: ThreadPush[];
+      active: string | null;
+    }
   | { type: "read"; threadId: string };
 
 function reducer(state: ThreadsState, action: Action): ThreadsState {
-  return action.type === "push"
-    ? applyPush(state, action.msg, action.active)
-    : markRead(state, action.threadId);
+  switch (action.type) {
+    case "push":
+      return applyPush(state, action.msg, action.active);
+    case "snapshot":
+      // Pushes that arrived while the snapshot was on its way; applyPush skips any it covers.
+      return action.buffered.reduce(
+        (acc, msg) => applyPush(acc, msg, action.active),
+        fromSnapshot(action.pushes, action.seq),
+      );
+    case "read":
+      return markRead(state, action.threadId);
+  }
 }
 
 /** Owns the socket to the daemon and the client's view of every thread. */
@@ -54,10 +77,31 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
   activeRef.current = activeThreadId;
 
   useEffect(() => {
+    // Between (re)connecting and the snapshot arriving, live pushes wait here.
+    let buffer: ThreadPush[] | null = null;
     const client = connectDaemon({
       onStatus: setStatus,
-      onPush: (msg) => dispatch({ type: "push", msg, active: activeRef.current }),
+      onPush: (msg) => {
+        if (buffer) buffer.push(msg);
+        else dispatch({ type: "push", msg, active: activeRef.current });
+      },
       onConnect: (c) => {
+        buffer = [];
+        c.request("threads.snapshot", {}).then(
+          ({ pushes, seq }) => {
+            dispatch({
+              type: "snapshot",
+              pushes,
+              seq,
+              buffered: buffer ?? [],
+              active: activeRef.current,
+            });
+            buffer = null;
+          },
+          () => {
+            buffer = null;
+          },
+        );
         c.request("hello", { client: "web" }).then(
           (r) => setRepo(r.repo),
           () => {},
@@ -98,6 +142,17 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
       interrupt: () => {
         if (activeThreadId) {
           call(clientRef.current?.request("thread.interrupt", { threadId: activeThreadId }));
+        }
+      },
+      answerApproval: (approvalId, decision) => {
+        if (activeThreadId) {
+          call(
+            clientRef.current?.request("thread.approve", {
+              threadId: activeThreadId,
+              approvalId,
+              decision,
+            }),
+          );
         }
       },
     }),

@@ -35,7 +35,17 @@ function sanitizeMessage(msg: Msg): Msg {
     out.agents = ["general-purpose", "Explore", "Plan"];
   }
   if (out.type === "system" && out.subtype === "commands_changed") out.commands = [];
+  // The recording machine's own hooks: keep the event, drop whatever they printed.
+  if (out.type === "system" && out.subtype === "hook_response") {
+    Object.assign(out, { output: "", stdout: "", stderr: "" });
+  }
   if (out.type === "rate_limit_event") out.rate_limit_info = NEUTRAL_RATE_LIMIT;
+  // Tool input streams in fragments that can split a path past redaction. Nok reads tool
+  // input from the complete assistant message, so the fragments carry nothing tests need.
+  const event = out.event as { delta?: { type?: string; partial_json?: string } } | undefined;
+  if (out.type === "stream_event" && event?.delta?.type === "input_json_delta") {
+    out.event = { ...event, delta: { ...event.delta, partial_json: "" } };
+  }
   return out;
 }
 

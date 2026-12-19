@@ -1,9 +1,13 @@
 import { type ChildProcessWithoutNullStreams, spawn as nodeSpawn } from "node:child_process";
+import { basename } from "node:path";
 import type { AgentEvent } from "@nok/contracts";
 import { createAsyncQueue } from "../../lib/async-queue.ts";
+import type { McpHost } from "../../mcp/host.ts";
 import type { RunTurn, TurnInput } from "../types.ts";
-import { buildClaudeArgs } from "./args.ts";
+import { registerApproveTool } from "./approval-tool.ts";
+import { APPROVAL_ENV, buildClaudeArgs } from "./args.ts";
 import { claudeCopy } from "./copy.ts";
+import { writeMcpConfig } from "./mcp-config.ts";
 import { createLineSplitter } from "./ndjson.ts";
 import { createClaudeNormalizer } from "./normalize.ts";
 
@@ -27,6 +31,45 @@ export interface ClaudeAdapterOptions {
   spawn?: SpawnClaude;
   /** How long after SIGINT before SIGTERM. */
   killAfterMs?: number;
+  /**
+   * Nok's MCP server. With it, Claude gets nok_search / nok_repo_map and asks the user through
+   * Nok's approve tool; without it, anything that needs approval is denied.
+   */
+  mcp?: { host: McpHost; url: () => string; configDir?: string };
+}
+
+interface TurnMcp {
+  configPath: string;
+  dispose: () => void;
+}
+
+function setUpMcp(
+  mcp: NonNullable<ClaudeAdapterOptions["mcp"]>,
+  cwd: string,
+  requestApproval: TurnInput["requestApproval"],
+): TurnMcp {
+  const registration = mcp.host.register({
+    repos: [{ name: basename(cwd), path: cwd }],
+    registerTools: (server) =>
+      registerApproveTool(server, (request) =>
+        requestApproval
+          ? requestApproval(request)
+          : Promise.resolve({ allow: false, message: "Nobody can approve actions in this run." }),
+      ),
+  });
+  try {
+    const config = writeMcpConfig({ url: mcp.url(), token: registration.token }, mcp.configDir);
+    return {
+      configPath: config.path,
+      dispose: () => {
+        config.remove();
+        registration.unregister();
+      },
+    };
+  } catch (err) {
+    registration.unregister();
+    throw err;
+  }
 }
 
 const MAX_STDERR = 8_000;
@@ -44,11 +87,13 @@ export function createClaudeAdapter({
   model,
   spawn = defaultSpawn,
   killAfterMs = 5_000,
+  mcp,
 }: ClaudeAdapterOptions): RunTurn {
   return function runTurn({
     prompt,
     resumeSessionId,
     signal,
+    requestApproval,
   }: TurnInput): AsyncIterable<AgentEvent> {
     const queue = createAsyncQueue<AgentEvent>();
     const normalizer = createClaudeNormalizer();
@@ -62,15 +107,31 @@ export function createClaudeAdapter({
       if (event.type === "done") sawDone = true;
       queue.push(event);
     };
+    let turnMcp: TurnMcp | undefined;
     const finish = (events: AgentEvent[]) => {
       for (const event of events) emit(event);
       clearTimeout(killTimer);
+      turnMcp?.dispose();
       queue.end();
     };
 
-    const child = spawn(command, buildClaudeArgs({ resumeSessionId, model }), {
+    try {
+      turnMcp = mcp ? setUpMcp(mcp, cwd, requestApproval) : undefined;
+    } catch (err) {
+      finish([
+        {
+          type: "error",
+          message: `Nok couldn't set up its tools: ${err instanceof Error ? err.message : err}`,
+        },
+        { type: "done", reason: "failed" },
+      ]);
+      return queue;
+    }
+
+    const args = buildClaudeArgs({ resumeSessionId, model, mcpConfigPath: turnMcp?.configPath });
+    const child = spawn(command, args, {
       cwd,
-      env: process.env,
+      env: turnMcp ? { ...process.env, ...APPROVAL_ENV } : process.env,
     });
 
     const lines = createLineSplitter((line) => {

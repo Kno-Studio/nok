@@ -27,13 +27,11 @@
   --nok-bubble: #f1f1f3;
   --nok-code-bg: #f4f4f5;
 
-  /* Sidebar wash: gradient across the first 640px, plus film grain. */
+  /* Sidebar wash: gradient across the first 640px. */
   --nok-wash-0: #f2f2f3;
   --nok-wash-1: #f5f5f6;
   --nok-wash-2: #fafafa;
   --nok-wash-3: #ffffff;
-  --nok-grain-opacity: 0.34;
-  --nok-grain-blend: multiply;
 
   /* Diffs and status only. */
   --nok-add-fg: #15803d;
@@ -79,8 +77,6 @@
     --nok-wash-1: #121214;
     --nok-wash-2: #0e0e10;
     --nok-wash-3: #0b0b0c;
-    --nok-grain-opacity: 0.12;
-    --nok-grain-blend: screen;
     --nok-add-fg: #4ade80;
     --nok-add-fg-strong: #bbf7d0;
     --nok-add-bg: rgb(34 197 94 / 0.12);

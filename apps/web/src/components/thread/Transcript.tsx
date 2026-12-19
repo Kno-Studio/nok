@@ -1,11 +1,20 @@
+import type { ApprovalDecision } from "@nok/contracts";
 import { useLayoutEffect, useRef } from "react";
-import { InlineText } from "@/lib/inline-text";
 import type { TranscriptItem } from "@/lib/thread-store";
+import { ApprovalRow } from "./ApprovalRow";
+import { Markdown } from "./Markdown";
 import { Notice } from "./Notice";
 import { ToolRow } from "./ToolRow";
 
 /** The conversation: your messages, Claude's replies as they stream, and flat tool rows. */
-export function Transcript({ items, repoPath }: { items: TranscriptItem[]; repoPath?: string }) {
+interface TranscriptProps {
+  items: TranscriptItem[];
+  repoName?: string;
+  repoPath?: string;
+  onAnswer: (approvalId: string, decision: ApprovalDecision) => void;
+}
+
+export function Transcript({ items, repoName, repoPath, onAnswer }: TranscriptProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
 
@@ -25,13 +34,16 @@ export function Transcript({ items, repoPath }: { items: TranscriptItem[]; repoP
       }}
       className="flex min-h-0 flex-1 justify-center overflow-y-auto px-10 pt-5 pb-4"
     >
-      <div className="flex w-full max-w-155 flex-col gap-5.5" aria-live="polite">
-        {items.map((item) => {
+      <div className="flex w-full max-w-3xl flex-col gap-5.5" aria-live="polite">
+        {items.map((item, index) => {
+          // Position + id: unique even if a provider reuses ids across turns. Items only append
+          // (approvals leave from the end), so keys stay stable.
+          const key = `${index}-${item.id}`;
           switch (item.kind) {
             case "user":
               return (
                 <div
-                  key={item.id}
+                  key={key}
                   className="max-w-[80%] self-end rounded-panel bg-bubble px-3.5 py-2.5 text-base whitespace-pre-wrap"
                 >
                   {item.text}
@@ -40,10 +52,10 @@ export function Transcript({ items, repoPath }: { items: TranscriptItem[]; repoP
             case "assistant":
               return (
                 <div
-                  key={item.id}
+                  key={key}
                   className="flex flex-col gap-3 text-base leading-relaxed text-fg-strong"
                 >
-                  <InlineText text={item.text} />
+                  <Markdown text={item.text} />
                   {item.streaming && (
                     <span
                       aria-hidden="true"
@@ -54,18 +66,25 @@ export function Transcript({ items, repoPath }: { items: TranscriptItem[]; repoP
               );
             case "tools":
               return (
-                <div
-                  key={item.id}
-                  className="flex flex-col border-l-2 border-panel-line py-1 pl-3.5"
-                >
+                <div key={key} className="flex flex-col border-l-2 border-panel-line py-1 pl-3.5">
                   {item.calls.map((call) => (
                     <ToolRow key={call.id} call={call} repoPath={repoPath} />
                   ))}
                 </div>
               );
+            case "approval":
+              return (
+                <ApprovalRow
+                  key={key}
+                  approval={item.approval}
+                  repoName={repoName}
+                  repoPath={repoPath}
+                  onAnswer={onAnswer}
+                />
+              );
             case "error":
               return (
-                <Notice key={item.id} tone="danger">
+                <Notice key={key} tone="danger">
                   {item.message}
                 </Notice>
               );

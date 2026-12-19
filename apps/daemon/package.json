@@ -8,10 +8,13 @@
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "record:claude": "tsx scripts/record-claude.ts"
+    "record:claude": "tsx scripts/record-claude.ts",
+    "record:approvals": "tsx scripts/record-approvals.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@nok/contracts": "workspace:*",
+    "@vscode/ripgrep": "1.18.0",
     "ws": "8.23.3",
     "zod": "4.6.7"
   },
