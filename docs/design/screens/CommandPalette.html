@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nok command palette</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#6B6B70}a:hover{color:#0A0A0A}
+textarea::placeholder{color:#9A9AA0}
+@keyframes nok-swipe { 0%, 38% { transform: translateX(0) } 50%, 88% { transform: translateX(-50%) } 100% { transform: translateX(0) } }
+@keyframes nok-dot-a { 0%, 38% { width: 16px; background: #0A0A0A } 50%, 88% { width: 6px; background: #C8C8CC } 100% { width: 16px; background: #0A0A0A } }
+@keyframes nok-dot-b { 0%, 38% { width: 6px; background: #C8C8CC } 50%, 88% { width: 16px; background: #0A0A0A } 100% { width: 6px; background: #C8C8CC } }
+.nok-profiles { animation: nok-swipe 8s cubic-bezier(.65,0,.25,1) infinite }
+.nok-dot-a { animation: nok-dot-a 8s cubic-bezier(.65,0,.25,1) infinite }
+.nok-dot-b { animation: nok-dot-b 8s cubic-bezier(.65,0,.25,1) infinite }
+@media (prefers-reduced-motion: reduce) { .nok-profiles, .nok-dot-a, .nok-dot-b { animation: none } }
+</style>
+</helmet>
+<div style="position: relative; height: 900px; display: flex; flex-wrap: wrap; background: linear-gradient(90deg, #F2F2F3 0px, #F5F5F6 210px, #FAFAFA 380px, #FFFFFF 640px); color: #0A0A0A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; -webkit-font-smoothing: antialiased">
+
+  <aside style="position: relative; isolation: isolate; flex: 1 1 256px; max-width: 272px; box-sizing: border-box; padding: 10px 12px 14px; display: flex; flex-direction: column">
+    <svg aria-hidden="true" width="100%" height="100%" style="position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0.34; mix-blend-mode: multiply; -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 45%, transparent 100%); mask-image: linear-gradient(90deg, #000 0%, #000 45%, transparent 100%)"><filter id="nok-film-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="7" stitchTiles="stitch"></feTurbulence><feColorMatrix type="saturate" values="0"></feColorMatrix><feComponentTransfer><feFuncA type="table" tableValues="0 0.9"></feFuncA></feComponentTransfer></filter><rect width="100%" height="100%" filter="url(#nok-film-grain)"></rect></svg>
+
+    <div style="height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 10px">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <svg width="16" height="16" viewBox="20 20 80 80" role="img" aria-label="Nok"><path d="M20 20 L50 20 C58 20 57 42 68 42 C79 42 78 20 86 20 L100 20 L100 42 C100 50 100 49 100 60 C100 71 100 70 100 78 L100 100 L70 100 C62 100 63 78 52 78 C41 78 42 100 34 100 L20 100 L20 78 C20 70 20 71 20 60 C20 49 20 50 20 42 Z" fill="#0A0A0A"></path></svg>
+        <span style="font-size: 14px; font-weight: 600; letter-spacing: -0.2px">nok</span>
+      </div>
+      <button type="button" aria-label="New thread" style="all: unset; width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #52525B"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></button>
+    </div>
+
+    <div style="overflow: hidden; margin: 0 -12px">
+      <div class="nok-profiles" style="display: flex; width: 200%">
+        <div style="flex: 0 0 50%; box-sizing: border-box; padding: 0 12px">
+      <div style="padding: 22px 10px 8px; display: flex; align-items: baseline; justify-content: space-between">
+      <span style="font-size: 12px; font-weight: 600; color: #0A0A0A">Work</span>
+      <span style="font-size: 11px; color: #76767C">Spaces</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 1px">
+      <button type="button" style="all: unset; box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 10px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; background: rgba(10,10,10,0.05); color: #0A0A0A"><span style="color: #6B6B70; display: flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span><span style="font-size: 13px; font-weight: 600; flex: 1">FAE CRM</span><span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C">3</span></button>
+      <button type="button" style="all: unset; box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 10px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: #27272A"><span style="color: #6B6B70; display: flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span><span style="font-size: 13px; font-weight: 500; flex: 1">Putman</span><span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C">1</span></button>
+      <button type="button" style="all: unset; box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 10px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: #27272A"><span style="color: #6B6B70; display: flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span><span style="font-size: 13px; font-weight: 500; flex: 1">Kno site</span><span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C">2</span></button>
+      <button type="button" style="all: unset; box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 10px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: #6B6B70"><span style="display: flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></span><span style="font-size: 13px">New space</span></button>
+    </div>
+
+    <div style="padding: 24px 10px 0; display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 11px; color: #76767C">Threads</span>
+      <p style="margin: 0; font-size: 12.5px; line-height: 1.5; color: #6B6B70">Nothing here yet. Your 12 earlier Claude Code and Codex sessions are under Pick up.</p>
+    </div>
+
+    </div>
+        <div style="flex: 0 0 50%; box-sizing: border-box; padding: 0 12px" aria-hidden="true">
+      <div style="padding: 22px 10px 8px; display: flex; align-items: baseline; justify-content: space-between">
+      <span style="font-size: 12px; font-weight: 600; color: #0A0A0A">Personal</span>
+      <span style="font-size: 11px; color: #76767C">Spaces</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 1px">
+      <button type="button" style="all: unset; box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 10px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: #27272A"><span style="color: {MUTE}; display: flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span><span style="font-size: 13px; font-weight: 500; flex: 1">Side projects</span><span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C">4</span></button>
+      <button type="button" style="all: unset; box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 10px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: #27272A"><span style="color: #6B6B70; display: flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span><span style="font-size: 13px; font-weight: 500; flex: 1">Nok</span><span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C">2</span></button>
+      <button type="button" style="all: unset; box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 10px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: #27272A"><span style="color: #6B6B70; display: flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span><span style="font-size: 13px; font-weight: 500; flex: 1">Dotfiles</span><span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C">1</span></button>
+      <button type="button" style="all: unset; box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 10px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: #6B6B70"><span style="display: flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></span><span style="font-size: 13px">New space</span></button>
+    </div>
+
+    <div style="padding: 24px 10px 0; display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 11px; color: #76767C">Threads</span>
+      <p style="margin: 0; font-size: 12.5px; line-height: 1.5; color: #6B6B70">No threads in Personal yet.</p>
+    </div>
+
+    </div>
+      </div>
+    </div>
+
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 1px">
+      <div style="display: flex; justify-content: center; gap: 0; padding-bottom: 8px">
+        <button type="button" aria-label="Work profile, current" style="all: unset; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; cursor: pointer"><span class="nok-dot-a" style="width: 16px; height: 6px; border-radius: 3px; background: #0A0A0A"></span></button>
+        <button type="button" aria-label="Personal profile" style="all: unset; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; cursor: pointer"><span class="nok-dot-b" style="width: 6px; height: 6px; border-radius: 3px; background: #C8C8CC"></span></button>
+      </div>
+      <button type="button" style="all: unset; box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 10px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: #27272A"><span style="color: #6B6B70; display: flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></span><span style="font-size: 13px; flex: 1">Search</span><kbd style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 5px; border: 1px solid #E4E4E7; background: #FFFFFF; color: #6B6B70">⌘K</kbd></button>
+      <button type="button" style="all: unset; box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 10px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: #27272A"><span style="color: #6B6B70; display: flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7"></path><path d="M4 10V3"></path><path d="M12 21v-9"></path><path d="M12 8V3"></path><path d="M20 21v-5"></path><path d="M20 12V3"></path><path d="M2 14h4"></path><path d="M10 8h4"></path><path d="M18 16h4"></path></svg></span><span style="font-size: 13px; flex: 1">Settings</span><kbd style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 5px; border: 1px solid #E4E4E7; background: #FFFFFF; color: #6B6B70">⌘,</kbd></button>
+    </div>
+  </aside>
+
+  <main style="position: relative; flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <div style="height: 52px; box-sizing: border-box; padding: 0 14px 0 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px">
+      <div style="display: flex; align-items: center; gap: 6px; font-size: 13px">
+        <span style="color: #6B6B70">FAE CRM</span><span style="color: #C4C4C8; display: flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-12"></path></svg></span><span style="font-weight: 500">New thread</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 14px">
+        <div role="img" aria-label="Claude Max usage: 62 percent left in this window" style="display: flex; align-items: center; gap: 8px">
+          <span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C">Claude Max</span>
+          <span style="width: 64px; height: 4px; border-radius: 2px; background: #E9E9EC; overflow: hidden; display: flex"><span style="width: 62%; background: #0A0A0A"></span></span>
+          <span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #6B6B70">62% left</span>
+        </div>
+        <button type="button" aria-label="Open workbench" style="all: unset; width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #52525B"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"></rect><path d="M15 4v16"></path></svg></button>
+      </div>
+    </div>
+
+    <div style="flex: 1"></div>
+    <div style="position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; justify-content: center; padding: 0 32px; box-sizing: border-box">
+      <div style="position: relative; width: 100%; max-width: 640px">
+        <div style="position: absolute; left: 0; right: 0; bottom: 100%; padding-bottom: 22px">
+        <p style="margin: 0 0 6px; font-size: 14px; color: #6B6B70">Good evening, Himanshu</p>
+        <h1 style="margin: 0; font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -0.6px">What should we work on?</h1>
+
+        </div>
+        <div style="border: 1px solid #D4D4D8; border-radius: 16px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(10,10,10,0.04), 0 10px 30px rgba(10,10,10,0.07); display: flex; align-items: center; gap: 4px; padding: 7px">
+          <button type="button" aria-label="Attach a file" style="all: unset; width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #76767C"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></button>
+          <label for="task" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Task</label>
+          <textarea id="task" rows="1" placeholder="Describe a task, paste an error, or @ a file" style="flex: 1; min-width: 0; border: 0; outline: none; resize: none; padding: 7px 4px; font: inherit; font-size: 15.5px; line-height: 1.45; color: #0A0A0A; background: transparent"></textarea>
+          <button type="button" aria-label="Start thread" style="all: unset; width: 34px; height: 34px; border-radius: 10px; background: #0A0A0A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg></button>
+        </div>
+
+        <div style="position: absolute; left: 0; right: 0; top: 100%">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 6px 0">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px">
+            <button type="button" style="all: unset; min-height: 28px; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #6B6B70; cursor: pointer"><span style="display: flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span>fae-crm-api +2<span style="display: flex; opacity: 0.7"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+            <button type="button" style="all: unset; min-height: 28px; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #6B6B70; cursor: pointer"><span style="display: flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="2.5"></circle></svg></span>Claude<span style="display: flex; opacity: 0.7"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+            <button type="button" style="all: unset; min-height: 28px; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #6B6B70; cursor: pointer"><span style="display: flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-3.5 7-9V5.5L12 3 5 5.5V12c0 5.5 7 9 7 9z"></path></svg></span>Supervised<span style="display: flex; opacity: 0.7"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+          </div>
+          <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #76767C"><kbd style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 5px; border: 1px solid #E4E4E7; background: #FFFFFF; color: #6B6B70">↵</kbd> to send</span>
+        </div>
+
+        <div style="margin-top: 44px; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 11.5px; color: #76767C; padding-bottom: 6px">Pick up or start from</span>
+          <button type="button" style="all: unset; box-sizing: border-box; width: calc(100% + 16px); min-height: 34px; padding: 6px 8px; margin: 0 -8px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: #52525B"><span style="color: #76767C; display: flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg></span><span style="font-size: 13px; flex: 1">Resume: fix login redirect on Safari</span><span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C; white-space: nowrap">Claude Code · 2h</span></button>
+          <button type="button" style="all: unset; box-sizing: border-box; width: calc(100% + 16px); min-height: 34px; padding: 6px 8px; margin: 0 -8px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: #52525B"><span style="color: #76767C; display: flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"></path><path d="M12 17h.01"></path></svg></span><span style="font-size: 13px; flex: 1">How do fae-crm-api and fae-crm-web talk to each other?</span><span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C; white-space: nowrap">explain</span></button>
+          <button type="button" style="all: unset; box-sizing: border-box; width: calc(100% + 16px); min-height: 34px; padding: 6px 8px; margin: 0 -8px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: #52525B"><span style="color: #76767C; display: flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 3-4 4 4 4"></path><path d="M4 7h16"></path><path d="m16 21 4-4-4-4"></path><path d="M20 17H4"></path></svg></span><span style="font-size: 13px; flex: 1">What breaks if I rename user.phone?</span><span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C; white-space: nowrap">3 repos</span></button>
+        </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="height: 48px; display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 12px; color: #76767C">
+      <span style="display: inline-flex; align-items: center; gap: 6px"><kbd style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 5px; border: 1px solid #E4E4E7; background: #FFFFFF; color: #6B6B70">⌘K</kbd> Jump</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px"><kbd style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 5px; border: 1px solid #E4E4E7; background: #FFFFFF; color: #6B6B70">⌘J</kbd> Workbench</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px"><kbd style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 5px; border: 1px solid #E4E4E7; background: #FFFFFF; color: #6B6B70">⌘B</kbd> Sidebar</span>
+    </div>
+  </main>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(250,250,250,0.8)"></div>
+  <div role="dialog" aria-label="Command palette" style="position: absolute; left: 50%; top: 120px; transform: translateX(-50%); width: 640px; max-width: calc(100% - 48px); box-sizing: border-box; border-radius: 16px; background: #FFFFFF; border: 1px solid #DADADF; box-shadow: 0 2px 6px rgba(10,10,10,0.05), 0 24px 64px rgba(10,10,10,0.14); overflow: hidden">
+    <div style="height: 56px; padding: 0 18px; display: flex; align-items: center; gap: 12px">
+      <span style="color: #76767C; display: flex"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></span>
+      <label for="cmdk" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Search or run a command</label>
+      <input id="cmdk" value="sw" style="flex: 1; min-width: 0; border: 0; outline: none; font: inherit; font-size: 16px; color: #0A0A0A; background: transparent">
+      <kbd style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 5px; border: 1px solid #E4E4E7; background: #FFFFFF; color: #6B6B70">esc</kbd>
+    </div>
+    <div style="height: 1px; background: #EFEFF1"></div>
+    <div role="listbox" style="padding: 4px 8px 8px; display: flex; flex-direction: column">
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 11.5px; color: #76767C; padding: 10px 12px 6px">Actions</span><div role="option" aria-selected="true" style="background: #F1F1F3; min-height: 38px; padding: 0 12px; border-radius: 9px; display: flex; align-items: center; gap: 12px"><span style="color: #52525B; display: flex"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 3-4 4 4 4"></path><path d="M4 7h16"></path><path d="m16 21 4-4-4-4"></path><path d="M20 17H4"></path></svg></span><span style="flex: 1; font-size: 13.5px; color: #0A0A0A">Switch to Personal profile</span><kbd style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 5px; border: 1px solid #E4E4E7; background: #FFFFFF; color: #6B6B70">⌃→</kbd></div><div role="option" aria-selected="false" style="min-height: 38px; padding: 0 12px; border-radius: 9px; display: flex; align-items: center; gap: 12px"><span style="color: #76767C; display: flex"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="2.5"></circle></svg></span><span style="flex: 1; font-size: 13.5px; color: #27272A">Switch agent to Codex</span><kbd style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 5px; border: 1px solid #E4E4E7; background: #FFFFFF; color: #6B6B70">⌘⇧A</kbd></div><div role="option" aria-selected="false" style="min-height: 38px; padding: 0 12px; border-radius: 9px; display: flex; align-items: center; gap: 12px"><span style="color: #76767C; display: flex"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-3.5 7-9V5.5L12 3 5 5.5V12c0 5.5 7 9 7 9z"></path></svg></span><span style="flex: 1; font-size: 13.5px; color: #27272A">Switch mode to Edit freely</span><kbd style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 5px; border: 1px solid #E4E4E7; background: #FFFFFF; color: #6B6B70">⌘⇧M</kbd></div></div>
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 11.5px; color: #76767C; padding: 10px 12px 6px">Spaces</span><div role="option" aria-selected="false" style="min-height: 38px; padding: 0 12px; border-radius: 9px; display: flex; align-items: center; gap: 12px"><span style="color: #76767C; display: flex"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span><span style="flex: 1; font-size: 13.5px; color: #27272A">Putman</span><span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C">1 repo</span></div><div role="option" aria-selected="false" style="min-height: 38px; padding: 0 12px; border-radius: 9px; display: flex; align-items: center; gap: 12px"><span style="color: #76767C; display: flex"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span><span style="flex: 1; font-size: 13.5px; color: #27272A">Kno site</span><span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C">2 repos</span></div></div>
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 11.5px; color: #76767C; padding: 10px 12px 6px">Threads</span><div role="option" aria-selected="false" style="min-height: 38px; padding: 0 12px; border-radius: 9px; display: flex; align-items: center; gap: 12px"><span style="color: #76767C; display: flex"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg></span><span style="flex: 1; font-size: 13.5px; color: #27272A">Resume: fix login redirect on Safari</span><span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C">Claude Code · 2h</span></div></div>
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 11.5px; color: #76767C; padding: 10px 12px 6px">Files</span><div role="option" aria-selected="false" style="min-height: 38px; padding: 0 12px; border-radius: 9px; display: flex; align-items: center; gap: 12px"><span style="color: #76767C; display: flex"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path></svg></span><span style="flex: 1; font-size: 13.5px; color: #27272A">fae-crm-api/src/auth/session.ts</span><span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #76767C">switchSession()</span></div></div>
+    </div>
+    <div style="height: 40px; padding: 0 16px; display: flex; align-items: center; gap: 16px; background: #FAFAFA; border-top: 1px solid #EFEFF1; font-size: 12px; color: #76767C">
+      <span style="display: inline-flex; align-items: center; gap: 6px"><kbd style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 5px; border: 1px solid #E4E4E7; background: #FFFFFF; color: #6B6B70">↑↓</kbd> move</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px"><kbd style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 5px; border: 1px solid #E4E4E7; background: #FFFFFF; color: #6B6B70">↵</kbd> run</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px"><kbd style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 5px; border: 1px solid #E4E4E7; background: #FFFFFF; color: #6B6B70">⇥</kbd> more options</span>
+      <span style="margin-left: auto">Type <span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace">&gt;</span> for commands, <span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace">@</span> for files, <span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace">#</span> for threads</span>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

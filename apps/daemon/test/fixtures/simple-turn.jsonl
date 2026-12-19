@@ -1,0 +1,8 @@
+{"type":"session_started","provider":"claude","sessionId":"sess_fixture"}
+{"type":"message_delta","messageId":"m1","text":"Reading the "}
+{"type":"message_delta","messageId":"m1","text":"README."}
+{"type":"tool_call","toolCallId":"t1","name":"Read","input":{"file_path":"README.md"}}
+{"type":"tool_result","toolCallId":"t1","output":"# Demo","isError":false}
+{"type":"message","messageId":"m1","role":"assistant","text":"Reading the README."}
+{"type":"usage","inputTokens":120,"outputTokens":18}
+{"type":"done","reason":"completed"}

@@ -1,0 +1,137 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource/geist-mono/400.css";
+@import "@fontsource/geist-mono/600.css";
+@import "./tokens.css";
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/* Nok tokens as Tailwind utilities (bg-ink, text-fg-muted, text-meta, rounded-control...). */
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-kbd: 10.5px;
+  --text-kbd--line-height: 1;
+  --text-meta: 11px;
+  --text-caption: 11.5px;
+  --text-xs: 12px;
+  --text-note: 12.5px;
+  --text-note--line-height: 1.5;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-input: 15.5px;
+  --text-input--line-height: 1.45;
+  --text-display: 28px;
+  --text-display--line-height: 1.2;
+
+  --tracking-display: -0.6px;
+  --tracking-brand: -0.2px;
+
+  --radius-kbd: 5px;
+  --radius-control: 7px;
+  --radius-row: 8px;
+  --radius-send: 10px;
+  --radius-composer: 16px;
+  --radius-panel: 14px;
+
+  --shadow-composer: var(--nok-shadow-composer);
+  --shadow-float: var(--nok-shadow-float);
+
+  --ease-nok: cubic-bezier(0.65, 0, 0.25, 1);
+
+  --color-ink: var(--nok-ink);
+  --color-on-ink: var(--nok-on-ink);
+  --color-fg-strong: var(--nok-fg-strong);
+  --color-fg-2: var(--nok-fg-2);
+  --color-fg-muted: var(--nok-fg-muted);
+  --color-fg-subtle: var(--nok-fg-subtle);
+  --color-fg-placeholder: var(--nok-fg-placeholder);
+  --color-fg-faint: var(--nok-fg-faint);
+  --color-dot-off: var(--nok-dot-off);
+  --color-surface: var(--nok-surface);
+  --color-line: var(--nok-line);
+  --color-line-strong: var(--nok-line-strong);
+  --color-track: var(--nok-track);
+  --color-hover: var(--nok-hover);
+  --color-panel: var(--nok-panel);
+  --color-panel-line: var(--nok-panel-line);
+  --color-danger: var(--nok-danger);
+  --color-add-fg: var(--nok-add-fg);
+  --color-add-bg: var(--nok-add-bg);
+  --color-del-fg: var(--nok-del-fg);
+  --color-del-bg: var(--nok-del-bg);
+
+  /* shadcn semantic names, mapped onto Nok tokens so added components fit. */
+  --color-background: var(--nok-bg);
+  --color-foreground: var(--nok-ink);
+  --color-card: var(--nok-surface);
+  --color-card-foreground: var(--nok-ink);
+  --color-popover: var(--nok-surface);
+  --color-popover-foreground: var(--nok-ink);
+  --color-primary: var(--nok-ink);
+  --color-primary-foreground: var(--nok-on-ink);
+  --color-secondary: var(--nok-hover);
+  --color-secondary-foreground: var(--nok-ink);
+  --color-muted: var(--nok-hover);
+  --color-muted-foreground: var(--nok-fg-muted);
+  --color-accent: var(--nok-hover);
+  --color-accent-foreground: var(--nok-ink);
+  --color-destructive: var(--nok-danger);
+  --color-border: var(--nok-line);
+  --color-input: var(--nok-line-strong);
+  --color-ring: var(--nok-ink);
+
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+}
+
+/* The app background: a grey wash across the first 640px (sidebar side). */
+@utility bg-wash {
+  background: linear-gradient(
+    90deg,
+    var(--nok-wash-0) 0px,
+    var(--nok-wash-1) 210px,
+    var(--nok-wash-2) 380px,
+    var(--nok-wash-3) 640px
+  );
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-sm text-foreground antialiased;
+    font-family: var(--font-sans);
+  }
+  :focus-visible {
+    outline: 2px solid var(--nok-ink);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Reduced motion must win over every component's own animation, hence !important. */
+/* biome-ignore-start lint/complexity/noImportantStyles: reduced motion overrides all animations */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: reduced motion overrides all animations */
