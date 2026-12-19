@@ -51,9 +51,47 @@ describe("ServerMessage", () => {
   it("accepts an event envelope", () => {
     const msg = ServerMessage.parse({
       kind: "event",
+      seq: 1,
       threadId: "th_1",
       event: { type: "done", reason: "completed" },
     });
     expect(msg.kind).toBe("event");
+  });
+});
+
+describe("approvals", () => {
+  it("accepts thread.approve with allow or deny only", () => {
+    const base = { id: "3", method: "thread.approve", params: { threadId: "t", approvalId: "a" } };
+    expect(
+      ClientRequest.safeParse({ ...base, params: { ...base.params, decision: "allow" } }).success,
+    ).toBe(true);
+    expect(
+      ClientRequest.safeParse({ ...base, params: { ...base.params, decision: "always" } }).success,
+    ).toBe(false);
+  });
+
+  it("carries approval pushes in ServerMessage", () => {
+    const msg = ServerMessage.parse({
+      kind: "approval_requested",
+      seq: 2,
+      threadId: "t",
+      approval: {
+        id: "a",
+        toolName: "Edit",
+        input: { file_path: "x" },
+        toolCallId: null,
+        requestedAt: 1,
+      },
+    });
+    expect(msg.kind).toBe("approval_requested");
+    expect(
+      ServerMessage.safeParse({
+        kind: "thread_status",
+        seq: 3,
+        threadId: "t",
+        status: "waiting",
+        turnStartedAt: 1,
+      }).success,
+    ).toBe(true);
   });
 });
