@@ -1,12 +1,16 @@
 import type { ThreadPush, UnsequencedPush } from "@nok/contracts";
+import type { EventStore } from "../db/event-store.ts";
+
+const isDelta = (p: ThreadPush) => p.kind === "event" && p.event.type === "message_delta";
 
 /**
  * Every thread push, numbered and in order, so a client that (re)connects can rebuild its
- * view. Streaming deltas are dropped once their final message arrives. In memory until SQLite.
+ * view. Streaming deltas are dropped once their final message arrives. With a store, pushes
+ * (except deltas) are saved as they're numbered and loaded back on start.
  */
-export function createPushLog() {
-  let pushes: ThreadPush[] = [];
-  let seq = 0;
+export function createPushLog(store?: EventStore) {
+  let pushes: ThreadPush[] = store?.load() ?? [];
+  let seq = pushes.at(-1)?.seq ?? 0;
 
   return {
     /** Numbers the push, keeps it, and returns it ready to broadcast. */
@@ -19,6 +23,7 @@ export function createPushLog() {
             !(p.kind === "event" && p.event.type === "message_delta" && p.event.messageId === id),
         );
       }
+      if (store && !isDelta(stamped)) store.append(stamped);
       pushes.push(stamped);
       return stamped;
     },

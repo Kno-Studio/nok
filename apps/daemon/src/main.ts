@@ -1,6 +1,8 @@
 import { DAEMON_DEFAULT_PORT, PRODUCT_NAME } from "@nok/contracts";
 import { detectClaude } from "./adapters/claude/detect.ts";
 import { createClaudeAdapter } from "./adapters/claude/run-turn.ts";
+import { createEventStore } from "./db/event-store.ts";
+import { openDb } from "./db/open.ts";
 import { createHandler } from "./handlers.ts";
 import { createHub } from "./hub.ts";
 import { createMcpHost, MCP_PATH } from "./mcp/host.ts";
@@ -13,7 +15,7 @@ import { startServer } from "./server.ts";
 const port = Number(process.env.NOK_PORT ?? DAEMON_DEFAULT_PORT);
 const repo = resolveRepo();
 const hub = createHub();
-const log = createPushLog();
+const log = createPushLog(createEventStore(openDb()));
 const mcp = createMcpHost();
 let mcpUrl = "";
 const threads = createThreadManager({
@@ -26,6 +28,7 @@ const threads = createThreadManager({
   publish: (push) => hub.broadcast(log.append(push)),
   readMemory: () => readGlobalMemory(),
 });
+threads.restore(log.snapshot().pushes);
 const handle = createHandler({
   threads,
   repo,
