@@ -34,7 +34,7 @@ export function Transcript({ items, repoName, repoPath, onAnswer }: TranscriptPr
       }}
       className="flex min-h-0 flex-1 justify-center overflow-y-auto px-10 pt-5 pb-4"
     >
-      <div className="flex w-full max-w-155 flex-col gap-5.5" aria-live="polite">
+      <div className="flex w-full max-w-3xl flex-col gap-5.5" aria-live="polite">
         {items.map((item, index) => {
           // Position + id: unique even if a provider reuses ids across turns. Items only append
           // (approvals leave from the end), so keys stay stable.

@@ -1,6 +1,5 @@
 import { Plus, Search, SlidersVertical } from "lucide-react";
 import type { ReactNode } from "react";
-import { FilmGrain } from "@/components/FilmGrain";
 import { NokMark } from "@/components/NokMark";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -32,8 +31,6 @@ export function Sidebar({
 }: SidebarProps) {
   return (
     <aside className="relative isolate flex max-w-68 flex-[1_1_256px] flex-col px-3 pt-2.5 pb-3.5">
-      <FilmGrain />
-
       <div className="flex h-8 items-center justify-between pr-1 pl-2.5">
         <div className="flex items-center gap-2">
           <NokMark />

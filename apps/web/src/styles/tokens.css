@@ -27,13 +27,11 @@
   --nok-bubble: #f1f1f3;
   --nok-code-bg: #f4f4f5;
 
-  /* Sidebar wash: gradient across the first 640px, plus film grain. */
+  /* Sidebar wash: gradient across the first 640px. */
   --nok-wash-0: #f2f2f3;
   --nok-wash-1: #f5f5f6;
   --nok-wash-2: #fafafa;
   --nok-wash-3: #ffffff;
-  --nok-grain-opacity: 0.34;
-  --nok-grain-blend: multiply;
 
   /* Diffs and status only. */
   --nok-add-fg: #15803d;
@@ -45,11 +43,6 @@
   --nok-del-bg: #fdecec;
   --nok-del-gutter: #9f5a5a;
   --nok-danger: #b91c1c;
-  /* Diffs: the only place red and green appear (besides a failed thread). */
-  --nok-added-bg: #e8f5ec;
-  --nok-added-fg: #14532d;
-  --nok-removed-bg: #fdecec;
-  --nok-removed-fg: #7f1d1d;
 
   --nok-shadow-composer: 0 1px 2px rgb(10 10 10 / 0.04), 0 10px 30px rgb(10 10 10 / 0.07);
   --nok-shadow-float: 0 4px 12px rgb(10 10 10 / 0.08), 0 16px 40px rgb(10 10 10 / 0.1);
@@ -84,8 +77,6 @@
     --nok-wash-1: #121214;
     --nok-wash-2: #0e0e10;
     --nok-wash-3: #0b0b0c;
-    --nok-grain-opacity: 0.12;
-    --nok-grain-blend: screen;
     --nok-add-fg: #4ade80;
     --nok-add-fg-strong: #bbf7d0;
     --nok-add-bg: rgb(34 197 94 / 0.12);
@@ -95,10 +86,6 @@
     --nok-del-bg: rgb(239 68 68 / 0.12);
     --nok-del-gutter: #b07a7a;
     --nok-danger: #f87171;
-    --nok-added-bg: #0f2a1a;
-    --nok-added-fg: #86efac;
-    --nok-removed-bg: #2d1212;
-    --nok-removed-fg: #fca5a5;
     --nok-shadow-composer: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px rgb(0 0 0 / 0.35);
     --nok-shadow-float: 0 4px 12px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.5);
   }

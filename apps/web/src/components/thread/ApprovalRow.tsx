@@ -50,8 +50,8 @@ export function ApprovalRow({ approval, repoName, repoPath, onAnswer }: Approval
               key={i}
               className={cn(
                 "px-3 whitespace-pre-wrap",
-                sign === "+" && "bg-added text-added-fg",
-                sign === "-" && "bg-removed text-removed-fg",
+                sign === "+" && "bg-add-bg text-(--nok-add-fg-strong)",
+                sign === "-" && "bg-del-bg text-(--nok-del-fg-strong)",
                 sign === " " && "text-fg-muted",
               )}
             >
