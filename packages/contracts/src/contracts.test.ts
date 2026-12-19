@@ -103,9 +103,9 @@ describe("space RPCs", () => {
   it("needs a name and at least one repo", () => {
     const create = (params: unknown) =>
       ClientRequest.safeParse({ id: "1", method: "space.create", params }).success;
-    expect(create({ name: "FAE CRM", repoPaths: ["/a"] })).toBe(true);
+    expect(create({ name: "Storefront", repoPaths: ["/a"] })).toBe(true);
     expect(create({ name: " ", repoPaths: ["/a"] })).toBe(false);
-    expect(create({ name: "FAE CRM", repoPaths: [] })).toBe(false);
+    expect(create({ name: "Storefront", repoPaths: [] })).toBe(false);
   });
 
   it("pushes the space list outside the thread log", () => {

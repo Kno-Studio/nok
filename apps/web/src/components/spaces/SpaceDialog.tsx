@@ -125,7 +125,7 @@ export function SpaceDialog({
             <Input
               id={nameId}
               value={name}
-              placeholder="e.g. FAE CRM"
+              placeholder="e.g. Storefront"
               maxLength={80}
               onChange={(e) => {
                 setName(e.target.value);

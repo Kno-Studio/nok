@@ -84,7 +84,7 @@ Each milestone is one PR into `staging`. They're ordered so each one builds on t
   - Name the space.
   - Add repos from suggestions, or paste a path. The daemon checks it's a git repo and shows its name and current branch.
 - Each space row gets a menu with Rename and Remove. Removing a space never touches the repos on disk.
-- The repo chip under the composer shows the space's repos, e.g. "fae-crm-api +2". Clicking it lists them.
+- The repo chip under the composer shows the space's repos, e.g. "shop-api +2". Clicking it lists them.
 
 **Empty states:**
 - No spaces yet: the start screen says "Add a repo to start" and has the Add space action.

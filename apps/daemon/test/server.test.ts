@@ -101,7 +101,7 @@ describe("daemon server", () => {
       JSON.stringify({
         id: "c1",
         method: "space.create",
-        params: { name: "FAE", repoPaths: ["/dev/api"] },
+        params: { name: "Shop", repoPaths: ["/dev/api"] },
       }),
     );
     const spaceId = await new Promise<string>((resolve) => {

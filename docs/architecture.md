@@ -50,7 +50,7 @@ Everything in Nok hangs off five nested levels, and memory, skills and settings 
 
 1. **Global** — rules that apply everywhere (“always use TypeScript strict”, “reply concisely”).
 2. **Profile** — a context such as Work or Personal. Owns its workspaces, provider accounts to prefer, git identity (name, email, SSH key), and its own memory and skills. Switching profile is like switching Arc profiles.
-3. **Workspace (space)** — a named group of repos that make up one system, e.g. “FAE CRM” = app + api + shared-types + infra. The unit of multi-repo context.
+3. **Workspace (space)** — a named group of repos that make up one system, e.g. “Storefront” = app + api + shared-types + infra. The unit of multi-repo context.
 4. **Repo** — one git repository. Owns build, test and lint commands, its index, and repo memory. Repo skills live inside the repo (`.nok/skills/`) so a team shares them through git.
 5. **Thread** — one task. Runs on one agent at a time, in worktrees of the repos it touches.
 
@@ -392,7 +392,7 @@ The designs so far cover first run, the command palette, a thread with the workb
 | Screen or state | What it covers | Phase |
 | --- | --- | --- |
 | Setup on first launch | Detect Claude Code and Codex, show signed in, missing or signed out, offer to import past sessions from \~/.claude and \~/.codex | V0 |
-| Add repo / new space | Pick folders, name the space, show linked repos (fae-crm-api +2) | V0 |
+| Add repo / new space | Pick folders, name the space, show linked repos (shop-api +2) | V0 |
 | Thread states | Running, needs approval, failed, done and unread, in the sidebar and the header | V0 |
 | Usage limit reached | Claude Max runs out mid-task: switch this thread to Codex, wait for the reset, or use credits later | V0 |
 | Plan mode | How a plan reads, and approving it before Nok makes changes | V0 |
