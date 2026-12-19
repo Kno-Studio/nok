@@ -91,6 +91,18 @@ Each milestone is one PR into `staging`. They're ordered so each one builds on t
 
 **Exit:** a thread in a two-repo space can search and edit both repos.
 
+**Decisions (M2, built):**
+- Protocol version 2: `thread.start` takes a `spaceId`, and `hello` no longer returns a repo. `NOK_REPO` and the single-repo fallback are gone.
+- One RPC beyond the list above: `repo.inspect {path}`, so the dialog can check a pasted path and show its name and branch. A subfolder resolves to its repo's top folder.
+- A thread's space travels as a `thread_space` push in the thread log. Space changes go out as `spaces_changed`, which isn't part of the log.
+- The space's repos are looked up at each turn, so a repo added mid-thread is there on the next turn (until M3 moves turns into worktrees).
+- Repos with the same folder name are labelled `api`, `api-2` in Nok's tool output.
+- Remove space hides the space and its threads (`removed_at`); nothing is deleted. It asks first, since there's no undo yet.
+- Threads from before spaces join the first space created.
+- `repos.suggest` reads only the `cwd` field from the first 64 KB of the newest session file in the 12 most recent `~/.claude/projects` folders, and skips temp folders.
+- The demo "Pick up or start from" list is hidden until M4 brings the real one.
+- Red stays off menus: Remove is ink, per the design rules.
+
 ### M3 — Worktrees, Changes and commit
 `feat(daemon)`, `feat(web)`
 
