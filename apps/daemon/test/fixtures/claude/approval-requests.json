@@ -1,0 +1,35 @@
+[
+  {
+    "turn": 1,
+    "heldMs": 130000,
+    "raw": {
+      "tool_name": "Edit",
+      "input": {
+        "file_path": "/tmp/nok-fixture-repo/README.md",
+        "old_string": "# Demo app",
+        "new_string": "# Hello Nok",
+        "replace_all": false
+      },
+      "tool_use_id": "toolu_015dBkZKWkLmm8pgNNBMR4ZF"
+    },
+    "decision": {
+      "allow": true
+    }
+  },
+  {
+    "turn": 2,
+    "heldMs": 0,
+    "raw": {
+      "tool_name": "Write",
+      "input": {
+        "file_path": "/tmp/nok-fixture-repo/notes.txt",
+        "content": "hi\n"
+      },
+      "tool_use_id": "toolu_01Uh8C1KyfCEsuwS1cfDmFXu"
+    },
+    "decision": {
+      "allow": false,
+      "message": "The user denied this action."
+    }
+  }
+]

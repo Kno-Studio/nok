@@ -8,7 +8,8 @@
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "record:claude": "tsx scripts/record-claude.ts"
+    "record:claude": "tsx scripts/record-claude.ts",
+    "record:approvals": "tsx scripts/record-approvals.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
