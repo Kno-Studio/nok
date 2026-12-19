@@ -18,10 +18,10 @@ function gitRepo(name: string): string {
 
 describe("inspectRepo", () => {
   it("finds the repo's top folder, name and branch from a subfolder", async () => {
-    const root = gitRepo("fae-api");
+    const root = gitRepo("shop-api");
     expect(await inspectRepo(join(root, "src"))).toEqual({
       path: root,
-      name: "fae-api",
+      name: "shop-api",
       branch: "main",
     });
   });
@@ -38,8 +38,8 @@ describe("space store", () => {
     const api = gitRepo("api");
     const web = gitRepo("web");
     const store = createSpaceStore(openDb(":memory:"));
-    const space = await store.create(" FAE CRM ", [join(api, "src"), web, api]);
-    expect(space.name).toBe("FAE CRM");
+    const space = await store.create(" Storefront ", [join(api, "src"), web, api]);
+    expect(space.name).toBe("Storefront");
     expect(space.repos.map((r) => r.path)).toEqual([api, web]);
     expect(await store.list()).toEqual([space]);
   });
@@ -55,9 +55,9 @@ describe("space store", () => {
     const api = gitRepo("api");
     const web = gitRepo("web");
     const store = createSpaceStore(openDb(":memory:"));
-    const { id } = await store.create("FAE", [api]);
+    const { id } = await store.create("Shop", [api]);
     expect(
-      (await store.update(id, { name: "FAE CRM", repoPaths: [web, api] })).repos,
+      (await store.update(id, { name: "Storefront", repoPaths: [web, api] })).repos,
     ).toMatchObject([{ name: "web" }, { name: "api" }]);
     store.remove(id);
     expect(await store.list()).toEqual([]);

@@ -4,7 +4,7 @@ import { RepoLine } from "@/components/spaces/RepoLine";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 
-/** "fae-crm-api +2" under the composer; opens the space's repos. */
+/** "shop-api +2" under the composer; opens the space's repos. */
 export function RepoChip({ space, onEditRepos }: { space: Space; onEditRepos: () => void }) {
   const [first, ...rest] = space.repos;
   const label = first ? `${first.name}${rest.length ? ` +${rest.length}` : ""}` : "No repos";
