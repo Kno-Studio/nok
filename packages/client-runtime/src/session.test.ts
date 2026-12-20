@@ -157,3 +157,33 @@ describe("onTerminal", () => {
     expect(session.getState()).toBe(before);
   });
 });
+
+describe("continueWith", () => {
+  it("switches the open thread to the other agent, then sends", async () => {
+    const daemon = fakeDaemon({
+      "threads.snapshot": {
+        pushes: [{ kind: "thread_space", seq: 1, threadId: "t1", spaceId: "a" }],
+        seq: 1,
+      },
+      "thread.model": { ok: true },
+      "thread.send": { ok: true },
+    });
+    const session = createSession({
+      url: "ws://x",
+      storage: memoryStorage(),
+      connect: daemon.connect,
+    });
+    daemon.open();
+    await flush();
+    session.openThread("t1");
+    session.continueWith("codex", "Continue.");
+    await flush();
+    const calls = daemon.calls.filter(
+      (c) => c.method.startsWith("thread.") && c.method !== "thread.changes",
+    );
+    expect(calls).toEqual([
+      { method: "thread.model", params: { threadId: "t1", model: "default", agent: "codex" } },
+      { method: "thread.send", params: { threadId: "t1", prompt: "Continue." } },
+    ]);
+  });
+});

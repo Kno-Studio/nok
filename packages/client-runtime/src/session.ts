@@ -63,6 +63,8 @@ export interface Session {
   setModel(model: string, agent?: AgentId): void;
   startThread(prompt: string, resume?: Resume): void;
   sendMessage(prompt: string): void;
+  /** Hands the open thread to another agent (on its default model) and carries on. */
+  continueWith(agent: AgentId, prompt: string): void;
   interrupt(): void;
   answerApproval(approvalId: string, decision: ApprovalDecision): void;
   commit(message: string): Promise<Commit[]>;
@@ -248,6 +250,16 @@ export function createSession({ url, storage, connect = connectDaemon }: Session
         }),
         (r) => openThread(r.threadId),
       );
+    },
+    continueWith(agent, prompt) {
+      withThread((threadId) => {
+        const scheduled = state.threads.byId[threadId]?.scheduled;
+        run(
+          (scheduled ? request("thread.unschedule", { threadId }) : Promise.resolve())
+            .then(() => request("thread.model", { threadId, model: "default", agent }))
+            .then(() => request("thread.send", { threadId, prompt })),
+        );
+      });
     },
     sendMessage: (prompt) =>
       withThread((threadId) => run(request("thread.send", { threadId, prompt }))),
