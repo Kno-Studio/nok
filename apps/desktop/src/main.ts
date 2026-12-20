@@ -20,6 +20,9 @@ let win: BrowserWindow | undefined;
 const statePath = () => windowStatePath(nokDir());
 
 registerScheme();
+// Development only: a separate profile (and instance lock) so a dev build can run next to Nok.
+if (!app.isPackaged && process.env.NOK_USER_DATA)
+  app.setPath("userData", process.env.NOK_USER_DATA);
 
 function openWindow(info: { url: string; token: string }) {
   win = createWindow({
