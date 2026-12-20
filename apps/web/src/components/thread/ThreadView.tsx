@@ -5,8 +5,8 @@ import type { RepoScope } from "@/lib/tool-summary";
 import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
 import { Notice } from "./Notice";
-import { ThreadModeChip } from "./ThreadModeChip";
 import { Transcript } from "./Transcript";
+import { WorktreeToggle } from "./WorktreeToggle";
 
 interface ThreadViewProps {
   thread: ThreadState;
@@ -50,7 +50,7 @@ export function ThreadView({
           />
           <ComposerOptions
             repoChip={repoChip}
-            threadModeChip={<ThreadModeChip mode={thread.mode} />}
+            threadModeChip={<WorktreeToggle on={thread.mode === "worktree"} />}
             agentLabel="Claude"
             modeLabel="Supervised"
           />

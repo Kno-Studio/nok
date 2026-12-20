@@ -6,7 +6,7 @@ import { ComposerChip } from "./ComposerChip";
 interface ComposerOptionsProps {
   /** The space's repo chip. */
   repoChip?: ReactNode;
-  /** Local or worktree. */
+  /** The Worktree toggle. */
   threadModeChip?: ReactNode;
   agentLabel: string;
   modeLabel: string;

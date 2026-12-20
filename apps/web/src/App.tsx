@@ -9,8 +9,8 @@ import { NewThread } from "@/components/thread/NewThread";
 import { RepoChip } from "@/components/thread/RepoChip";
 import { ShortcutHints } from "@/components/thread/ShortcutHints";
 import { ThreadHeader } from "@/components/thread/ThreadHeader";
-import { ThreadModeChip } from "@/components/thread/ThreadModeChip";
 import { ThreadView } from "@/components/thread/ThreadView";
+import { WorktreeToggle } from "@/components/thread/WorktreeToggle";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Workbench } from "@/components/workbench/Workbench";
@@ -144,9 +144,9 @@ function Shell() {
                   onAddSpace={() => setSpaceDialog({ open: true })}
                   repoChip={repoChip(space)}
                   threadModeChip={
-                    <ThreadModeChip
-                      mode={daemon.newThreadMode}
-                      onChange={daemon.setNewThreadMode}
+                    <WorktreeToggle
+                      on={daemon.newThreadMode === "worktree"}
+                      onChange={(on) => daemon.setNewThreadMode(on ? "worktree" : "local")}
                     />
                   }
                   onSubmit={canSend && space ? daemon.startThread : undefined}
