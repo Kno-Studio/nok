@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import type { LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 export type ToolTone = "default" | "pending" | "denied" | "failed";
 
@@ -15,6 +15,7 @@ function ToolRow({
   tone = "default",
   output,
   nested = false,
+  action,
 }: {
   icon: LucideIcon;
   label: string;
@@ -22,11 +23,18 @@ function ToolRow({
   tone?: ToolTone;
   output?: string;
   nested?: boolean;
+  /** A secondary control shown on hover, e.g. "show this file". */
+  action?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const hasOutput = Boolean(output?.trim());
   return (
-    <div data-slot="tool-row" className={cn(nested && "pl-6")}>
+    <div data-slot="tool-row" className={cn("group/tool relative", nested && "pl-6")}>
+      {action && (
+        <div className="absolute top-0 right-0 flex h-row items-center opacity-0 group-hover/tool:opacity-100 focus-within:opacity-100">
+          {action}
+        </div>
+      )}
       <button
         type="button"
         disabled={!hasOutput}
@@ -39,6 +47,7 @@ function ToolRow({
         <span
           className={cn(
             "shrink-0 font-mono text-xs",
+            action && "group-hover/tool:invisible",
             tone === "default" && "text-fg-3",
             tone === "denied" && "text-ink",
             tone === "failed" && "text-danger",
