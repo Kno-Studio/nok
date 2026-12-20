@@ -3,7 +3,7 @@ import { createStore, useStore } from "@/lib/store";
 
 export type Theme = "system" | "light" | "dark";
 export type View = "thread" | "setup" | "settings";
-export type SettingsSection = "general" | "agents" | "shortcuts";
+export type SettingsSection = "general" | "profiles" | "permissions" | "agents" | "shortcuts";
 export type WorkbenchTab = "changes" | "terminal" | "files";
 
 /** A file to show in the Files tab; `line` scrolls to and marks it. */
@@ -24,6 +24,8 @@ export interface UiState {
   workbenchOpen: boolean;
   view: View;
   settingsSection: SettingsSection;
+  /** Opens Settings > Profiles with the new-profile form showing. */
+  profileDraft: boolean;
   paletteOpen: boolean;
   shortcutsOpen: boolean;
   spaceDialog: { open: false } | { open: true; space?: Space };
@@ -57,6 +59,7 @@ export const ui = createStore<UiState>({
   workbenchOpen: false,
   view: localStorage.getItem(SETUP_KEY) ? "thread" : "setup",
   settingsSection: "general",
+  profileDraft: false,
   paletteOpen: false,
   shortcutsOpen: false,
   spaceDialog: { open: false },
@@ -111,8 +114,16 @@ export function finishSetup() {
   ui.set({ view: "thread" });
 }
 
-export function openSettings(section: SettingsSection = "general") {
-  ui.set({ view: "settings", settingsSection: section, paletteOpen: false });
+export function openSettings(
+  section: SettingsSection = "general",
+  { newProfile = false }: { newProfile?: boolean } = {},
+) {
+  ui.set({
+    view: "settings",
+    settingsSection: section,
+    paletteOpen: false,
+    profileDraft: newProfile,
+  });
 }
 
 export function confirmThen(copy: ConfirmCopy, run: () => void) {

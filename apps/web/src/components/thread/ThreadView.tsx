@@ -6,6 +6,7 @@ import { getSession, useNok } from "@/state/session";
 import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
 import { LimitNotice } from "./LimitNotice";
+import { PlanApproval } from "./PlanApproval";
 import { StatusLine } from "./StatusLine";
 import { COLUMN, Transcript } from "./Transcript";
 
@@ -27,6 +28,10 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
     ? thread.repos.map((r) => ({ name: r.name, path: r.path }))
     : space.repos;
   const running = thread.status === "running" || thread.status === "waiting";
+  const planReady =
+    thread.permission === "plan" &&
+    thread.status === "idle" &&
+    thread.items.some((it) => it.kind === "assistant" || it.kind === "tools");
 
   return (
     <div className="flex h-full flex-col">
@@ -61,6 +66,7 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
             />
           )}
           {notice && <NoticeRow tone="danger">{notice}</NoticeRow>}
+          {planReady && canSend && <PlanApproval onApprove={session.approvePlan} />}
           <StatusLine thread={thread} />
           <Composer
             size="reply"
@@ -76,6 +82,7 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
                 space={space}
                 model={thread.model}
                 agent={thread.agent}
+                permission={thread.permission}
                 worktree={thread.mode === "worktree" ? { on: true } : null}
               />
             }

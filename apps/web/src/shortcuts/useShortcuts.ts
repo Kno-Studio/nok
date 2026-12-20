@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { matches, SHORTCUTS, type ShortcutId } from "./registry";
 
 /** One window listener for the given handlers. A handler returning false lets the key through. */
-export function useShortcuts(handlers: Partial<Record<ShortcutId, () => unknown>>) {
+export function useShortcuts(handlers: Partial<Record<ShortcutId, (e: KeyboardEvent) => unknown>>) {
   const ref = useRef(handlers);
   ref.current = handlers;
   useEffect(() => {
@@ -12,7 +12,7 @@ export function useShortcuts(handlers: Partial<Record<ShortcutId, () => unknown>
       for (const s of SHORTCUTS) {
         const handler = ref.current[s.id];
         if (!handler || !matches(s, e)) continue;
-        if (handler() === false) return;
+        if (handler(e) === false) return;
         e.preventDefault();
         return;
       }

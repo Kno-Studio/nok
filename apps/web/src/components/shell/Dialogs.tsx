@@ -1,3 +1,4 @@
+import { activeProfileId } from "@nok/client-runtime";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,7 +10,7 @@ import {
 } from "@nok/ui/components/alert-dialog";
 import { RemoveSpaceDialog } from "@/components/spaces/RemoveSpaceDialog";
 import { SpaceDialog } from "@/components/spaces/SpaceDialog";
-import { getSession } from "@/state/session";
+import { getSession, useNok } from "@/state/session";
 import { ui, useUi } from "@/state/ui";
 
 /** Every dialog the shell can open, driven by the UI store. */
@@ -19,6 +20,8 @@ export function Dialogs() {
   const confirm = useUi((s) => s.confirm);
   const session = getSession();
   const editing = spaceDialog.open ? spaceDialog.space : undefined;
+  const profiles = useNok((s) => s.profiles);
+  const profileId = useNok(activeProfileId);
 
   return (
     <>
@@ -28,10 +31,12 @@ export function Dialogs() {
         onOpenChange={(open) => !open && ui.set({ spaceDialog: { open: false } })}
         inspectRepo={session.inspectRepo}
         suggestRepos={session.suggestRepos}
-        onSave={(name, repoPaths) =>
+        profiles={profiles ?? []}
+        defaultProfileId={profileId}
+        onSave={(name, repoPaths, profileId) =>
           editing
-            ? session.updateSpace({ spaceId: editing.id, name, repoPaths })
-            : session.createSpace({ name, repoPaths })
+            ? session.updateSpace({ spaceId: editing.id, name, repoPaths, profileId })
+            : session.createSpace({ name, repoPaths, profileId })
         }
       />
       <RemoveSpaceDialog

@@ -10,6 +10,7 @@ import { useAttention } from "@/hooks/useAttention";
 import { useSystemNotifications } from "@/hooks/useSystemNotifications";
 import { useTheme } from "@/hooks/useTheme";
 import { useThreadToasts } from "@/hooks/useThreadToasts";
+import { digitIndex } from "@/shortcuts/registry";
 import { useShortcuts } from "@/shortcuts/useShortcuts";
 import { getSession, useNok } from "@/state/session";
 import { findFile, openSettings, showWorkbench, ui, useUi } from "@/state/ui";
@@ -50,6 +51,12 @@ export function Shell() {
     workbench: () => ui.set({ workbenchOpen: !ui.get().workbenchOpen }),
     terminal: () => showWorkbench("terminal"),
     "find-file": () => findFile(),
+    "switch-profile": (e) => {
+      const profile = session.getState().profiles?.[digitIndex(e)];
+      if (!profile) return false;
+      session.selectProfile(profile.id);
+      ui.set({ view: "thread" });
+    },
     stop: () => {
       if (!running || anyDialogOpen()) return false;
       session.interrupt();

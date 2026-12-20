@@ -6,13 +6,15 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@nok/ui/components/tool
 import { FolderPlus, Search, Settings, SquarePen } from "lucide-react";
 import { useMemo } from "react";
 import { NokMark } from "@/components/NokMark";
+import { useProfileSpaces } from "@/hooks/useProfileSpaces";
 import { Keys } from "@/shortcuts/Keys";
 import { getSession, useNok } from "@/state/session";
 import { openSettings, ui } from "@/state/ui";
+import { ProfileSwitcher } from "./ProfileSwitcher";
 import { SpaceGroup } from "./SpaceGroup";
 
 export function Sidebar() {
-  const spaces = useNok((s) => s.spaces);
+  const spaces = useProfileSpaces();
   const threads = useNok((s) => s.threads);
   const activeSpaceId = useNok((s) => activeSpace(s)?.id ?? null);
   const activeThreadId = useNok((s) => s.activeThreadId);
@@ -55,6 +57,7 @@ export function Sidebar() {
         )}
       </div>
 
+      <ProfileSwitcher />
       <nav aria-label="Spaces" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pt-2">
         {spaces === null ? (
           <div className="flex flex-col gap-2 px-2">

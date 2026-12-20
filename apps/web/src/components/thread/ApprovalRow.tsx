@@ -9,7 +9,7 @@ import { toolIcons } from "./toolIcons";
 interface ApprovalRowProps {
   approval: Approval;
   repos?: RepoScope;
-  onAnswer: (approvalId: string, decision: ApprovalDecision) => void;
+  onAnswer: (approvalId: string, decision: ApprovalDecision, always?: boolean) => void;
 }
 
 /**
@@ -23,10 +23,12 @@ export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
   const repoName = repos?.length === 1 ? repoOf(filePath, repos)?.name : undefined;
   const Icon = toolIcons[action.kind];
   const [answered, setAnswered] = useState(false);
-  const answer = (decision: ApprovalDecision) => {
+  const answer = (decision: ApprovalDecision, always = false) => {
     setAnswered(true);
-    onAnswer(approval.id, decision);
+    onAnswer(approval.id, decision, always);
   };
+  // Only a command can be remembered: it's saved as an exact rule in its repo.
+  const command = approval.toolName === "Bash" && typeof input?.command === "string";
   const answerRef = useRef(answer);
   answerRef.current = answer;
 
@@ -63,6 +65,16 @@ export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
           >
             Allow <Keys id="allow" className="bg-transparent px-0 text-on-ink" />
           </Button>
+          {command && (
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={answered}
+              onClick={() => answer("allow", true)}
+            >
+              Always allow in this repo
+            </Button>
+          )}
           <Button
             size="xs"
             variant="ghost"
