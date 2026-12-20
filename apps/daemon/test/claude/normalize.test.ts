@@ -63,6 +63,51 @@ describe("Claude normaliser on a resumed turn", () => {
   });
 });
 
+describe("Claude normaliser file edits", () => {
+  const assistant = (id: string, name: string, input: unknown) =>
+    JSON.stringify({
+      type: "assistant",
+      session_id: "s",
+      parent_tool_use_id: null,
+      message: {
+        id: `m-${id}`,
+        role: "assistant",
+        content: [{ type: "tool_use", id, name, input }],
+      },
+    });
+  const result = (id: string, isError = false) =>
+    JSON.stringify({
+      type: "user",
+      session_id: "s",
+      parent_tool_use_id: null,
+      message: {
+        role: "user",
+        content: [{ type: "tool_result", tool_use_id: id, content: "ok", is_error: isError }],
+      },
+    });
+
+  it("reports a file_edit after a successful edit tool, not after a failed one or a read", () => {
+    const n = createClaudeNormalizer();
+    const events = [
+      assistant("t1", "Edit", { file_path: "/r/a.ts" }),
+      result("t1"),
+      assistant("t2", "Write", { file_path: "/r/b.ts" }),
+      result("t2", true),
+      assistant("t3", "Read", { file_path: "/r/c.ts" }),
+      result("t3"),
+    ].flatMap((line) => n.push(line));
+    expect(events.filter((e) => e.type === "file_edit")).toEqual([
+      { type: "file_edit", toolCallId: "t1", path: "/r/a.ts" },
+    ]);
+  });
+
+  it("never reports the denied edit in the recorded turn", () => {
+    expect(normalize("read-search-denied-edit.jsonl").some((e) => e.type === "file_edit")).toBe(
+      false,
+    );
+  });
+});
+
 describe("Claude normaliser edge cases", () => {
   it("counts non-JSON lines and ignores unknown messages", () => {
     const normalizer = createClaudeNormalizer();
@@ -111,5 +156,75 @@ describe("Claude normaliser edge cases", () => {
         parentToolUseId: "toolu_parent",
       },
     ]);
+  });
+});
+
+describe("Claude normaliser: limits and plans", () => {
+  const line = (o: unknown) => JSON.stringify(o);
+
+  it("turns rate limit events into provider-neutral limits", () => {
+    const n = createClaudeNormalizer();
+    expect(
+      n.push(
+        line({
+          type: "rate_limit_event",
+          rate_limit_info: {
+            status: "rejected",
+            resetsAt: 1_800_000_000,
+            rateLimitType: "five_hour",
+            utilization: 1,
+          },
+        }),
+      ),
+    ).toEqual([
+      {
+        type: "rate_limit",
+        status: "limited",
+        window: "5-hour",
+        usedPercent: 100,
+        resetsAt: 1_800_000_000_000,
+      },
+    ]);
+    expect(
+      n.push(line({ type: "rate_limit_event", rate_limit_info: { status: "allowed" } })),
+    ).toEqual([
+      { type: "rate_limit", status: "allowed", window: null, usedPercent: null, resetsAt: null },
+    ]);
+  });
+
+  it("shows TodoWrite as a plan, not a tool row", () => {
+    const n = createClaudeNormalizer();
+    const todos = [
+      { content: "Read the code", status: "completed", activeForm: "Reading" },
+      { content: "Fix it", status: "in_progress", activeForm: "Fixing" },
+    ];
+    expect(
+      n.push(
+        line({
+          type: "assistant",
+          message: {
+            id: "m1",
+            content: [{ type: "tool_use", id: "t1", name: "TodoWrite", input: { todos } }],
+          },
+        }),
+      ),
+    ).toEqual([
+      {
+        type: "plan",
+        toolCallId: "t1",
+        steps: [
+          { text: "Read the code", status: "completed" },
+          { text: "Fix it", status: "in_progress" },
+        ],
+      },
+    ]);
+    expect(
+      n.push(
+        line({
+          type: "user",
+          message: { content: [{ type: "tool_result", tool_use_id: "t1", content: "ok" }] },
+        }),
+      ),
+    ).toEqual([]);
   });
 });

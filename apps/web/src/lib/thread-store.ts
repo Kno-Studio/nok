@@ -1,47 +1,103 @@
-import type { AgentEvent, ServerMessage, ThreadStatus } from "@nok/contracts";
+import type {
+  AgentEvent,
+  Approval,
+  Commit,
+  PlanStep,
+  RepoChanges,
+  ThreadMode,
+  ThreadPush,
+  ThreadRepo,
+  ThreadStatus,
+} from "@nok/contracts";
+
+export type RateLimitView = Omit<Extract<AgentEvent, { type: "rate_limit" }>, "type">;
+
+export interface ToolResultView {
+  output: string;
+  isError: boolean;
+  denied: boolean;
+  stopped?: boolean;
+}
 
 export interface ToolCallView {
   id: string;
   name: string;
   input: unknown;
   parentToolUseId: string | null;
-  result?: { output: string; isError: boolean; denied: boolean };
+  result?: ToolResultView;
 }
 
 export type TranscriptItem =
   | { kind: "user"; id: string; text: string }
   | { kind: "assistant"; id: string; text: string; streaming: boolean }
   | { kind: "tools"; id: string; calls: ToolCallView[] }
-  | { kind: "error"; id: string; message: string };
+  | { kind: "approval"; id: string; approval: Approval }
+  | { kind: "error"; id: string; message: string }
+  | { kind: "resumed"; id: string; updatedAt: number }
+  | { kind: "plan"; id: string };
 
 export interface ThreadState {
   id: string;
+  spaceId: string | null;
   title: string;
   status: ThreadStatus;
   turnStartedAt: number | null;
-  /** Set when a turn ends; cleared when the user opens the thread. */
   unread: boolean;
   items: TranscriptItem[];
+  mode: ThreadMode;
+  model: string;
+  repos: ThreadRepo[];
+  changes: RepoChanges[] | null;
+  lastCommit: Commit[] | null;
+  plan: PlanStep[] | null;
+  limit: RateLimitView | null;
+  scheduled: { at: number; prompt: string } | null;
+  statusAt: number | null;
 }
 
 export interface ThreadsState {
   order: string[];
   byId: Record<string, ThreadState>;
+  seq: number;
+  usage: RateLimitView | null;
 }
 
-export const emptyThreads: ThreadsState = { order: [], byId: {} };
-
-type Push = Extract<ServerMessage, { kind: "event" | "thread_status" }>;
+export const emptyThreads: ThreadsState = { order: [], byId: {}, seq: 0, usage: null };
 
 function newThread(id: string): ThreadState {
   return {
     id,
+    spaceId: null,
     title: "New thread",
     status: "running",
     turnStartedAt: null,
     unread: false,
     items: [],
+    mode: "local",
+    model: "default",
+    repos: [],
+    changes: null,
+    lastCommit: null,
+    plan: null,
+    limit: null,
+    scheduled: null,
+    statusAt: null,
   };
+}
+
+function findInTurn(items: TranscriptItem[], messageId: string): number {
+  let start = 0;
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (items[i]?.kind === "user") {
+      start = i + 1;
+      break;
+    }
+  }
+  for (let i = start; i < items.length; i++) {
+    const it = items[i];
+    if (it?.kind === "assistant" && it.id === messageId) return i;
+  }
+  return -1;
 }
 
 function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
@@ -58,7 +114,7 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
           items: [...items, { kind: "user", id: event.messageId, text: event.text }],
         };
       }
-      const index = items.findIndex((i) => i.kind === "assistant" && i.id === event.messageId);
+      const index = findInTurn(items, event.messageId);
       const item: TranscriptItem = {
         kind: "assistant",
         id: event.messageId,
@@ -70,7 +126,7 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
         : { ...thread, items: items.map((it, i) => (i === index ? item : it)) };
     }
     case "message_delta": {
-      const index = items.findIndex((i) => i.kind === "assistant" && i.id === event.messageId);
+      const index = findInTurn(items, event.messageId);
       if (index === -1) {
         return {
           ...thread,
@@ -102,7 +158,11 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
       }
       return {
         ...thread,
-        items: [...items, { kind: "tools", id: `tools-${event.toolCallId}`, calls: [call] }],
+        // Position keeps the key unique even if a provider reuses ids across turns.
+        items: [
+          ...items,
+          { kind: "tools", id: `tools-${items.length}-${event.toolCallId}`, calls: [call] },
+        ],
       };
     }
     case "tool_result": {
@@ -119,6 +179,18 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
         ),
       };
     }
+    case "plan":
+      return {
+        ...thread,
+        plan: event.steps,
+        items: items.some((it) => it.kind === "plan")
+          ? items
+          : [...items, { kind: "plan", id: `plan-${items.length}` }],
+      };
+    case "rate_limit": {
+      const { type: _, ...limit } = event;
+      return { ...thread, limit };
+    }
     case "error":
       return {
         ...thread,
@@ -127,36 +199,136 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
     case "done":
       return {
         ...thread,
-        items: items.map((it) =>
-          it.kind === "assistant" && it.streaming ? { ...it, streaming: false } : it,
-        ),
+        items: items.map((it) => {
+          if (it.kind === "assistant" && it.streaming) return { ...it, streaming: false };
+          if (it.kind === "tools" && it.calls.some((c) => !c.result)) {
+            const stopped: ToolResultView = {
+              output: "",
+              isError: false,
+              denied: false,
+              stopped: true,
+            };
+            return {
+              ...it,
+              calls: it.calls.map((c) => (c.result ? c : { ...c, result: stopped })),
+            };
+          }
+          return it;
+        }),
       };
     default:
       return thread;
   }
 }
 
-/** Folds one daemon push into the client's thread state. Pure, so it's easy to test. */
+function applyToThread(
+  thread: ThreadState,
+  msg: ThreadPush,
+  activeThreadId?: string | null,
+): ThreadState {
+  switch (msg.kind) {
+    case "event":
+      return applyEvent(thread, msg.event);
+    case "thread_space":
+      return { ...thread, spaceId: msg.spaceId };
+    case "thread_workspace":
+      return { ...thread, mode: msg.mode, repos: msg.repos };
+    case "thread_model":
+      return { ...thread, model: msg.model };
+    case "thread_resumed":
+      return {
+        ...thread,
+        title: msg.title,
+        items: [
+          ...thread.items,
+          { kind: "resumed", id: `resumed-${msg.sessionId}`, updatedAt: msg.updatedAt },
+        ],
+      };
+    case "thread_renamed":
+      return { ...thread, title: msg.title };
+    case "thread_scheduled":
+      return {
+        ...thread,
+        scheduled: msg.at && msg.prompt ? { at: msg.at, prompt: msg.prompt } : null,
+      };
+    case "thread_deleted":
+      return thread;
+    case "thread_changes":
+      return { ...thread, changes: msg.repos };
+    case "thread_committed":
+      return { ...thread, lastCommit: msg.commits };
+    case "thread_status":
+      return {
+        ...thread,
+        status: msg.status,
+        turnStartedAt: msg.turnStartedAt,
+        statusAt: msg.at ?? thread.statusAt,
+        unread:
+          (msg.status === "idle" || msg.status === "failed" || msg.status === "paused") &&
+          msg.threadId !== activeThreadId,
+      };
+    case "approval_requested":
+      return {
+        ...thread,
+        items: [...thread.items, { kind: "approval", id: msg.approval.id, approval: msg.approval }],
+      };
+    case "approval_resolved":
+      // Once answered, the tool row shows the outcome; the approval row goes away.
+      return {
+        ...thread,
+        items: thread.items.filter((it) => !(it.kind === "approval" && it.id === msg.approvalId)),
+      };
+  }
+}
+
 export function applyPush(
   state: ThreadsState,
-  msg: Push,
+  msg: ThreadPush,
   activeThreadId?: string | null,
 ): ThreadsState {
+  if (msg.seq <= state.seq) return state;
+  if (msg.kind === "thread_deleted") {
+    const { [msg.threadId]: _, ...byId } = state.byId;
+    return { ...state, byId, order: state.order.filter((id) => id !== msg.threadId), seq: msg.seq };
+  }
   const existing = state.byId[msg.threadId];
-  const thread = existing ?? newThread(msg.threadId);
-  const next =
-    msg.kind === "event"
-      ? applyEvent(thread, msg.event)
-      : {
-          ...thread,
-          status: msg.status,
-          turnStartedAt: msg.turnStartedAt,
-          unread: msg.status !== "running" && msg.threadId !== activeThreadId,
-        };
+  const next = applyToThread(existing ?? newThread(msg.threadId), msg, activeThreadId);
+  const usage = msg.kind === "event" && msg.event.type === "rate_limit" ? next.limit : state.usage;
   return {
     order: existing ? state.order : [msg.threadId, ...state.order],
     byId: { ...state.byId, [msg.threadId]: next },
+    seq: msg.seq,
+    usage,
   };
+}
+
+/**
+ * Rebuilds every thread from a daemon snapshot. Nothing comes back unread: after a reload
+ * there's no telling what the user already saw.
+ */
+export function fromSnapshot(pushes: ThreadPush[], seq: number): ThreadsState {
+  // Passing each push's own thread as "active" keeps applyPush from marking it unread.
+  const state = pushes.reduce((acc, push) => applyPush(acc, push, push.threadId), emptyThreads);
+  return { ...state, seq };
+}
+
+export function pendingApproval(thread: ThreadState): Approval | undefined {
+  const item = thread.items.find((it) => it.kind === "approval");
+  return item?.kind === "approval" ? item.approval : undefined;
+}
+
+export function setChanges(
+  state: ThreadsState,
+  threadId: string,
+  repos: RepoChanges[],
+): ThreadsState {
+  const thread = state.byId[threadId];
+  if (!thread) return state;
+  return { ...state, byId: { ...state.byId, [threadId]: { ...thread, changes: repos } } };
+}
+
+export function changeCount(thread: ThreadState): number {
+  return thread.changes?.reduce((n, r) => n + r.files.length, 0) ?? 0;
 }
 
 export function markRead(state: ThreadsState, threadId: string): ThreadsState {

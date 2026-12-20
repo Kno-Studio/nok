@@ -50,9 +50,9 @@ Everything in Nok hangs off five nested levels, and memory, skills and settings 
 
 1. **Global** — rules that apply everywhere (“always use TypeScript strict”, “reply concisely”).
 2. **Profile** — a context such as Work or Personal. Owns its workspaces, provider accounts to prefer, git identity (name, email, SSH key), and its own memory and skills. Switching profile is like switching Arc profiles.
-3. **Workspace (space)** — a named group of repos that make up one system, e.g. “FAE CRM” = app + api + shared-types + infra. The unit of multi-repo context.
+3. **Workspace (space)** — a named group of repos that make up one system, e.g. “Storefront” = app + api + shared-types + infra. The unit of multi-repo context.
 4. **Repo** — one git repository. Owns build, test and lint commands, its index, and repo memory. Repo skills live inside the repo (`.nok/skills/`) so a team shares them through git.
-5. **Thread** — one task. Runs on one agent at a time, in worktrees of the repos it touches.
+5. **Thread** — one task. Runs on one agent at a time, in your checkouts by default, or in worktrees of its own when its Worktree toggle is on.
 
 | Scope | Memory file | Skills folder | Example rule |
 | --- | --- | --- | --- |
@@ -348,7 +348,7 @@ Once Nok’s MVP runs, build Nok with Nok: it wraps the same Claude Code you are
 
 Nok ships in six phases; each ends with something you use daily, and nothing in a later phase requires rewriting an earlier one. Times assume 15–20 hours a week alongside a full-time job, with Claude Code doing most of the typing.
 
-1. **V0 — Thin slice (1–2 weeks).** Monorepo + daemon + web UI (browser, no Electron yet). Claude Code adapter with streaming transcript, tool-call cards, approve/deny. One worktree per thread, diff view, commit. A workspace of several repos passed via `--add-dir`. One global memory file added to the prompt. Basic Nok MCP server: `nok_search` (ripgrep) and `nok_repo_map` (file tree). *Exit:* you fix a real bug across two repos from Nok. *Gate:* provider terms checked before going further.
+1. **V0 — Thin slice (1–2 weeks).** Monorepo + daemon + web UI (browser, no Electron yet). Claude Code adapter with streaming transcript, tool-call cards, approve/deny. Optional worktree per thread, diff view, commit. A workspace of several repos passed via `--add-dir`. One global memory file added to the prompt. Basic Nok MCP server: `nok_search` (ripgrep) and `nok_repo_map` (file tree). *Exit:* you fix a real bug across two repos from Nok. *Gate:* provider terms checked before going further.
 2. **V1 — Real app (3–4 weeks).** Codex adapter via `codex app-server`, agent switching mid-thread. Electron desktop app. Profiles + Arc-style workspace sidebar. Permission modes. Workbench panels: terminal, file viewer, image viewer, open in editor. First-run onboarding that detects `claude` and `codex` logins and imports existing CLAUDE.md / AGENTS.md, skills and recent sessions from \~/.claude and \~/.codex. nok export / import for backups. `@nok/tokens` + first `@nok/ui` components; design language decided. *Exit:* Nok replaces your terminal for daily agent work.
 3. **V2 — Context and memory (3–4 weeks).** Tree-sitter index, ranked repo map, file watcher, full Nok MCP tools. Scoped memory files (global, profile, workspace, repo, user) with frozen snapshots, `nok_memory` tool, memory editor. FTS5 session search across agents. Markdown and PDF viewer. *Exit:* agents in Nok make fewer wrong guesses about your codebase than the same agents in a terminal.
 4. **V3 — Phone + first release (3–4 weeks).** Expo app over LAN and Tailscale with QR pairing: thread list, live transcript, approvals, diffs. Built-in browser for previewing dev servers. Code signing, auto-update, Sentry, landing page. *Exit:* public beta on macOS (Linux if easy), 10 outside users.
@@ -392,7 +392,7 @@ The designs so far cover first run, the command palette, a thread with the workb
 | Screen or state | What it covers | Phase |
 | --- | --- | --- |
 | Setup on first launch | Detect Claude Code and Codex, show signed in, missing or signed out, offer to import past sessions from \~/.claude and \~/.codex | V0 |
-| Add repo / new space | Pick folders, name the space, show linked repos (fae-crm-api +2) | V0 |
+| Add repo / new space | Pick folders, name the space, show linked repos (shop-api +2) | V0 |
 | Thread states | Running, needs approval, failed, done and unread, in the sidebar and the header | V0 |
 | Usage limit reached | Claude Max runs out mid-task: switch this thread to Codex, wait for the reset, or use credits later | V0 |
 | Plan mode | How a plan reads, and approving it before Nok makes changes | V0 |
@@ -426,8 +426,18 @@ The biggest open risk is provider terms: wrapping users’ subscriptions is the 
 | Code signing | Unsigned apps get blocked or scary warnings | Apple Developer Program (US$99/year) for notarisation; a Windows signing certificate or Azure Trusted Signing |
 | Windows support | Worktrees, PTYs and path handling break differently on Windows | Pick: macOS + Linux first, Windows in v1, and say so |
 | Usage visibility | Users on subscriptions hit rate limits without warning | Show per-provider usage and limits from each CLI’s own reporting |
+
 | Testing without burning quota | Agent tests are slow and costly | Recorded event streams + a fake adapter (in the tooling table) |
 | Name and domain | “Nok” overlaps with NOK (Norwegian krone, Nokia’s ticker) and Nok Air; no dev tool found by that name so far | Check trademark, npm scope `@nok`, GitHub org, domain before branding work |
 | Business model | Decides open-source scope and what the cloud charges for | Likely: free local app, paid relay/sync/teams; decide before the licence |
 | Onboarding | First run must detect installed CLIs and logins or users bounce | A setup screen: detect `claude` and `codex`, show login status, one-click re-check |
 | Telemetry and privacy policy | Needed for app stores and trust | Opt-in only; a privacy page that says code never leaves the machine |
+
+### Provider terms check (V0 gate)
+
+Checked on 20 December 2026 against [Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) and [Use the Claude Agent SDK with your Claude plan](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan) (updated 30 October 2026). This is a reading of the pages, not legal advice.
+
+- **Personal use is allowed.** The legal page doesn't stop "an end user from signing in to the unmodified Claude Code binary with their own Claude subscription". The support page says `claude -p` and the Agent SDK still draw from the plan's limits (the planned split into a separate pool was paused on 15 June 2026).
+- **Nok's design fits the product conditions.** It runs the binary as published, never collects, stores or intermediates credentials (sign-in goes through Claude Code's own flow), and each user signs in with their own plan. Nok doesn't pay for, resell or route usage on anyone's behalf.
+- **Before distributing Nok to others (V1 and later):** the legal page says running Claude Code in your products "requires agreeing to our Commercial Terms of Service", and third-party apps may not "route requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users". Whether a local app that spawns each user's own CLI counts as either isn't spelled out. Accept the Commercial Terms, or ask Anthropic, before shipping to other people. Keep the "API key" sign-in path the CLI offers, and never name Nok after Claude Code or Anthropic.
+- **Codex:** not checked; it isn't needed until V1.

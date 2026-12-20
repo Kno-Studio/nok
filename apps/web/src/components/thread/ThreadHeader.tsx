@@ -9,8 +9,10 @@ interface ThreadHeaderProps {
   spaceName: string;
   threadTitle: string;
   usage?: { plan: string; percentLeft: number };
-  /** Set while a turn runs: shows "Claude is working · 1m 12s". */
+  step?: string | null;
   workingSince?: number | null;
+  waiting?: boolean;
+  committed?: string[] | null;
   workbenchOpen: boolean;
   onToggleWorkbench: () => void;
 }
@@ -19,7 +21,10 @@ export function ThreadHeader({
   spaceName,
   threadTitle,
   usage,
+  step = null,
   workingSince = null,
+  waiting = false,
+  committed = null,
   workbenchOpen,
   onToggleWorkbench,
 }: ThreadHeaderProps) {
@@ -31,11 +36,28 @@ export function ThreadHeader({
         <Slash aria-hidden="true" className="size-3.25 shrink-0 text-fg-faint" strokeWidth={1.75} />
         <span className="truncate font-medium">{threadTitle}</span>
       </div>
-      <div className="flex items-center gap-3.5">
+      <div className="flex shrink-0 items-center gap-3.5">
         {elapsed && (
-          <span className="inline-flex items-center gap-1.5 text-xs text-fg-muted">
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-ink" />
-            Claude is working · <span className="font-mono">{elapsed}</span>
+          <span
+            role="status"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-fg-muted"
+          >
+            {waiting ? (
+              <span aria-hidden="true" className="size-2 rounded-full border-[1.5px] border-ink" />
+            ) : (
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-ink" />
+            )}
+            {waiting ? (
+              <span className="font-medium text-ink">Needs your approval</span>
+            ) : (
+              "Claude is working"
+            )}
+            {step && !waiting && <> · {step}</>} · <span className="font-mono">{elapsed}</span>
+          </span>
+        )}
+        {!elapsed && committed && committed.length > 0 && (
+          <span className="text-xs text-fg-muted">
+            Committed <span className="font-mono text-fg-2">{committed.join(", ")}</span>
           </span>
         )}
         {usage && <UsageMeter {...usage} />}

@@ -1,31 +1,131 @@
-import { type AgentStatus, type ClientRequest, PROTOCOL_VERSION } from "@nok/contracts";
+import {
+  type AgentSession,
+  type AgentStatus,
+  type ClientRequest,
+  PROTOCOL_VERSION,
+  type RepoInfo,
+  type ServerMessage,
+} from "@nok/contracts";
+import type { PushLog } from "./orchestrator/push-log.ts";
 import type { ThreadManager } from "./orchestrator/threads.ts";
+import { listRepoFiles } from "./spaces/files.ts";
+import { inspectRepo } from "./spaces/git.ts";
+import { labelRepos } from "./spaces/labels.ts";
+import type { SpaceStore } from "./spaces/store.ts";
 import { DAEMON_VERSION } from "./version.ts";
 
 export interface HandlerDeps {
   threads: ThreadManager;
-  repo: { path: string; name: string };
+  spaces: SpaceStore;
   agentStatus: () => Promise<AgentStatus>;
+  suggestRepos: () => Promise<RepoInfo[]>;
+  history?: {
+    summary: () => Promise<{ sessions: number; projects: number }>;
+    sessions: () => Promise<AgentSession[]>;
+  };
+  log: PushLog;
+  broadcast: (msg: ServerMessage) => void;
 }
 
-/** Runs one validated request and returns its result. Throws RpcError for expected failures. */
-export function createHandler({ threads, repo, agentStatus }: HandlerDeps) {
+export function createHandler({
+  threads,
+  spaces,
+  agentStatus,
+  suggestRepos,
+  history = { summary: async () => ({ sessions: 0, projects: 0 }), sessions: async () => [] },
+  log,
+  broadcast,
+}: HandlerDeps) {
+  const spacesChanged = async () =>
+    broadcast({ kind: "spaces_changed", spaces: await spaces.list() });
+
   return async function handle(req: ClientRequest): Promise<unknown> {
     switch (req.method) {
       case "ping":
         return { pong: true, at: Date.now() };
       case "hello":
-        return { protocolVersion: PROTOCOL_VERSION, daemonVersion: DAEMON_VERSION, repo };
+        return { protocolVersion: PROTOCOL_VERSION, daemonVersion: DAEMON_VERSION };
       case "agent.status":
         return agentStatus();
       case "thread.start":
-        return { threadId: threads.start(req.params.prompt) };
+        // Throws not_found for a removed space before any thread exists.
+        spaces.repoPaths(req.params.spaceId);
+        return {
+          threadId: threads.start(
+            req.params.prompt,
+            req.params.spaceId,
+            req.params.mode,
+            req.params.model,
+            req.params.resume,
+          ),
+        };
+      case "thread.changes":
+        return { repos: await threads.changes(req.params.threadId) };
+      case "thread.commit":
+        return { commits: await threads.commit(req.params.threadId, req.params.message) };
+      case "thread.model":
+        threads.setModel(req.params.threadId, req.params.model);
+        return { ok: true };
+      case "thread.schedule":
+        threads.schedule(req.params.threadId, req.params.prompt, req.params.at);
+        return { ok: true };
+      case "thread.unschedule":
+        threads.unschedule(req.params.threadId);
+        return { ok: true };
+      case "thread.rename":
+        threads.rename(req.params.threadId, req.params.title);
+        return { ok: true };
+      case "thread.delete":
+        threads.delete(req.params.threadId);
+        return { ok: true };
+      case "history.summary":
+        return history.summary();
+      case "history.sessions": {
+        const repos = spaces.repoPaths(req.params.spaceId);
+        const sessions = (await history.sessions()).filter((s) =>
+          repos.some((r) => s.cwd === r || s.cwd.startsWith(`${r}/`)),
+        );
+        return { sessions: sessions.slice(0, 8) };
+      }
+      case "repo.files":
+        return listRepoFiles(labelRepos(spaces.repoPaths(req.params.spaceId)));
+      case "thread.discard":
+        await threads.discard(req.params.threadId);
+        return { ok: true };
       case "thread.send":
         threads.send(req.params.threadId, req.params.prompt);
         return { ok: true };
       case "thread.interrupt":
         threads.interrupt(req.params.threadId);
         return { ok: true };
+      case "thread.approve":
+        threads.approve(req.params.threadId, req.params.approvalId, req.params.decision);
+        return { ok: true };
+      case "threads.snapshot":
+        return log.snapshot();
+      case "spaces.list":
+        return { spaces: await spaces.list() };
+      case "space.create": {
+        const first = spaces.isEmpty();
+        const space = await spaces.create(req.params.name, req.params.repoPaths);
+        if (first) threads.adopt(space.id);
+        await spacesChanged();
+        return space;
+      }
+      case "space.update": {
+        const { spaceId, ...changes } = req.params;
+        const space = await spaces.update(spaceId, changes);
+        await spacesChanged();
+        return space;
+      }
+      case "space.remove":
+        spaces.remove(req.params.spaceId);
+        await spacesChanged();
+        return { ok: true };
+      case "repos.suggest":
+        return { repos: await suggestRepos() };
+      case "repo.inspect":
+        return inspectRepo(req.params.path);
     }
   };
 }

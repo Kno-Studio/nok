@@ -6,12 +6,10 @@ interface SidebarRowProps {
   label: string;
   trailing?: ReactNode;
   active?: boolean;
-  /** space: a space in the list; nav: Search, Settings; muted: secondary actions like New space. */
   tone?: "space" | "nav" | "muted";
   onClick?: () => void;
 }
 
-/** One sidebar line: space, action or nav item. No borders; hover and active are a soft fill. */
 export function SidebarRow({
   icon,
   label,

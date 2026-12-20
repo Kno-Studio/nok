@@ -1,4 +1,3 @@
-/** A push-based queue you can `for await` over. `end()` finishes iteration after queued items drain. */
 export interface AsyncQueue<T> extends AsyncIterable<T> {
   push: (item: T) => void;
   end: () => void;

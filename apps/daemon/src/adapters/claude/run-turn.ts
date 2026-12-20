@@ -1,9 +1,13 @@
 import { type ChildProcessWithoutNullStreams, spawn as nodeSpawn } from "node:child_process";
 import type { AgentEvent } from "@nok/contracts";
 import { createAsyncQueue } from "../../lib/async-queue.ts";
+import type { McpHost } from "../../mcp/host.ts";
+import type { RepoRef } from "../../mcp/types.ts";
 import type { RunTurn, TurnInput } from "../types.ts";
-import { buildClaudeArgs } from "./args.ts";
+import { registerApproveTool } from "./approval-tool.ts";
+import { APPROVAL_ENV, buildClaudeArgs } from "./args.ts";
 import { claudeCopy } from "./copy.ts";
+import { writeMcpConfig } from "./mcp-config.ts";
 import { createLineSplitter } from "./ndjson.ts";
 import { createClaudeNormalizer } from "./normalize.ts";
 
@@ -19,17 +23,53 @@ export type SpawnClaude = (
 ) => ClaudeProcess;
 
 export interface ClaudeAdapterOptions {
-  /** Folder Claude runs in. */
-  cwd: string;
   command?: string;
   model?: string;
-  /** Injected in tests so no real process starts. */
   spawn?: SpawnClaude;
-  /** How long after SIGINT before SIGTERM. */
   killAfterMs?: number;
+  mcp?: { host: McpHost; url: () => string; configDir?: string };
+}
+
+interface TurnMcp {
+  configPath: string;
+  dispose: () => void;
+}
+
+function setUpMcp(
+  mcp: NonNullable<ClaudeAdapterOptions["mcp"]>,
+  repos: RepoRef[],
+  requestApproval: TurnInput["requestApproval"],
+): TurnMcp {
+  const registration = mcp.host.register({
+    repos,
+    registerTools: (server) =>
+      registerApproveTool(server, (request) =>
+        requestApproval
+          ? requestApproval(request)
+          : Promise.resolve({ allow: false, message: "Nobody can approve actions in this run." }),
+      ),
+  });
+  try {
+    const config = writeMcpConfig({ url: mcp.url(), token: registration.token }, mcp.configDir);
+    return {
+      configPath: config.path,
+      dispose: () => {
+        config.remove();
+        registration.unregister();
+      },
+    };
+  } catch (err) {
+    registration.unregister();
+    throw err;
+  }
 }
 
 const MAX_STDERR = 8_000;
+
+export function pickModel(turnModel?: string, adapterModel?: string): string | undefined {
+  const model = turnModel ?? adapterModel;
+  return model && model !== "default" ? model : undefined;
+}
 
 const defaultSpawn: SpawnClaude = (command, args, options) =>
   nodeSpawn(command, args, { ...options, stdio: ["pipe", "pipe", "pipe"] });
@@ -39,16 +79,20 @@ const defaultSpawn: SpawnClaude = (command, args, options) =>
  * credentials: the CLI uses whatever login the user set up.
  */
 export function createClaudeAdapter({
-  cwd,
   command = "claude",
   model,
   spawn = defaultSpawn,
   killAfterMs = 5_000,
+  mcp,
 }: ClaudeAdapterOptions): RunTurn {
   return function runTurn({
     prompt,
+    repos,
     resumeSessionId,
+    model: turnModel,
+    systemPrompt,
     signal,
+    requestApproval,
   }: TurnInput): AsyncIterable<AgentEvent> {
     const queue = createAsyncQueue<AgentEvent>();
     const normalizer = createClaudeNormalizer();
@@ -62,15 +106,47 @@ export function createClaudeAdapter({
       if (event.type === "done") sawDone = true;
       queue.push(event);
     };
+    let turnMcp: TurnMcp | undefined;
     const finish = (events: AgentEvent[]) => {
       for (const event of events) emit(event);
       clearTimeout(killTimer);
+      turnMcp?.dispose();
       queue.end();
     };
 
-    const child = spawn(command, buildClaudeArgs({ resumeSessionId, model }), {
+    const [workdir, ...others] = repos;
+    if (!workdir) {
+      finish([
+        { type: "error", message: claudeCopy.noRepos },
+        { type: "done", reason: "failed" },
+      ]);
+      return queue;
+    }
+    const cwd = workdir.path;
+
+    try {
+      turnMcp = mcp ? setUpMcp(mcp, repos, requestApproval) : undefined;
+    } catch (err) {
+      finish([
+        {
+          type: "error",
+          message: `Nok couldn't set up its tools: ${err instanceof Error ? err.message : err}`,
+        },
+        { type: "done", reason: "failed" },
+      ]);
+      return queue;
+    }
+
+    const args = buildClaudeArgs({
+      resumeSessionId,
+      model: pickModel(turnModel, model),
+      addDirs: others.map((r) => r.path),
+      appendSystemPrompt: systemPrompt,
+      mcpConfigPath: turnMcp?.configPath,
+    });
+    const child = spawn(command, args, {
       cwd,
-      env: process.env,
+      env: turnMcp ? { ...process.env, ...APPROVAL_ENV } : process.env,
     });
 
     const lines = createLineSplitter((line) => {

@@ -1,8 +1,10 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { ClientRequest, type ServerMessage } from "@nok/contracts";
 import { type WebSocket, WebSocketServer } from "ws";
 import type { Handler } from "./handlers.ts";
 import type { Hub } from "./hub.ts";
+import { MCP_PATH, type McpHost } from "./mcp/host.ts";
 import { isAllowedOrigin } from "./origin.ts";
 import { isRpcError } from "./rpc-error.ts";
 
@@ -16,6 +18,7 @@ export interface ServerOptions {
   host?: string;
   handle: Handler;
   hub: Hub;
+  mcp?: McpHost;
 }
 
 function send(socket: WebSocket, msg: ServerMessage): void {
@@ -60,17 +63,29 @@ async function onMessage(socket: WebSocket, raw: string, handle: Handler): Promi
   }
 }
 
-/** Starts the daemon's WebSocket server on localhost. Port 0 picks a free port. */
+function onHttp(req: IncomingMessage, res: ServerResponse, mcp: McpHost | undefined): void {
+  const path = (req.url ?? "").split("?")[0];
+  if (mcp && path === MCP_PATH) {
+    mcp.handle(req, res).catch((err: unknown) => {
+      if (!res.headersSent) res.writeHead(500);
+      res.end(err instanceof Error ? err.message : "Internal error");
+    });
+    return;
+  }
+  res.writeHead(404).end();
+}
+
 export function startServer({
   port,
   host = "127.0.0.1",
   handle,
   hub,
+  mcp,
 }: ServerOptions): Promise<DaemonServer> {
   return new Promise((resolve, reject) => {
+    const http = createServer((req, res) => onHttp(req, res, mcp));
     const wss = new WebSocketServer({
-      port,
-      host,
+      server: http,
       verifyClient: ({ origin }: { origin?: string }) => isAllowedOrigin(origin),
     });
 
@@ -80,14 +95,16 @@ export function startServer({
       socket.on("message", (raw) => void onMessage(socket, raw.toString(), handle));
     });
 
-    wss.once("error", reject);
-    wss.once("listening", () => {
+    http.once("error", reject);
+    http.listen(port, host, () => {
       resolve({
-        port: (wss.address() as AddressInfo).port,
+        port: (http.address() as AddressInfo).port,
         close: () =>
           new Promise<void>((done) => {
             for (const client of wss.clients) client.terminate();
-            wss.close(() => done());
+            wss.close();
+            http.closeAllConnections();
+            http.close(() => done());
           }),
       });
     });

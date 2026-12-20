@@ -1,7 +1,3 @@
-/**
- * Splits a byte stream into lines. Chunks can end mid-line (or mid-character),
- * so the tail is held until the next chunk or `flush()`.
- */
 export function createLineSplitter(onLine: (line: string) => void) {
   const decoder = new TextDecoder();
   let buffer = "";

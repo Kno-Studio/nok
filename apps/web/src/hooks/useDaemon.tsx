@@ -1,4 +1,14 @@
-import type { AgentStatus, RpcResult } from "@nok/contracts";
+import type {
+  AgentStatus,
+  ApprovalDecision,
+  Commit,
+  RepoInfo,
+  Resume,
+  RpcParams,
+  Space,
+  ThreadMode,
+  ThreadPush,
+} from "@nok/contracts";
 import {
   createContext,
   type ReactNode,
@@ -11,55 +21,128 @@ import {
   useState,
 } from "react";
 import { connectDaemon, type DaemonClient, type DaemonStatus } from "@/lib/daemon-client";
-import { applyPush, emptyThreads, markRead, type ThreadsState } from "@/lib/thread-store";
+import {
+  applyPush,
+  emptyThreads,
+  fromSnapshot,
+  markRead,
+  setChanges,
+  type ThreadsState,
+} from "@/lib/thread-store";
 
-type Repo = RpcResult<"hello">["repo"];
+const ACTIVE_SPACE_KEY = "nok.activeSpace";
+const modeKey = (spaceId: string) => `nok.threadMode.${spaceId}`;
+const MODEL_KEY = "nok.model";
+const FIRST_MODEL = "sonnet";
 
 interface DaemonContextValue {
   status: DaemonStatus;
-  repo: Repo | null;
   agent: AgentStatus | null;
+  spaces: Space[] | null;
+  activeSpace: Space | null;
   threads: ThreadsState;
   activeThreadId: string | null;
-  /** Last request that failed, as one line of copy. Cleared on the next action. */
   requestError: string | null;
+  selectSpace: (spaceId: string) => void;
+  createSpace: (params: RpcParams<"space.create">) => Promise<Space>;
+  updateSpace: (params: RpcParams<"space.update">) => Promise<Space>;
+  removeSpace: (spaceId: string) => void;
+  inspectRepo: (path: string) => Promise<RepoInfo>;
+  suggestRepos: () => Promise<RepoInfo[]>;
   openThread: (threadId: string | null) => void;
-  startThread: (prompt: string) => void;
+  newThreadMode: ThreadMode;
+  setNewThreadMode: (mode: ThreadMode) => void;
+  newThreadModel: string;
+  setModel: (model: string) => void;
+  startThread: (prompt: string, resume?: Resume) => void;
+  request: DaemonClient["request"];
+  run: (promise: Promise<unknown>) => void;
+  commit: (message: string) => Promise<Commit[]>;
+  discard: () => void;
   sendMessage: (prompt: string) => void;
   interrupt: () => void;
+  answerApproval: (approvalId: string, decision: ApprovalDecision) => void;
 }
+
+type RpcResultChanges = Parameters<typeof setChanges>[2];
 
 const DaemonContext = createContext<DaemonContextValue | null>(null);
 
 type Action =
-  | { type: "push"; msg: Parameters<typeof applyPush>[1]; active: string | null }
-  | { type: "read"; threadId: string };
+  | { type: "push"; msg: ThreadPush; active: string | null }
+  | {
+      type: "snapshot";
+      pushes: ThreadPush[];
+      seq: number;
+      buffered: ThreadPush[];
+      active: string | null;
+    }
+  | { type: "read"; threadId: string }
+  | { type: "changes"; threadId: string; repos: RpcResultChanges };
 
 function reducer(state: ThreadsState, action: Action): ThreadsState {
-  return action.type === "push"
-    ? applyPush(state, action.msg, action.active)
-    : markRead(state, action.threadId);
+  switch (action.type) {
+    case "push":
+      return applyPush(state, action.msg, action.active);
+    case "snapshot":
+      // Pushes that arrived while the snapshot was on its way; applyPush skips any it covers.
+      return action.buffered.reduce(
+        (acc, msg) => applyPush(acc, msg, action.active),
+        fromSnapshot(action.pushes, action.seq),
+      );
+    case "read":
+      return markRead(state, action.threadId);
+    case "changes":
+      return setChanges(state, action.threadId, action.repos);
+  }
 }
 
-/** Owns the socket to the daemon and the client's view of every thread. */
+const offline = () => Promise.reject(new Error("Not connected to the Nok daemon."));
+
 export function DaemonProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<DaemonStatus>("connecting");
-  const [repo, setRepo] = useState<Repo | null>(null);
   const [agent, setAgent] = useState<AgentStatus | null>(null);
+  const [spaces, setSpaces] = useState<Space[] | null>(null);
+  const [activeSpaceId, setActiveSpaceId] = useState<string | null>(() =>
+    localStorage.getItem(ACTIVE_SPACE_KEY),
+  );
   const [threads, dispatch] = useReducer(reducer, emptyThreads);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [modes, setModes] = useState<Record<string, ThreadMode>>({});
   const clientRef = useRef<DaemonClient | null>(null);
   const activeRef = useRef<string | null>(null);
   activeRef.current = activeThreadId;
 
   useEffect(() => {
+    // Between (re)connecting and the snapshot arriving, live pushes wait here.
+    let buffer: ThreadPush[] | null = null;
     const client = connectDaemon({
       onStatus: setStatus,
-      onPush: (msg) => dispatch({ type: "push", msg, active: activeRef.current }),
+      onPush: (msg) => {
+        if (buffer) buffer.push(msg);
+        else dispatch({ type: "push", msg, active: activeRef.current });
+      },
+      onSpaces: setSpaces,
       onConnect: (c) => {
-        c.request("hello", { client: "web" }).then(
-          (r) => setRepo(r.repo),
+        buffer = [];
+        c.request("threads.snapshot", {}).then(
+          ({ pushes, seq }) => {
+            dispatch({
+              type: "snapshot",
+              pushes,
+              seq,
+              buffered: buffer ?? [],
+              active: activeRef.current,
+            });
+            buffer = null;
+          },
+          () => {
+            buffer = null;
+          },
+        );
+        c.request("spaces.list", {}).then(
+          (r) => setSpaces(r.spaces),
           () => {},
         );
         c.request("agent.status", {}).then(setAgent, () => {});
@@ -69,6 +152,15 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
     return () => client.close();
   }, []);
 
+  // A remembered space that no longer exists falls back to the first one.
+  const activeSpace = spaces?.find((s) => s.id === activeSpaceId) ?? spaces?.[0] ?? null;
+
+  const selectSpace = useCallback((spaceId: string) => {
+    setActiveSpaceId(spaceId);
+    localStorage.setItem(ACTIVE_SPACE_KEY, spaceId);
+    setActiveThreadId(null);
+  }, []);
+
   const call = useCallback(<T,>(promise: Promise<T> | undefined, onOk?: (value: T) => void) => {
     setRequestError(null);
     promise?.then(onOk, (err: Error) => setRequestError(err.message));
@@ -76,33 +168,130 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
 
   const openThread = useCallback((threadId: string | null) => {
     setActiveThreadId(threadId);
-    if (threadId) dispatch({ type: "read", threadId });
+    if (!threadId) return;
+    dispatch({ type: "read", threadId });
+    // Changes aren't kept across daemon restarts; read them fresh from disk.
+    clientRef.current?.request("thread.changes", { threadId }).then(
+      (r) => dispatch({ type: "changes", threadId, repos: r.repos }),
+      () => {},
+    );
   }, []);
 
-  const value = useMemo<DaemonContextValue>(
-    () => ({
+  const request = useCallback<DaemonClient["request"]>(
+    (method, params) => clientRef.current?.request(method, params) ?? offline(),
+    [],
+  );
+
+  const [newThreadModel, setNewThreadModel] = useState(
+    () => localStorage.getItem(MODEL_KEY) ?? FIRST_MODEL,
+  );
+
+  const newThreadMode: ThreadMode = activeSpace
+    ? (modes[activeSpace.id] ??
+      (localStorage.getItem(modeKey(activeSpace.id)) as ThreadMode | null) ??
+      "local")
+    : "local";
+
+  const value = useMemo<DaemonContextValue>(() => {
+    const client = () => clientRef.current;
+    return {
       status,
-      repo,
       agent,
+      spaces,
+      activeSpace,
       threads,
       activeThreadId,
       requestError,
+      selectSpace,
+      createSpace: (params) =>
+        (client()?.request("space.create", params) ?? offline()).then((space) => {
+          selectSpace(space.id);
+          return space;
+        }),
+      updateSpace: (params) => client()?.request("space.update", params) ?? offline(),
+      removeSpace: (spaceId) => call(client()?.request("space.remove", { spaceId })),
+      inspectRepo: (path) => client()?.request("repo.inspect", { path }) ?? offline(),
+      suggestRepos: () =>
+        (client()?.request("repos.suggest", {}) ?? offline()).then((r) => r.repos),
       openThread,
-      startThread: (prompt) =>
-        call(clientRef.current?.request("thread.start", { prompt }), (r) => openThread(r.threadId)),
+      newThreadMode,
+      setNewThreadMode: (mode) => {
+        if (!activeSpace) return;
+        localStorage.setItem(modeKey(activeSpace.id), mode);
+        setModes((m) => ({ ...m, [activeSpace.id]: mode }));
+      },
+      newThreadModel,
+      setModel: (model) => {
+        localStorage.setItem(MODEL_KEY, model);
+        setNewThreadModel(model);
+        if (activeThreadId) {
+          call(client()?.request("thread.model", { threadId: activeThreadId, model }));
+        }
+      },
+      request,
+      run: (promise) => call(promise),
+      startThread: (prompt, resume) => {
+        if (!activeSpace) return;
+        call(
+          client()?.request("thread.start", {
+            spaceId: activeSpace.id,
+            prompt,
+            mode: newThreadMode,
+            model: newThreadModel,
+            resume,
+          }),
+          (r) => openThread(r.threadId),
+        );
+      },
+      commit: (message) => {
+        if (!activeThreadId) return offline();
+        setRequestError(null);
+        return (
+          client()?.request("thread.commit", { threadId: activeThreadId, message }) ?? offline()
+        ).then((r) => r.commits);
+      },
+      discard: () => {
+        if (activeThreadId) {
+          call(client()?.request("thread.discard", { threadId: activeThreadId }));
+        }
+      },
       sendMessage: (prompt) => {
         if (activeThreadId) {
-          call(clientRef.current?.request("thread.send", { threadId: activeThreadId, prompt }));
+          call(client()?.request("thread.send", { threadId: activeThreadId, prompt }));
         }
       },
       interrupt: () => {
         if (activeThreadId) {
-          call(clientRef.current?.request("thread.interrupt", { threadId: activeThreadId }));
+          call(client()?.request("thread.interrupt", { threadId: activeThreadId }));
         }
       },
-    }),
-    [status, repo, agent, threads, activeThreadId, requestError, openThread, call],
-  );
+      answerApproval: (approvalId, decision) => {
+        if (activeThreadId) {
+          call(
+            client()?.request("thread.approve", {
+              threadId: activeThreadId,
+              approvalId,
+              decision,
+            }),
+          );
+        }
+      },
+    };
+  }, [
+    status,
+    agent,
+    spaces,
+    activeSpace,
+    threads,
+    activeThreadId,
+    requestError,
+    selectSpace,
+    openThread,
+    request,
+    call,
+    newThreadMode,
+    newThreadModel,
+  ]);
 
   return <DaemonContext.Provider value={value}>{children}</DaemonContext.Provider>;
 }

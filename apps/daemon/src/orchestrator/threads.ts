@@ -1,57 +1,242 @@
 import { randomUUID } from "node:crypto";
-import type { AgentEvent, ServerMessage, ThreadStatus } from "@nok/contracts";
-import type { RunTurn } from "../adapters/types.ts";
+import { join, relative } from "node:path";
+import type {
+  AgentEvent,
+  Approval,
+  ApprovalDecision,
+  Commit,
+  RepoChanges,
+  Resume,
+  ThreadMode,
+  ThreadPush,
+  ThreadRepo,
+  ThreadStatus,
+  UnsequencedPush,
+} from "@nok/contracts";
+import type {
+  ApprovalRequest,
+  RunTurn,
+  ApprovalDecision as TurnDecision,
+} from "../adapters/types.ts";
+import { readChanges } from "../git/changes.ts";
+import { commitAll, commitPaths, discardChanges } from "../git/commit.ts";
+import { currentBranch } from "../git/exec.ts";
+import { addWorktree, branchName } from "../git/worktree.ts";
+import type { RepoRef } from "../mcp/types.ts";
+import { nokHome } from "../paths.ts";
 import { rpcError } from "../rpc-error.ts";
+
+type ResolvedBy = "user" | "stopped" | "ended";
+
+interface PendingApproval {
+  approval: Approval;
+  resolve: (decision: TurnDecision) => void;
+}
 
 interface Thread {
   id: string;
+  spaceId?: string;
   status: ThreadStatus;
-  /** The provider's session id, so the next turn continues the same conversation. */
+  turnStartedAt: number | null;
   sessionId?: string;
+  systemPrompt?: string;
   controller?: AbortController;
+  pending: Map<string, PendingApproval>;
+  mode: ThreadMode;
+  model: string;
+  title: string;
+  repos: ThreadRepo[];
+  edited: Set<string>;
+  /** Serialises change reads so pushes arrive in order. */
+  changesRun: Promise<unknown>;
+  resumeCwd?: string;
+  schedule?: { at: number; prompt: string; timer: ReturnType<typeof setTimeout> };
 }
 
 export interface ThreadManagerOptions {
   runTurn: RunTurn;
-  publish: (msg: ServerMessage) => void;
+  publish: (msg: UnsequencedPush) => void;
+  reposFor?: (spaceId: string) => RepoRef[];
+  readMemory?: () => string | undefined;
+  worktreesDir?: string;
   newId?: () => string;
+  now?: () => number;
 }
 
-/**
- * Threads and their turns. In memory for now; SQLite arrives with the worktree milestone.
- * Sees only normalised events, never provider-specific ones.
- */
+const firstLine = (text: string) => text.split("\n")[0]?.trim().slice(0, 80) ?? "";
+
+export const RESTARTED_MESSAGE = "The daemon restarted during this turn.";
+
+const DENY_MESSAGES: Record<ResolvedBy, string> = {
+  user: "The user denied this action.",
+  stopped: "The user stopped the turn.",
+  ended: "The turn ended before the user answered.",
+};
+
 export function createThreadManager({
   runTurn,
   publish,
-  newId = () => `th_${randomUUID().slice(0, 8)}`,
+  readMemory = () => undefined,
+  reposFor = () => [],
+  worktreesDir = join(nokHome(), "worktrees"),
+  newId = () => randomUUID().slice(0, 8),
+  now = Date.now,
 }: ThreadManagerOptions) {
   const threads = new Map<string, Thread>();
 
-  const setStatus = (thread: Thread, status: ThreadStatus, turnStartedAt: number | null) => {
+  const setStatus = (thread: Thread, status: ThreadStatus) => {
     thread.status = status;
-    publish({ kind: "thread_status", threadId: thread.id, status, turnStartedAt });
+    publish({
+      kind: "thread_status",
+      threadId: thread.id,
+      status,
+      turnStartedAt: thread.turnStartedAt,
+      at: now(),
+    });
   };
 
   const publishEvent = (thread: Thread, event: AgentEvent) =>
     publish({ kind: "event", threadId: thread.id, event });
 
+  async function prepareRepos(thread: Thread, repos: RepoRef[]): Promise<ThreadRepo[]> {
+    const next: ThreadRepo[] = [];
+    for (const repo of repos) {
+      if (thread.mode === "local") {
+        next.push({
+          name: repo.name,
+          repoPath: repo.path,
+          path: repo.path,
+          branch: await currentBranch(repo.path),
+        });
+        continue;
+      }
+      const known = thread.repos.find((r) => r.repoPath === repo.path);
+      if (known) {
+        next.push({ ...known, name: repo.name });
+        continue;
+      }
+      const dir = join(worktreesDir, thread.id, repo.name);
+      const branch = branchName(thread.title, thread.id.replace(/^th_/, "").slice(0, 4));
+      await addWorktree(repo.path, dir, branch);
+      next.push({ name: repo.name, repoPath: repo.path, path: dir, branch });
+    }
+    if (JSON.stringify(next) !== JSON.stringify(thread.repos)) {
+      thread.repos = next;
+      publish({ kind: "thread_workspace", threadId: thread.id, mode: thread.mode, repos: next });
+    }
+    return next;
+  }
+
+  const editedIn = (thread: Thread, repo: ThreadRepo) => (path: string) => {
+    if (thread.mode === "worktree") return true;
+    for (const abs of thread.edited) {
+      const rel = relative(repo.path, abs);
+      if (rel === path) return true;
+    }
+    return false;
+  };
+
+  async function readThreadChanges(thread: Thread): Promise<RepoChanges[]> {
+    return Promise.all(
+      thread.repos.map(async (repo) => ({
+        name: repo.name,
+        branch: repo.branch,
+        files: await readChanges(repo.path, editedIn(thread, repo)).catch(() => []),
+      })),
+    );
+  }
+
+  function refreshChanges(thread: Thread): Promise<unknown> {
+    if (thread.repos.length === 0) return thread.changesRun;
+    thread.changesRun = thread.changesRun.then(async () => {
+      const repos = await readThreadChanges(thread);
+      publish({ kind: "thread_changes", threadId: thread.id, repos });
+    });
+    return thread.changesRun;
+  }
+
+  function assertIdle(thread: Thread) {
+    if (thread.controller) {
+      throw rpcError("busy", "Claude is still working. Stop it or wait for it to finish.");
+    }
+  }
+
+  function resolveApproval(
+    thread: Thread,
+    approvalId: string,
+    decision: ApprovalDecision,
+    by: ResolvedBy,
+  ) {
+    const pending = thread.pending.get(approvalId);
+    if (!pending) return false;
+    thread.pending.delete(approvalId);
+    pending.resolve(
+      decision === "allow" ? { allow: true } : { allow: false, message: DENY_MESSAGES[by] },
+    );
+    publish({ kind: "approval_resolved", threadId: thread.id, approvalId, decision, by });
+    if (thread.pending.size === 0 && thread.status === "waiting") setStatus(thread, "running");
+    return true;
+  }
+
+  const denyAll = (thread: Thread, by: ResolvedBy) => {
+    for (const id of [...thread.pending.keys()]) resolveApproval(thread, id, "deny", by);
+  };
+
+  function requestApproval(thread: Thread, request: ApprovalRequest): Promise<TurnDecision> {
+    return new Promise((resolve) => {
+      if (!thread.controller || thread.controller.signal.aborted) {
+        resolve({ allow: false, message: DENY_MESSAGES.ended });
+        return;
+      }
+      const approval: Approval = {
+        id: `ap_${newId()}`,
+        toolName: request.toolName,
+        input: request.input,
+        toolCallId: request.toolCallId,
+        requestedAt: now(),
+      };
+      thread.pending.set(approval.id, { approval, resolve });
+      publish({ kind: "approval_requested", threadId: thread.id, approval });
+      if (thread.status !== "waiting") setStatus(thread, "waiting");
+    });
+  }
+
   async function runInThread(thread: Thread, prompt: string): Promise<void> {
     const controller = new AbortController();
     thread.controller = controller;
-    setStatus(thread, "running", Date.now());
-    publishEvent(thread, { type: "message", messageId: newId(), role: "user", text: prompt });
+    thread.turnStartedAt = now();
+    setStatus(thread, "running");
+    publishEvent(thread, {
+      type: "message",
+      messageId: `msg_${newId()}`,
+      role: "user",
+      text: prompt,
+    });
 
     let reason: "completed" | "interrupted" | "failed" = "failed";
+    let limited = false;
     try {
+      const space = thread.spaceId ? reposFor(thread.spaceId) : [];
+      const repos = sessionRepoFirst(await prepareRepos(thread, space), thread.resumeCwd);
       for await (const event of runTurn({
         prompt,
+        repos: repos.map((r) => ({ name: r.name, path: r.path })),
         resumeSessionId: thread.sessionId,
+        model: thread.model,
+        systemPrompt: thread.systemPrompt,
         signal: controller.signal,
+        requestApproval: (request) => requestApproval(thread, request),
       })) {
         if (event.type === "session_started") thread.sessionId = event.sessionId;
         if (event.type === "done") reason = event.reason;
+        if (event.type === "rate_limit") limited = event.status === "limited";
+        // The limit notice already says why the turn stopped.
+        if (limited && event.type === "error") continue;
         publishEvent(thread, event);
+        if (event.type === "file_edit") {
+          thread.edited.add(event.path);
+          void refreshChanges(thread);
+        }
       }
     } catch (err) {
       publishEvent(thread, {
@@ -61,8 +246,37 @@ export function createThreadManager({
       publishEvent(thread, { type: "done", reason: "failed" });
     } finally {
       thread.controller = undefined;
-      setStatus(thread, reason === "failed" ? "failed" : "idle", null);
+      denyAll(thread, "ended");
+      thread.turnStartedAt = null;
+      await refreshChanges(thread);
+      setStatus(
+        thread,
+        limited && reason !== "interrupted" ? "paused" : reason === "failed" ? "failed" : "idle",
+      );
     }
+  }
+
+  function clearSchedule(thread: Thread) {
+    if (!thread.schedule) return false;
+    clearTimeout(thread.schedule.timer);
+    thread.schedule = undefined;
+    publish({ kind: "thread_scheduled", threadId: thread.id, at: null, prompt: null });
+    return true;
+  }
+
+  function arm(thread: Thread, at: number, prompt: string) {
+    // setTimeout caps at ~24.8 days; a reset is never that far off.
+    const delay = Math.min(Math.max(0, at - now()), 2 ** 31 - 1);
+    const timer = setTimeout(() => {
+      clearSchedule(thread);
+      if (!thread.controller && threads.has(thread.id)) void runInThread(thread, prompt);
+    }, delay);
+    thread.schedule = { at, prompt, timer };
+  }
+
+  function sessionRepoFirst<R extends { path: string }>(repos: R[], cwd?: string): R[] {
+    const i = cwd ? repos.findIndex((r) => cwd === r.path || cwd.startsWith(`${r.path}/`)) : -1;
+    return i > 0 ? [repos[i] as R, ...repos.slice(0, i), ...repos.slice(i + 1)] : repos;
   }
 
   function get(threadId: string): Thread {
@@ -71,22 +285,222 @@ export function createThreadManager({
     return thread;
   }
 
+  function replay(history: ThreadPush[]) {
+    const open = new Map<string, Set<string>>();
+    // Restored threads share one fresh snapshot; the old one went with the last run.
+    const memory = history.length > 0 ? readMemory() : undefined;
+    for (const push of history) {
+      let thread = threads.get(push.threadId);
+      if (!thread) {
+        thread = {
+          id: push.threadId,
+          status: "idle",
+          turnStartedAt: null,
+          systemPrompt: memory,
+          pending: new Map(),
+          mode: "local",
+          model: "default",
+          title: "",
+          repos: [],
+          edited: new Set(),
+          changesRun: Promise.resolve(),
+        };
+        threads.set(thread.id, thread);
+        open.set(thread.id, new Set());
+      }
+      const ids = open.get(thread.id) as Set<string>;
+      if (push.kind === "thread_space") {
+        thread.spaceId = push.spaceId;
+      } else if (push.kind === "thread_status") {
+        thread.status = push.status;
+        thread.turnStartedAt = push.turnStartedAt;
+      } else if (push.kind === "thread_resumed") {
+        thread.sessionId ??= push.sessionId;
+        thread.resumeCwd = push.cwd;
+        thread.title = push.title;
+      } else if (push.kind === "thread_renamed") {
+        thread.title = push.title;
+      } else if (push.kind === "thread_scheduled") {
+        thread.schedule =
+          push.at && push.prompt
+            ? { at: push.at, prompt: push.prompt, timer: undefined as never }
+            : undefined;
+      } else if (push.kind === "thread_deleted") {
+        threads.delete(thread.id);
+        open.delete(thread.id);
+      } else if (push.kind === "thread_model") {
+        thread.model = push.model;
+      } else if (push.kind === "thread_workspace") {
+        thread.mode = push.mode;
+        thread.repos = push.repos;
+      } else if (push.kind === "event" && push.event.type === "session_started") {
+        thread.sessionId = push.event.sessionId;
+      } else if (push.kind === "event" && push.event.type === "file_edit") {
+        thread.edited.add(push.event.path);
+      } else if (push.kind === "event" && push.event.type === "message" && !thread.title) {
+        thread.title = firstLine(push.event.text);
+      } else if (push.kind === "approval_requested") {
+        ids.add(push.approval.id);
+      } else if (push.kind === "approval_resolved") {
+        ids.delete(push.approvalId);
+      }
+    }
+    return open;
+  }
+
   return {
-    start(prompt: string): string {
-      const thread: Thread = { id: newId(), status: "idle" };
+    /**
+     * Loads threads saved by an earlier daemon run. A turn can't outlive the daemon, so threads
+     * that were mid-turn end as failed, and their open approvals as ended.
+     */
+    restore(history: ThreadPush[]): void {
+      const open = replay(history);
+      for (const thread of threads.values()) {
+        if (thread.schedule) arm(thread, thread.schedule.at, thread.schedule.prompt);
+      }
+      for (const [threadId, approvalIds] of open) {
+        const thread = get(threadId);
+        if (thread.status !== "running" && thread.status !== "waiting") continue;
+        for (const approvalId of approvalIds) {
+          publish({
+            kind: "approval_resolved",
+            threadId,
+            approvalId,
+            decision: "deny",
+            by: "ended",
+          });
+        }
+        publishEvent(thread, { type: "error", message: RESTARTED_MESSAGE });
+        publishEvent(thread, { type: "done", reason: "failed" });
+        thread.turnStartedAt = null;
+        setStatus(thread, "failed");
+      }
+    },
+    adopt(spaceId: string): void {
+      for (const thread of threads.values()) {
+        if (thread.spaceId) continue;
+        thread.spaceId = spaceId;
+        publish({ kind: "thread_space", threadId: thread.id, spaceId });
+      }
+    },
+    start(
+      prompt: string,
+      spaceId: string,
+      mode: ThreadMode = "local",
+      model = "default",
+      resume?: Resume,
+    ): string {
+      const thread: Thread = {
+        id: `th_${newId()}`,
+        spaceId,
+        status: "idle",
+        turnStartedAt: null,
+        systemPrompt: readMemory(),
+        pending: new Map(),
+        // A resumed session continues in the folder it ran in, so it can't move to a worktree.
+        mode: resume ? "local" : mode,
+        model,
+        title: resume?.title ?? firstLine(prompt),
+        sessionId: resume?.sessionId,
+        resumeCwd: resume?.cwd,
+        repos: [],
+        edited: new Set(),
+        changesRun: Promise.resolve(),
+      };
       threads.set(thread.id, thread);
+      publish({ kind: "thread_space", threadId: thread.id, spaceId });
+      if (resume) publish({ kind: "thread_resumed", threadId: thread.id, ...resume });
+      publish({ kind: "thread_workspace", threadId: thread.id, mode: thread.mode, repos: [] });
+      publish({ kind: "thread_model", threadId: thread.id, model });
       void runInThread(thread, prompt);
       return thread.id;
     },
+    setModel(threadId: string, model: string): void {
+      const thread = get(threadId);
+      if (thread.model === model) return;
+      thread.model = model;
+      publish({ kind: "thread_model", threadId, model });
+    },
     send(threadId: string, prompt: string): void {
       const thread = get(threadId);
-      if (thread.status === "running") {
-        throw rpcError("busy", "Claude is still working. Stop it or wait for it to finish.");
-      }
+      assertIdle(thread);
       void runInThread(thread, prompt);
     },
+    async changes(threadId: string): Promise<RepoChanges[]> {
+      return readThreadChanges(get(threadId));
+    },
+    async commit(threadId: string, message: string): Promise<Commit[]> {
+      const thread = get(threadId);
+      assertIdle(thread);
+      const commits: Commit[] = [];
+      for (const repo of await readThreadChanges(thread)) {
+        const where = thread.repos.find((r) => r.name === repo.name);
+        const files = repo.files.filter((f) => f.byThread);
+        if (!where || files.length === 0) continue;
+        const sha =
+          thread.mode === "worktree"
+            ? await commitAll(where.path, message)
+            : await commitPaths(
+                where.path,
+                message,
+                files.map((f) => f.path),
+              );
+        commits.push({ repo: repo.name, sha });
+      }
+      if (commits.length === 0) {
+        throw rpcError(
+          "bad_request",
+          thread.mode === "local"
+            ? "This thread hasn’t changed any files, so there’s nothing to commit."
+            : "There’s nothing to commit.",
+        );
+      }
+      publish({ kind: "thread_committed", threadId, commits });
+      await refreshChanges(thread);
+      return commits;
+    },
+    async discard(threadId: string): Promise<void> {
+      const thread = get(threadId);
+      assertIdle(thread);
+      if (thread.mode !== "worktree") {
+        throw rpcError("bad_request", "Only worktree threads can discard changes.");
+      }
+      for (const repo of thread.repos) await discardChanges(repo.path);
+      await refreshChanges(thread);
+    },
+    schedule(threadId: string, prompt: string, at: number): void {
+      const thread = get(threadId);
+      assertIdle(thread);
+      if (thread.schedule) clearTimeout(thread.schedule.timer);
+      arm(thread, at, prompt);
+      publish({ kind: "thread_scheduled", threadId, at, prompt });
+    },
+    unschedule(threadId: string): void {
+      const thread = get(threadId);
+      clearSchedule(thread);
+      if (thread.status === "paused") setStatus(thread, "idle");
+    },
+    rename(threadId: string, title: string): void {
+      const thread = get(threadId);
+      thread.title = title;
+      publish({ kind: "thread_renamed", threadId, title });
+    },
+    delete(threadId: string): void {
+      const thread = get(threadId);
+      assertIdle(thread);
+      if (thread.schedule) clearTimeout(thread.schedule.timer);
+      threads.delete(threadId);
+      publish({ kind: "thread_deleted", threadId });
+    },
     interrupt(threadId: string): void {
-      get(threadId).controller?.abort();
+      const thread = get(threadId);
+      denyAll(thread, "stopped");
+      thread.controller?.abort();
+    },
+    approve(threadId: string, approvalId: string, decision: ApprovalDecision): void {
+      if (!resolveApproval(get(threadId), approvalId, decision, "user")) {
+        throw rpcError("not_found", "That approval was already answered or has expired.");
+      }
     },
   };
 }

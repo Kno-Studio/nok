@@ -32,8 +32,11 @@ describe("ClientRequest", () => {
 describe("thread RPCs", () => {
   it("rejects an empty prompt", () => {
     expect(
-      ClientRequest.safeParse({ id: "1", method: "thread.start", params: { prompt: "   " } })
-        .success,
+      ClientRequest.safeParse({
+        id: "1",
+        method: "thread.start",
+        params: { spaceId: "sp_1", prompt: "   " },
+      }).success,
     ).toBe(false);
   });
 
@@ -51,9 +54,110 @@ describe("ServerMessage", () => {
   it("accepts an event envelope", () => {
     const msg = ServerMessage.parse({
       kind: "event",
+      seq: 1,
       threadId: "th_1",
       event: { type: "done", reason: "completed" },
     });
     expect(msg.kind).toBe("event");
+  });
+});
+
+describe("approvals", () => {
+  it("accepts thread.approve with allow or deny only", () => {
+    const base = { id: "3", method: "thread.approve", params: { threadId: "t", approvalId: "a" } };
+    expect(
+      ClientRequest.safeParse({ ...base, params: { ...base.params, decision: "allow" } }).success,
+    ).toBe(true);
+    expect(
+      ClientRequest.safeParse({ ...base, params: { ...base.params, decision: "always" } }).success,
+    ).toBe(false);
+  });
+
+  it("carries approval pushes in ServerMessage", () => {
+    const msg = ServerMessage.parse({
+      kind: "approval_requested",
+      seq: 2,
+      threadId: "t",
+      approval: {
+        id: "a",
+        toolName: "Edit",
+        input: { file_path: "x" },
+        toolCallId: null,
+        requestedAt: 1,
+      },
+    });
+    expect(msg.kind).toBe("approval_requested");
+    expect(
+      ServerMessage.safeParse({
+        kind: "thread_status",
+        seq: 3,
+        threadId: "t",
+        status: "waiting",
+        turnStartedAt: 1,
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe("space RPCs", () => {
+  it("needs a name and at least one repo", () => {
+    const create = (params: unknown) =>
+      ClientRequest.safeParse({ id: "1", method: "space.create", params }).success;
+    expect(create({ name: "Storefront", repoPaths: ["/a"] })).toBe(true);
+    expect(create({ name: " ", repoPaths: ["/a"] })).toBe(false);
+    expect(create({ name: "Storefront", repoPaths: [] })).toBe(false);
+  });
+
+  it("pushes the space list outside the thread log", () => {
+    const msg = ServerMessage.parse({ kind: "spaces_changed", spaces: [] });
+    expect(msg.kind).toBe("spaces_changed");
+  });
+});
+
+describe("thread modes and changes", () => {
+  it("starts threads in local mode unless asked for a worktree", () => {
+    const start = (params: unknown) =>
+      ClientRequest.parse({ id: "1", method: "thread.start", params });
+    expect(start({ spaceId: "sp", prompt: "fix" })).toMatchObject({ params: { mode: "local" } });
+    expect(start({ spaceId: "sp", prompt: "fix", mode: "worktree" })).toMatchObject({
+      params: { mode: "worktree" },
+    });
+    expect(() => start({ spaceId: "sp", prompt: "fix", mode: "cloud" })).toThrow();
+  });
+
+  it("pushes a change list per repo", () => {
+    const msg = ServerMessage.parse({
+      kind: "thread_changes",
+      seq: 3,
+      threadId: "th_1",
+      repos: [
+        {
+          name: "api",
+          branch: "main",
+          files: [
+            {
+              path: "a.ts",
+              status: "modified",
+              additions: 1,
+              deletions: 0,
+              patch: "",
+              byThread: true,
+            },
+          ],
+        },
+      ],
+    });
+    expect(msg.kind).toBe("thread_changes");
+  });
+
+  it("needs a commit message", () => {
+    const commit = (message: string) =>
+      ClientRequest.safeParse({
+        id: "1",
+        method: "thread.commit",
+        params: { threadId: "t", message },
+      }).success;
+    expect(commit("fix: a")).toBe(true);
+    expect(commit("  ")).toBe(false);
   });
 });

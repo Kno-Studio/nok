@@ -16,6 +16,15 @@ describe("buildClaudeArgs", () => {
     expect(args.slice(-2)).toEqual(["--resume", "abc"]);
   });
 
+  it("sends permission prompts to Nok's approve tool when it has an MCP config", () => {
+    const args = buildClaudeArgs({ mcpConfigPath: "/x/mcp.json" }).join(" ");
+    expect(args).toContain("--mcp-config /x/mcp.json");
+    expect(args).toContain("--permission-prompts host");
+    expect(args).toContain("--permission-prompt-tool mcp__nok__approve");
+    expect(args).toContain("--allowedTools mcp__nok__nok_search,mcp__nok__nok_repo_map");
+    expect(args).not.toContain("--permission-prompts none");
+  });
+
   it("never puts the prompt in argv", () => {
     expect(buildClaudeArgs({ resumeSessionId: "abc", model: "sonnet" })).toHaveLength(13);
   });

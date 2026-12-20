@@ -1,4 +1,3 @@
-/** The Nok mark. Inherits colour from text, so it works in light and dark. */
 export function NokMark({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="20 20 80 80" role="img" aria-label="Nok">

@@ -6,6 +6,8 @@ import {
   type RpcResult,
   rpcMethods,
   ServerMessage,
+  type Space,
+  type ThreadPush,
 } from "@nok/contracts";
 
 export type DaemonStatus = "connecting" | "connected" | "offline";
@@ -17,9 +19,8 @@ export interface DaemonClient {
 
 export interface DaemonClientOptions {
   onStatus: (status: DaemonStatus) => void;
-  /** Daemon pushes: agent events and thread status. */
-  onPush: (msg: Extract<ServerMessage, { kind: "event" | "thread_status" }>) => void;
-  /** Called after each (re)connect, once the socket is open. */
+  onPush: (msg: ThreadPush) => void;
+  onSpaces?: (spaces: Space[]) => void;
   onConnect?: (client: DaemonClient) => void;
   url?: string;
 }
@@ -35,13 +36,10 @@ function requestError(code: string, message: string): DaemonRequestError {
   return Object.assign(new Error(message), { code });
 }
 
-/**
- * One socket to the daemon, reconnecting with backoff. Requests return promises typed by
- * @nok/contracts; results are validated against the method's schema.
- */
 export function connectDaemon({
   onStatus,
   onPush,
+  onSpaces,
   onConnect,
   url = import.meta.env.VITE_NOK_DAEMON_URL ?? DEFAULT_URL,
 }: DaemonClientOptions): DaemonClient {
@@ -90,7 +88,11 @@ export function connectDaemon({
     const parsed = ServerMessage.safeParse(data);
     if (!parsed.success) return;
     const msg = parsed.data;
-    if (msg.kind === "event" || msg.kind === "thread_status") {
+    if (msg.kind === "spaces_changed") {
+      onSpaces?.(msg.spaces);
+      return;
+    }
+    if (msg.kind !== "result" && msg.kind !== "error") {
       onPush(msg);
       return;
     }

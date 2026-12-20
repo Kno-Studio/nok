@@ -1,7 +1,6 @@
 import { cn } from "cn";
 import type { ReactNode } from "react";
 
-/** A flat notice row with a 2px bar on the left: ink for information, red for errors. */
 export function Notice({
   children,
   tone = "info",

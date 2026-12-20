@@ -1,4 +1,3 @@
-/** "Good morning" / "Good afternoon" / "Good evening" for the local hour. */
 export function greeting(date: Date = new Date()): string {
   const hour = date.getHours();
   if (hour >= 5 && hour < 12) return "Good morning";

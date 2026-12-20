@@ -1,10 +1,21 @@
 import { execFile } from "node:child_process";
-import type { AgentStatus } from "@nok/contracts";
+import type { AgentModel, AgentStatus } from "@nok/contracts";
 import { z } from "zod";
 import { claudeCopy } from "./copy.ts";
+import { DEFAULT_ONLY } from "./models.ts";
 
-/** Only `loggedIn` is read. The command also prints account details; Nok ignores them. */
-const AuthStatus = z.looseObject({ loggedIn: z.boolean() });
+/** Only `loggedIn` and the plan are read. The command also prints account details; Nok ignores them. */
+const AuthStatus = z.looseObject({
+  loggedIn: z.boolean(),
+  subscriptionType: z.string().optional(),
+});
+
+const PLANS: Record<string, string> = {
+  pro: "Claude Pro",
+  max: "Claude Max",
+  team: "Claude Team",
+  enterprise: "Claude Enterprise",
+};
 
 export type ExecText = (command: string, args: string[]) => Promise<string>;
 
@@ -19,27 +30,40 @@ const defaultExec: ExecText = (command, args) =>
 export async function detectClaude(
   exec: ExecText = defaultExec,
   command = "claude",
+  listModels: () => Promise<AgentModel[]> = async () => [],
 ): Promise<AgentStatus> {
   let version: string;
   try {
     version = (await exec(command, ["--version"])).trim().split(" ")[0] ?? "";
   } catch {
-    return { installed: false, version: null, signedIn: false, message: claudeCopy.notInstalled };
+    return {
+      installed: false,
+      version: null,
+      signedIn: false,
+      message: claudeCopy.notInstalled,
+      models: DEFAULT_ONLY,
+      plan: null,
+    };
   }
 
   let signedIn = false;
+  let plan: string | null = null;
   try {
     const parsed = AuthStatus.safeParse(
       JSON.parse(await exec(command, ["auth", "status", "--json"])),
     );
     signedIn = parsed.success && parsed.data.loggedIn;
+    plan = (parsed.success && PLANS[parsed.data.subscriptionType ?? ""]) || null;
   } catch {
     signedIn = false;
   }
+  const models = signedIn ? await listModels() : [];
   return {
     installed: true,
     version,
     signedIn,
     message: signedIn ? null : claudeCopy.notSignedIn,
+    models: models.length > 0 ? models : DEFAULT_ONLY,
+    plan,
   };
 }

@@ -1,39 +1,83 @@
-import { demoStartItems } from "@/lib/demo";
+import type { RepoFile } from "@nok/contracts";
+import { FolderPlus } from "lucide-react";
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { greeting } from "@/lib/greeting";
 import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
 import { Notice } from "./Notice";
-import { StartList } from "./StartList";
 
 interface NewThreadProps {
-  /** One line telling the user what blocks them (daemon offline, Claude signed out...). */
   notice: string | null;
-  repoLabel: string;
+  needsSpace: boolean;
+  onAddSpace: () => void;
+  repoChip?: ReactNode;
+  threadModeChip?: ReactNode;
+  agentChip?: ReactNode;
   onSubmit?: (text: string) => void;
+  composerAbove?: ReactNode;
+  below?: ReactNode;
+  files?: () => Promise<RepoFile[]>;
+  multiRepo?: boolean;
 }
 
-/**
- * The empty thread: composer dead centre, greeting above, settings and suggestions below.
- * Above and below are positioned off the composer so it never moves as they change.
- */
-export function NewThread({ notice, repoLabel, onSubmit }: NewThreadProps) {
+export function NewThread({
+  notice,
+  needsSpace,
+  onAddSpace,
+  repoChip,
+  threadModeChip,
+  agentChip,
+  onSubmit,
+  composerAbove,
+  below,
+  files,
+  multiRepo,
+}: NewThreadProps) {
   return (
     <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center px-8">
-      <div className="relative w-full max-w-160">
+      <div className="relative w-full max-w-3xl">
         <div className="absolute inset-x-0 bottom-full flex flex-col gap-5.5 pb-5.5">
           {notice && <Notice>{notice}</Notice>}
           <div>
             <p className="mb-1.5 text-base text-fg-muted">{greeting()}</p>
-            <h1 className="text-display font-semibold tracking-display">What should we work on?</h1>
+            <h1 className="text-display font-semibold tracking-display">
+              {needsSpace ? "Add a repo to start" : "What should we work on?"}
+            </h1>
           </div>
         </div>
 
-        <Composer onSubmit={onSubmit} />
-
-        <div className="absolute inset-x-0 top-full">
-          <ComposerOptions repoLabel={repoLabel} agentLabel="Claude" modeLabel="Supervised" />
-          <StartList items={demoStartItems} />
-        </div>
+        {needsSpace ? (
+          <div className="flex flex-col items-start gap-4">
+            <p className="max-w-lg text-base text-fg-2">
+              A space is one or more repos that make up a system, like an API and its web app.
+              Threads in it can read, search and edit all of them.
+            </p>
+            <Button onClick={onAddSpace}>
+              <FolderPlus className="size-3.5" strokeWidth={1.75} />
+              Add space
+            </Button>
+          </div>
+        ) : (
+          <>
+            <Composer
+              onSubmit={onSubmit}
+              above={composerAbove}
+              files={files}
+              multiRepo={multiRepo}
+            />
+            <div className="absolute inset-x-0 top-full flex flex-col gap-6">
+              <ComposerOptions
+                repoChip={repoChip}
+                threadModeChip={threadModeChip}
+                agentChip={agentChip}
+                modeLabel="Supervised"
+                sendHint
+              />
+              {below}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

@@ -86,6 +86,26 @@ export const ResultMessage = z.looseObject({
     .optional(),
 });
 
+export const RateLimitMessage = z.looseObject({
+  type: z.literal("rate_limit_event"),
+  rate_limit_info: z.looseObject({
+    status: z.string(),
+    resetsAt: z.number().optional(),
+    rateLimitType: z.string().optional(),
+    utilization: z.number().optional(),
+  }),
+});
+
+export const TodoWriteInput = z.looseObject({
+  todos: z.array(
+    z.looseObject({
+      content: z.string(),
+      status: z.enum(["pending", "in_progress", "completed"]),
+    }),
+  ),
+});
+
 export type AssistantMessage = z.infer<typeof AssistantMessage>;
 export type UserMessage = z.infer<typeof UserMessage>;
 export type ResultMessage = z.infer<typeof ResultMessage>;
+export type RateLimitMessage = z.infer<typeof RateLimitMessage>;

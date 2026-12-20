@@ -63,6 +63,17 @@ docs(repo): add branching and commit conventions
 refactor(adapter-claude): split normaliser by message type
 ```
 
+## Git hooks
+
+`pnpm install` points git at `.githooks/` (via the `prepare` script). Two hooks run locally:
+
+- **commit-msg** rejects messages that don't match `type(scope): summary`, or whose summary is over 72 characters. Merge, revert and `fixup!` commits pass.
+- **pre-push** refuses pushes straight to `main` or `staging`.
+
+GitHub doesn't enforce branch protection on this plan, so these hooks are the guard. `--no-verify` skips them; keep that for real emergencies.
+
+If you cloned before the hooks existed, run `pnpm install` once (or `git config core.hooksPath .githooks`).
+
 ## Before you push
 
 ```bash
