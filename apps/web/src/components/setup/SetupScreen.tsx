@@ -6,7 +6,7 @@ import { finishSetup, ui } from "@/state/ui";
 import { AgentRow } from "./AgentRow";
 
 export function SetupScreen() {
-  const agent = useNok((s) => s.agent);
+  const agents = useNok((s) => s.agents);
   const spaces = useNok((s) => s.spaces);
   const connected = useNok((s) => s.status === "connected");
   const [history, setHistory] = useState<{ sessions: number; projects: number } | null>(null);
@@ -35,7 +35,8 @@ export function SetupScreen() {
           <h2 id="setup-agents" className="text-xs text-fg-3">
             Agents
           </h2>
-          <AgentRow name="Claude Code" agent={agent} />
+          <AgentRow name="Claude Code" agent={agents?.claude ?? null} />
+          <AgentRow name="Codex" agent={agents?.codex ?? null} />
         </section>
 
         <section aria-labelledby="setup-history" className="flex flex-col gap-2">

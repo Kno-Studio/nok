@@ -1,4 +1,4 @@
-import type { AgentModel } from "@nok/contracts";
+import { AGENT_NAMES, type AgentId, type AgentModel } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import {
   DropdownMenu,
@@ -6,6 +6,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -13,26 +14,35 @@ import {
 } from "@nok/ui/components/dropdown-menu";
 import { Check, ChevronDown, CircleDot } from "lucide-react";
 
-interface ModelChipProps {
-  agent: string;
+export interface ModelGroup {
+  agent: AgentId;
   models: AgentModel[];
-  model: string;
-  onChange: (model: string) => void;
 }
 
-export function ModelChip({ agent, models, model, onChange }: ModelChipProps) {
-  const current = models.find((m) => m.id === model);
-  const name = model === "default" ? null : (current?.label ?? model);
-  const main = models.filter((m) => !m.more);
-  const more = models.filter((m) => m.more);
+interface ModelChipProps {
+  groups: ModelGroup[];
+  agent: AgentId;
+  model: string;
+  onChange: (model: string, agent: AgentId) => void;
+}
 
-  const item = (m: AgentModel) => (
-    <DropdownMenuItem key={m.id} className="h-auto py-1.5" onClick={() => onChange(m.id)}>
+/** One menu for every agent's models; picking another agent's model hands the thread over. */
+export function ModelChip({ groups, agent, model, onChange }: ModelChipProps) {
+  const current = groups.find((g) => g.agent === agent)?.models.find((m) => m.id === model);
+  const name = model === "default" ? null : (current?.label ?? model);
+  const label = AGENT_NAMES[agent];
+
+  const item = (group: AgentId) => (m: AgentModel) => (
+    <DropdownMenuItem
+      key={`${group}-${m.id}`}
+      className="h-auto py-1.5"
+      onClick={() => onChange(m.id, group)}
+    >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm text-ink">{m.label}</span>
         {m.description && <span className="text-sm text-fg-3">{m.description}</span>}
       </span>
-      {m.id === model && <Check aria-label="Selected" strokeWidth={2} />}
+      {group === agent && m.id === model && <Check aria-label="Selected" strokeWidth={2} />}
     </DropdownMenuItem>
   );
 
@@ -40,20 +50,31 @@ export function ModelChip({ agent, models, model, onChange }: ModelChipProps) {
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="quiet" size="chip" />}>
         <CircleDot className="size-3.5" strokeWidth={1.75} />
-        {name ? `${agent} · ${name}` : agent}
+        {name ? `${label} · ${name}` : label}
         <ChevronDown aria-hidden="true" className="size-3 text-fg-4" strokeWidth={2} />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={6} className="w-72">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{agent} model</DropdownMenuLabel>
-          {main.map(item)}
-        </DropdownMenuGroup>
-        {more.length > 0 && (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>More models</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-72">{more.map(item)}</DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )}
+        {groups.map((group, index) => {
+          const main = group.models.filter((m) => !m.more);
+          const more = group.models.filter((m) => m.more);
+          return (
+            <DropdownMenuGroup key={group.agent}>
+              {index > 0 && <DropdownMenuSeparator />}
+              <DropdownMenuLabel>{AGENT_NAMES[group.agent]}</DropdownMenuLabel>
+              {main.map(item(group.agent))}
+              {more.length > 0 && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    More {AGENT_NAMES[group.agent]} models
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-72">
+                    {more.map(item(group.agent))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+            </DropdownMenuGroup>
+          );
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
   );

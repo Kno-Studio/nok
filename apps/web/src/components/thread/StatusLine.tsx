@@ -1,5 +1,7 @@
 import type { ThreadState } from "@nok/client-runtime";
+import { AGENT_NAMES } from "@nok/contracts";
 import { useElapsed } from "@/hooks/useElapsed";
+import { planName } from "@/lib/agents";
 import { useNok } from "@/state/session";
 import { planProgress } from "./PlanBlock";
 import { UsageMeter } from "./UsageMeter";
@@ -7,7 +9,9 @@ import { UsageMeter } from "./UsageMeter";
 /** One quiet line above the composer: what the thread is doing, and how much plan is left. */
 export function StatusLine({ thread }: { thread?: ThreadState }) {
   const usage = useNok((s) => s.threads.usage);
-  const plan = useNok((s) => s.agent?.plan ?? "Claude");
+  const newAgent = useNok((s) => s.newThreadAgent);
+  const agent = thread?.agent ?? newAgent;
+  const plan = useNok((s) => planName(s.agents, agent));
   const busy = thread?.status === "running" || thread?.status === "waiting";
   const elapsed = useElapsed(busy ? (thread?.turnStartedAt ?? null) : null);
   const step = planProgress(thread?.plan ?? null);
@@ -20,7 +24,8 @@ export function StatusLine({ thread }: { thread?: ThreadState }) {
         <span className="font-semibold text-ink">Needs your approval</span>
       ) : (
         <>
-          Claude is working{step && ` · ${step}`} · <span className="font-mono">{elapsed}</span>
+          {AGENT_NAMES[agent]} is working{step && ` · ${step}`} ·{" "}
+          <span className="font-mono">{elapsed}</span>
         </>
       );
   } else if (commits?.length) {

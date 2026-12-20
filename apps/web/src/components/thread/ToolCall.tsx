@@ -6,7 +6,7 @@ import { type RepoScope, repoOf, summarizeTool } from "@/lib/tool-summary";
 import { showFile } from "@/state/ui";
 import { toolIcons } from "./toolIcons";
 
-const FILE_TOOLS = new Set(["Read", "Edit", "MultiEdit", "Write"]);
+const FILE_TOOLS = new Set(["Read", "Edit", "MultiEdit", "Write", "ApplyPatch"]);
 
 /** The repo file a Read/Edit/Write call touched, if it's inside one of the thread's repos. */
 function fileOf(call: ToolCallView, repos?: RepoScope) {

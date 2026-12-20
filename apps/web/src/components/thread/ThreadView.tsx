@@ -1,6 +1,7 @@
 import type { ThreadState } from "@nok/client-runtime";
 import type { Space } from "@nok/contracts";
 import { NoticeRow } from "@nok/ui/components/notice-row";
+import { otherReady, planName } from "@/lib/agents";
 import { getSession, useNok } from "@/state/session";
 import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
@@ -19,7 +20,8 @@ interface ThreadViewProps {
 
 export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) {
   const session = getSession();
-  const plan = useNok((s) => s.agent?.plan ?? "Claude");
+  const plan = useNok((s) => planName(s.agents, thread.agent));
+  const other = useNok((s) => otherReady(s.agents, thread.agent));
   // Paths in tool rows are shown relative to where the thread works (its worktrees, if any).
   const repos = thread.repos.length
     ? thread.repos.map((r) => ({ name: r.name, path: r.path }))
@@ -39,6 +41,9 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
           {thread.status === "paused" && (
             <LimitNotice
               plan={plan}
+              agent={thread.agent}
+              other={other}
+              onContinueWith={(agent) => session.continueWith(agent, RESUME_PROMPT)}
               limit={thread.limit}
               scheduled={thread.scheduled}
               onResumeAt={(at) =>
@@ -70,6 +75,7 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
               <ComposerOptions
                 space={space}
                 model={thread.model}
+                agent={thread.agent}
                 worktree={thread.mode === "worktree" ? { on: true } : null}
               />
             }

@@ -23,6 +23,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
   const spaces = useNok((s) => s.spaces);
   const connected = useNok((s) => s.status === "connected");
   const model = useNok((s) => s.newThreadModel);
+  const agent = useNok((s) => s.newThreadAgent);
   const worktree = useNok((s) => (space ? s.newThreadModes[space.id] === "worktree" : false));
   const resume = useUi((s) => s.resume);
   const [sessions, setSessions] = useState<AgentSession[]>([]);
@@ -89,6 +90,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
                 <ComposerOptions
                   space={space}
                   model={model}
+                  agent={agent}
                   worktree={
                     resume
                       ? null

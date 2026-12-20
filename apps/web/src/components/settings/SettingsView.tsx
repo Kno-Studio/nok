@@ -87,11 +87,12 @@ function Editor() {
 }
 
 function Agents() {
-  const agent = useNok((s) => s.agent);
+  const agents = useNok((s) => s.agents);
   return (
     <>
-      <div className="py-2">
-        <AgentRow name="Claude Code" agent={agent} />
+      <div className="flex flex-col gap-3 py-2">
+        <AgentRow name="Claude Code" agent={agents?.claude ?? null} />
+        <AgentRow name="Codex" agent={agents?.codex ?? null} />
       </div>
       <Field label="Setup" hint="Check agents and history again.">
         <Button variant="ghost" onClick={() => ui.set({ view: "setup" })}>
