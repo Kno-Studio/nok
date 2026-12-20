@@ -7,6 +7,7 @@ import { CommandPalette } from "@/components/palette/CommandPalette";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { Workbench } from "@/components/workbench/Workbench";
 import { useAttention } from "@/hooks/useAttention";
+import { useSystemNotifications } from "@/hooks/useSystemNotifications";
 import { useTheme } from "@/hooks/useTheme";
 import { useThreadToasts } from "@/hooks/useThreadToasts";
 import { useShortcuts } from "@/shortcuts/useShortcuts";
@@ -34,6 +35,7 @@ export function Shell() {
   useTheme();
   useAttention(waiting);
   useThreadToasts();
+  useSystemNotifications();
 
   const running = thread?.status === "running" || thread?.status === "waiting";
   useShortcuts({
