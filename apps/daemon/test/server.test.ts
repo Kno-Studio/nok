@@ -81,7 +81,7 @@ describe("daemon server", () => {
     expect(reply).toMatchObject({
       kind: "result",
       id: "1",
-      result: { protocolVersion: 5 },
+      result: { protocolVersion: 6 },
     });
     ws.close();
   });
