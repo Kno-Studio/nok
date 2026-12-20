@@ -16,7 +16,6 @@ import { RepoLine } from "./RepoLine";
 export interface SpaceDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Set to edit an existing space; unset creates one. */
   space?: Space;
   inspectRepo: (path: string) => Promise<RepoInfo>;
   suggestRepos: () => Promise<RepoInfo[]>;
@@ -25,10 +24,6 @@ export interface SpaceDialogProps {
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/**
- * Name a space and pick its repos: from recent Claude Code sessions, or by pasting a path the
- * daemon checks. The first repo is where the agent works.
- */
 export function SpaceDialog({
   open,
   onOpenChange,

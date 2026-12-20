@@ -2,7 +2,6 @@ import { copyFile, mkdir, readdir, stat, symlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { git } from "./exec.ts";
 
-/** `nok/<slug>-<suffix>` from the thread's first line, e.g. nok/fix-login-redirect-a1b2. */
 export function branchName(title: string, suffix: string): string {
   const slug = title
     .toLowerCase()
@@ -20,10 +19,6 @@ const exists = (path: string) =>
     () => false,
   );
 
-/**
- * Adds a worktree of `repo` at `dir` on a new `branch` from the repo's HEAD, then makes it
- * usable straight away: links the repo's node_modules and copies its top-level .env files.
- */
 export async function addWorktree(repo: string, dir: string, branch: string): Promise<void> {
   const head = await git(repo, ["rev-parse", "-q", "--verify", "HEAD"]).catch(() => "");
   if (!head.trim())

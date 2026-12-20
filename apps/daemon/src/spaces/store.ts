@@ -9,13 +9,10 @@ import { describeRepo, inspectRepo } from "./git.ts";
 export interface SpaceStoreOptions {
   newId?: () => string;
   now?: () => number;
-  /** Checks a path is a git repo; injected in tests. */
   inspect?: (path: string) => Promise<RepoInfo>;
-  /** Describes a saved repo for listing (never throws). */
   describe?: (path: string) => Promise<RepoInfo>;
 }
 
-/** Spaces and their repos in SQLite. Branches are read fresh from git on every list. */
 export function createSpaceStore(
   db: Db,
   {
@@ -25,7 +22,6 @@ export function createSpaceStore(
     describe = describeRepo,
   }: SpaceStoreOptions = {},
 ) {
-  /** Checks every path, resolves each to its repo's top folder, and drops duplicates. */
   async function checkRepos(paths: string[]): Promise<string[]> {
     const tops = await Promise.all(paths.map((p) => inspect(p).then((r) => r.path)));
     return [...new Set(tops)];
@@ -77,12 +73,10 @@ export function createSpaceStore(
     get(spaceId: string): Promise<Space> {
       return toSpace(row(spaceId));
     },
-    /** The space's repo paths, in order; throws not_found once removed. */
     repoPaths(spaceId: string): string[] {
       row(spaceId);
       return repoPaths(spaceId);
     },
-    /** Whether any space exists yet (removed ones included), to adopt older threads once. */
     isEmpty(): boolean {
       return db.select({ id: spaces.id }).from(spaces).limit(1).all().length === 0;
     },

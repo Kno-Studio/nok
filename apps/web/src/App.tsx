@@ -21,12 +21,10 @@ import { changeCount } from "@/lib/thread-store";
 
 const OFFLINE = "Can’t reach the Nok daemon. Run pnpm dev; this page reconnects by itself.";
 
-/** Pane limits in pixels. Sizes are saved per set of open panes. */
 const SIDEBAR = { defaultSize: 256, minSize: 208, maxSize: 360 };
 const WORKBENCH = { defaultSize: 470, minSize: 360, maxSize: 720 };
 const MAIN_MIN = 480;
 
-/** Which space dialog is open: none, a new space, or editing one. */
 type SpaceDialogState = { open: false } | { open: true; space?: Space };
 
 function Shell() {

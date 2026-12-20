@@ -20,7 +20,6 @@ interface ThreadViewProps {
   onAnswer: (approvalId: string, decision: ApprovalDecision) => void;
 }
 
-/** A thread in progress: transcript above, reply composer and its settings below. */
 export function ThreadView({
   thread,
   repos,

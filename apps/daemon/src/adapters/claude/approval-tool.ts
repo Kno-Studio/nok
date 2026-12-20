@@ -36,7 +36,6 @@ export function formatDecision(decision: ApprovalDecision) {
 
 const KEEPALIVE_MS = 30_000;
 
-/** Registers `approve`: asks the person through `decide`, which never rejects. */
 export function registerApproveTool(
   server: McpServer,
   decide: (request: ApprovalRequest, raw: unknown) => Promise<ApprovalDecision>,

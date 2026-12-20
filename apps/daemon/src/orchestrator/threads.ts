@@ -34,24 +34,17 @@ interface PendingApproval {
 
 interface Thread {
   id: string;
-  /** Unset only for threads from before spaces existed, until a space adopts them. */
   spaceId?: string;
   status: ThreadStatus;
   turnStartedAt: number | null;
-  /** The provider's session id, so the next turn continues the same conversation. */
   sessionId?: string;
-  /** Memory snapshot taken when the thread started; the same for every turn. */
   systemPrompt?: string;
   controller?: AbortController;
   pending: Map<string, PendingApproval>;
   mode: ThreadMode;
-  /** The model for the next turn; `default` leaves it to the agent. */
   model: string;
-  /** First line of the first prompt; names worktree branches. */
   title: string;
-  /** Where the thread works, once its first turn set it up. */
   repos: ThreadRepo[];
-  /** Absolute paths the agent's edit tools changed. */
   edited: Set<string>;
   /** Serialises change reads so pushes arrive in order. */
   changesRun: Promise<unknown>;
@@ -60,11 +53,8 @@ interface Thread {
 export interface ThreadManagerOptions {
   runTurn: RunTurn;
   publish: (msg: UnsequencedPush) => void;
-  /** The space's repos, looked up at each turn. Throws when the space is gone. */
   reposFor?: (spaceId: string) => RepoRef[];
-  /** Reads Nok's memory when a thread starts (GLOBAL.md for now). */
   readMemory?: () => string | undefined;
-  /** Where worktrees go; ~/.nok/worktrees by default. */
   worktreesDir?: string;
   newId?: () => string;
   now?: () => number;
@@ -80,10 +70,6 @@ const DENY_MESSAGES: Record<ResolvedBy, string> = {
   ended: "The turn ended before the user answered.",
 };
 
-/**
- * Threads, their turns and the approvals turns wait on. In memory for now; SQLite arrives
- * later. Sees only normalised events, never provider-specific ones.
- */
 export function createThreadManager({
   runTurn,
   publish,
@@ -108,7 +94,6 @@ export function createThreadManager({
   const publishEvent = (thread: Thread, event: AgentEvent) =>
     publish({ kind: "event", threadId: thread.id, event });
 
-  /** The space's repos as this thread works in them; makes worktrees for repos new to it. */
   async function prepareRepos(thread: Thread, repos: RepoRef[]): Promise<ThreadRepo[]> {
     const next: ThreadRepo[] = [];
     for (const repo of repos) {
@@ -157,7 +142,6 @@ export function createThreadManager({
     );
   }
 
-  /** Reads the changes and pushes them; runs one at a time per thread. */
   function refreshChanges(thread: Thread): Promise<unknown> {
     if (thread.repos.length === 0) return thread.changesRun;
     thread.changesRun = thread.changesRun.then(async () => {
@@ -267,7 +251,6 @@ export function createThreadManager({
     return thread;
   }
 
-  /** Rebuilds threads from their pushes; approvals still open come back as ids only. */
   function replay(history: ThreadPush[]) {
     const open = new Map<string, Set<string>>();
     // Restored threads share one fresh snapshot; the old one went with the last run.
@@ -341,7 +324,6 @@ export function createThreadManager({
         setStatus(thread, "failed");
       }
     },
-    /** Gives threads from before spaces existed to this space. */
     adopt(spaceId: string): void {
       for (const thread of threads.values()) {
         if (thread.spaceId) continue;
@@ -371,7 +353,6 @@ export function createThreadManager({
       void runInThread(thread, prompt);
       return thread.id;
     },
-    /** Switches the model; a running turn keeps its own, the next turn uses this one. */
     setModel(threadId: string, model: string): void {
       const thread = get(threadId);
       if (thread.model === model) return;
@@ -386,7 +367,6 @@ export function createThreadManager({
     async changes(threadId: string): Promise<RepoChanges[]> {
       return readThreadChanges(get(threadId));
     },
-    /** Local mode commits only files the thread edited; worktree mode commits everything. */
     async commit(threadId: string, message: string): Promise<Commit[]> {
       const thread = get(threadId);
       assertIdle(thread);

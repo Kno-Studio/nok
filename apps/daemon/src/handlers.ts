@@ -17,11 +17,9 @@ export interface HandlerDeps {
   agentStatus: () => Promise<AgentStatus>;
   suggestRepos: () => Promise<RepoInfo[]>;
   log: PushLog;
-  /** Sends a message to every connected client. */
   broadcast: (msg: ServerMessage) => void;
 }
 
-/** Runs one validated request and returns its result. Throws RpcError for expected failures. */
 export function createHandler({
   threads,
   spaces,

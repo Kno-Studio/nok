@@ -4,15 +4,10 @@ import { rgPath } from "@vscode/ripgrep";
 
 export interface RgResult {
   lines: string[];
-  /** True when output was cut at the line limit or the time limit. */
   truncated: boolean;
   error: string | null;
 }
 
-/**
- * Runs the bundled ripgrep and collects up to `maxLines` lines of output.
- * Exit code 1 (no matches) is not an error.
- */
 export function runRg(
   args: string[],
   { cwd, maxLines, timeoutMs = 10_000 }: { cwd: string; maxLines: number; timeoutMs?: number },

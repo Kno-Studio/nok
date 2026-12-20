@@ -81,7 +81,6 @@ function ThreadRow({
   );
 }
 
-/** The space's threads, newest first, each with its state: running, done, failed. */
 export function ThreadList({
   threads,
   activeThreadId,

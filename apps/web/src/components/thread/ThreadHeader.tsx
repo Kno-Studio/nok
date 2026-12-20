@@ -9,11 +9,8 @@ interface ThreadHeaderProps {
   spaceName: string;
   threadTitle: string;
   usage?: { plan: string; percentLeft: number };
-  /** Set while a turn runs: shows "Claude is working · 1m 12s". */
   workingSince?: number | null;
-  /** The turn is paused on an approval. */
   waiting?: boolean;
-  /** Short shas of the thread's latest commit: "Committed a1b2c3d". */
   committed?: string[] | null;
   workbenchOpen: boolean;
   onToggleWorkbench: () => void;

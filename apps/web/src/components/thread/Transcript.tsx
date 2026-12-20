@@ -7,7 +7,6 @@ import { Markdown } from "./Markdown";
 import { Notice } from "./Notice";
 import { ToolRow } from "./ToolRow";
 
-/** The conversation: your messages, Claude's replies as they stream, and flat tool rows. */
 interface TranscriptProps {
   items: TranscriptItem[];
   repos?: RepoScope;

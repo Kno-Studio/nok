@@ -2,7 +2,6 @@ import type { RepoInfo } from "@nok/contracts";
 import type { ReactNode } from "react";
 import { shortPath } from "@/lib/paths";
 
-/** One repo as a flat line: name, branch, path, and an optional action on the right. */
 export function RepoLine({ repo, action }: { repo: RepoInfo; action?: ReactNode }) {
   return (
     <div className="flex min-h-7.5 min-w-0 items-center gap-2.5 rounded-row px-2 py-1">

@@ -5,10 +5,6 @@ export interface FakeAdapter extends RunTurn {
   inputs: TurnInput[];
 }
 
-/**
- * An adapter that replays normalised events, for orchestrator and server tests.
- * With `waitForAbort`, it emits the events and then holds the turn open until aborted.
- */
 export function createFakeAdapter(
   events: AgentEvent[],
   { waitForAbort = false }: { waitForAbort?: boolean } = {},

@@ -32,36 +32,28 @@ import {
 const ACTIVE_SPACE_KEY = "nok.activeSpace";
 const modeKey = (spaceId: string) => `nok.threadMode.${spaceId}`;
 const MODEL_KEY = "nok.model";
-/** New threads start on Sonnet: Opus burns through a plan's limits fast. */
 const FIRST_MODEL = "sonnet";
 
 interface DaemonContextValue {
   status: DaemonStatus;
   agent: AgentStatus | null;
-  /** null until the first list arrives. */
   spaces: Space[] | null;
   activeSpace: Space | null;
   threads: ThreadsState;
   activeThreadId: string | null;
-  /** Last request that failed, as one line of copy. Cleared on the next action. */
   requestError: string | null;
   selectSpace: (spaceId: string) => void;
-  /** Space requests reject with the daemon's message, for the dialog to show inline. */
   createSpace: (params: RpcParams<"space.create">) => Promise<Space>;
   updateSpace: (params: RpcParams<"space.update">) => Promise<Space>;
   removeSpace: (spaceId: string) => void;
   inspectRepo: (path: string) => Promise<RepoInfo>;
   suggestRepos: () => Promise<RepoInfo[]>;
   openThread: (threadId: string | null) => void;
-  /** The mode a new thread in the active space starts in; remembered per space. */
   newThreadMode: ThreadMode;
   setNewThreadMode: (mode: ThreadMode) => void;
-  /** The model new threads start on; remembered across threads. */
   newThreadModel: string;
-  /** Picks the model for new threads, or switches the open thread's next turn. */
   setModel: (model: string) => void;
   startThread: (prompt: string) => void;
-  /** Rejects with the daemon's message, for the commit field to show inline. */
   commit: (message: string) => Promise<Commit[]>;
   discard: () => void;
   sendMessage: (prompt: string) => void;
@@ -104,7 +96,6 @@ function reducer(state: ThreadsState, action: Action): ThreadsState {
 
 const offline = () => Promise.reject(new Error("Not connected to the Nok daemon."));
 
-/** Owns the socket to the daemon and the client's view of spaces and threads. */
 export function DaemonProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<DaemonStatus>("connecting");
   const [agent, setAgent] = useState<AgentStatus | null>(null);

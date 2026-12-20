@@ -4,17 +4,10 @@ export const APPROVE_TOOL = "approve";
 export const APPROVE_TOOL_FQN = `mcp__${MCP_SERVER_NAME}__${APPROVE_TOOL}`;
 
 export interface ClaudeTurnArgs {
-  /** Claude's session id from the previous turn; continues that conversation. */
   resumeSessionId?: string;
   model?: string;
-  /** Repos beside the working folder, each passed with --add-dir. */
   addDirs?: string[];
-  /** Added to Claude's system prompt (Nok's memory). */
   appendSystemPrompt?: string;
-  /**
-   * The turn's --mcp-config file. With it, permission prompts go to Nok's approve tool and
-   * Nok's read-only tools are pre-approved. Without it, anything that would ask is denied.
-   */
   mcpConfigPath?: string;
 }
 

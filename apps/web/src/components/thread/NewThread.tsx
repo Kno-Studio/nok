@@ -7,9 +7,7 @@ import { ComposerOptions } from "./ComposerOptions";
 import { Notice } from "./Notice";
 
 interface NewThreadProps {
-  /** One line telling the user what blocks them (daemon offline, Claude signed out...). */
   notice: string | null;
-  /** No space yet: show "Add a repo to start" instead of the composer. */
   needsSpace: boolean;
   onAddSpace: () => void;
   repoChip?: ReactNode;
@@ -18,10 +16,6 @@ interface NewThreadProps {
   onSubmit?: (text: string) => void;
 }
 
-/**
- * The empty thread: composer dead centre, greeting above, settings below.
- * Above and below are positioned off the composer so it never moves as they change.
- */
 export function NewThread({
   notice,
   needsSpace,

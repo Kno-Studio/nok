@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { globalMemoryPath } from "../paths.ts";
 
-/** GLOBAL.md is a short rule list; anything past this is cut. */
 export const GLOBAL_MEMORY_MAX_BYTES = 8 * 1024;
 
 export interface GlobalMemoryOptions {
@@ -10,7 +9,6 @@ export interface GlobalMemoryOptions {
   warn?: (message: string) => void;
 }
 
-/** Cuts to at most `maxBytes` of UTF-8 without splitting a character. */
 function cutUtf8(text: string, maxBytes: number): string {
   const bytes = Buffer.from(text, "utf8");
   if (bytes.length <= maxBytes) return text;
@@ -20,10 +18,6 @@ function cutUtf8(text: string, maxBytes: number): string {
   return bytes.subarray(0, end).toString("utf8");
 }
 
-/**
- * The text of `~/.nok/memory/GLOBAL.md`, capped, or undefined when the file is missing or empty.
- * Never creates the file.
- */
 export function readGlobalMemory({
   path = globalMemoryPath(),
   maxBytes = GLOBAL_MEMORY_MAX_BYTES,

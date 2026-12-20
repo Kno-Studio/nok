@@ -5,11 +5,8 @@ export interface RepoRef {
   path: string;
 }
 
-/** What one turn exposes through the Nok MCP server. */
 export interface TurnContext {
-  /** Repos the turn may search and map. The first is the working folder. */
   repos: RepoRef[];
-  /** Provider-specific tools for this turn (e.g. Claude's permission prompt tool). */
   registerTools?: (server: McpServer) => void;
 }
 

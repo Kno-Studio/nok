@@ -25,14 +25,8 @@ export type SpawnClaude = (
 export interface ClaudeAdapterOptions {
   command?: string;
   model?: string;
-  /** Injected in tests so no real process starts. */
   spawn?: SpawnClaude;
-  /** How long after SIGINT before SIGTERM. */
   killAfterMs?: number;
-  /**
-   * Nok's MCP server. With it, Claude gets nok_search / nok_repo_map and asks the user through
-   * Nok's approve tool; without it, anything that needs approval is denied.
-   */
   mcp?: { host: McpHost; url: () => string; configDir?: string };
 }
 
@@ -72,7 +66,6 @@ function setUpMcp(
 
 const MAX_STDERR = 8_000;
 
-/** The turn's model wins over the adapter's; `default` means no --model at all. */
 export function pickModel(turnModel?: string, adapterModel?: string): string | undefined {
   const model = turnModel ?? adapterModel;
   return model && model !== "default" ? model : undefined;

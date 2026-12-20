@@ -14,19 +14,12 @@ import { Kbd } from "@/components/ui/kbd";
 interface ComposerProps {
   placeholder?: string;
   label?: string;
-  /** First run floats the composer and gives it room; in a thread it sits lower and tighter. */
   variant?: "start" | "reply";
-  /** While a turn runs, send turns into Stop. */
   running?: boolean;
   onStop?: () => void;
-  /** Omitted when nothing can be sent (e.g. daemon offline); send stays disabled. */
   onSubmit?: (text: string) => void;
 }
 
-/**
- * The task input: text on top, attach and send below. Settings sit under the card.
- * Enter sends, Shift+Enter adds a line. Clicking anywhere on the card focuses the text.
- */
 export function Composer({
   placeholder = "Describe a task, paste an error, or @ a file",
   label = "Task",

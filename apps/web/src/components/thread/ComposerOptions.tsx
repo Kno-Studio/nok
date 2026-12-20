@@ -4,18 +4,13 @@ import { Kbd } from "@/components/ui/kbd";
 import { ComposerChip } from "./ComposerChip";
 
 interface ComposerOptionsProps {
-  /** The space's repo chip. */
   repoChip?: ReactNode;
-  /** The Worktree toggle. */
   threadModeChip?: ReactNode;
-  /** The agent and model picker. */
   agentChip?: ReactNode;
   modeLabel: string;
-  /** The "↵ to send" hint, shown on the start screen. */
   sendHint?: boolean;
 }
 
-/** The line under the composer: repo, agent and mode chips, and the send hint. */
 export function ComposerOptions({
   repoChip,
   threadModeChip,

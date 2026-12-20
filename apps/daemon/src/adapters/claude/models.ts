@@ -5,7 +5,6 @@ import { z } from "zod";
 import { createLineSplitter } from "./ndjson.ts";
 import type { SpawnClaude } from "./run-turn.ts";
 
-/** Offered when Claude Code can't be asked: no --model, so Claude Code's own setting. */
 export const DEFAULT_ONLY: AgentModel[] = [
   { id: "default", label: "Default", description: null, more: false },
 ];
@@ -33,10 +32,6 @@ const InitializeReply = z.looseObject({
   }),
 });
 
-/**
- * The handshake's flags: stream-json in and out, the user's hooks and MCP servers off (this
- * only asks a question), no prompt ever sent, so no model runs and no tokens are used.
- */
 export const MODELS_ARGS = [
   "-p",
   "--input-format",
@@ -64,11 +59,6 @@ export interface ListModelsOptions {
   timeoutMs?: number;
 }
 
-/**
- * Asks Claude Code which models this account can use, through the CLI's own `initialize`
- * handshake (the one the Agent SDK uses for its model list). Never rejects: anything that goes
- * wrong yields an empty list.
- */
 export function listClaudeModels({
   command = "claude",
   spawn = defaultSpawn,
@@ -118,10 +108,6 @@ export function listClaudeModels({
   });
 }
 
-/**
- * Asks once and keeps a good answer. A failed ask (signed out, offline, old CLI) isn't kept,
- * so the next status check tries again.
- */
 export function cachedModels(list: () => Promise<AgentModel[]>): () => Promise<AgentModel[]> {
   let kept: Promise<AgentModel[]> | undefined;
   return () => {

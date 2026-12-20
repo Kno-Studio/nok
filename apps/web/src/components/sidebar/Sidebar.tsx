@@ -9,7 +9,6 @@ import { SidebarRow } from "./SidebarRow";
 import { SpaceRow } from "./SpaceRow";
 
 interface SidebarProps {
-  /** null while the first list loads. */
   spaces: Space[] | null;
   activeSpaceId: string | undefined;
   onSelectSpace: (spaceId: string) => void;
@@ -18,7 +17,6 @@ interface SidebarProps {
   onEditRepos: (space: Space) => void;
   onRemoveSpace: (space: Space) => void;
   onNewThread: () => void;
-  /** The active space's threads; the empty note shows when this is missing. */
   threads?: ReactNode;
 }
 

@@ -3,7 +3,6 @@ interface UsageMeterProps {
   percentLeft: number;
 }
 
-/** Provider usage left in the current window, e.g. "Claude Max ▬▬▬ 62% left". */
 export function UsageMeter({ plan, percentLeft }: UsageMeterProps) {
   const pct = Math.max(0, Math.min(100, Math.round(percentLeft)));
   return (

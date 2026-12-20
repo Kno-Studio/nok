@@ -18,7 +18,6 @@ export interface ServerOptions {
   host?: string;
   handle: Handler;
   hub: Hub;
-  /** Serves the Nok MCP server on the same port, at MCP_PATH. */
   mcp?: McpHost;
 }
 
@@ -76,10 +75,6 @@ function onHttp(req: IncomingMessage, res: ServerResponse, mcp: McpHost | undefi
   res.writeHead(404).end();
 }
 
-/**
- * Starts the daemon on localhost: the client WebSocket plus, when given, the MCP endpoint.
- * Port 0 picks a free port.
- */
 export function startServer({
   port,
   host = "127.0.0.1",

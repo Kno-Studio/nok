@@ -2,7 +2,6 @@ import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
-/** A composer setting under the input: repo, agent or permission mode. */
 export function ComposerChip({ icon, label }: { icon: ReactNode; label: string }) {
   return (
     <Button variant="quiet" size="chip">

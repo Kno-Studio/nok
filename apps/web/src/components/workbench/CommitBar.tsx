@@ -17,16 +17,13 @@ import { Textarea } from "@/components/ui/textarea";
 interface CommitBarProps {
   mode: ThreadMode;
   branch: string | null;
-  /** Files the commit would include. */
   committable: number;
-  /** The thread is mid-turn: commit and discard wait. */
   busy: boolean;
   defaultMessage: string;
   onCommit: (message: string) => Promise<unknown>;
   onDiscard: () => void;
 }
 
-/** The workbench footer: branch, then Commit (and Discard for worktrees). */
 export function CommitBar({
   mode,
   branch,

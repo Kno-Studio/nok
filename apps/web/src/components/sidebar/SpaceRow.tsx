@@ -19,7 +19,6 @@ interface SpaceRowProps {
   onRemove: () => void;
 }
 
-/** A space in the sidebar. Its ⋯ menu shows on hover or focus: Rename, Edit repos, Remove. */
 export function SpaceRow({
   space,
   active,

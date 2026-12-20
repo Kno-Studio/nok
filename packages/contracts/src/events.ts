@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-/** Agents Nok can drive. V0 ships Claude Code only. */
 export const Provider = z.enum(["claude"]);
 export type Provider = z.infer<typeof Provider>;
 
@@ -28,7 +27,6 @@ const ToolCall = z.object({
   toolCallId: z.string(),
   name: z.string(),
   input: z.unknown(),
-  /** Set when a subagent made the call: the tool call that started that subagent. */
   parentToolUseId: z.string().nullable(),
 });
 
@@ -37,7 +35,6 @@ const ToolResult = z.object({
   toolCallId: z.string(),
   output: z.string(),
   isError: z.boolean(),
-  /** True when the call never ran because permission was refused. */
   denied: z.boolean(),
 });
 
@@ -49,7 +46,6 @@ const ApprovalRequest = z.object({
   input: z.unknown(),
 });
 
-/** A tool call that changed a file finished. `path` is absolute, as the agent wrote it. */
 const FileEdit = z.object({
   type: z.literal("file_edit"),
   toolCallId: z.string(),
@@ -72,10 +68,6 @@ const Done = z.object({
   reason: z.enum(["completed", "interrupted", "failed"]),
 });
 
-/**
- * The one normalised event type the orchestrator sees.
- * Each adapter turns its provider's stream into these; nothing provider-specific leaks past it.
- */
 export const AgentEvent = z.discriminatedUnion("type", [
   SessionStarted,
   MessageDelta,

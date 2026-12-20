@@ -1,7 +1,6 @@
 import { PatchDiff } from "@pierre/diffs/react";
 import type { CSSProperties } from "react";
 
-/** Nok's diff colours and mono font on top of @pierre/diffs' defaults. */
 const STYLE = {
   "--diffs-font-family": "var(--font-mono)",
   "--diffs-font-size": "12px",
@@ -14,7 +13,6 @@ const STYLE = {
   "--diffs-bg-separator-override": "var(--nok-code-bg)",
 } as CSSProperties;
 
-/** One file's unified diff, highlighted. */
 export function FilePatch({ patch }: { patch: string }) {
   return (
     <PatchDiff

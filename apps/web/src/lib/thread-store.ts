@@ -13,7 +13,6 @@ export interface ToolResultView {
   output: string;
   isError: boolean;
   denied: boolean;
-  /** The turn ended before the tool reported back. */
   stopped?: boolean;
 }
 
@@ -34,29 +33,22 @@ export type TranscriptItem =
 
 export interface ThreadState {
   id: string;
-  /** The space it runs in; null for a thread from before spaces, until one adopts it. */
   spaceId: string | null;
   title: string;
   status: ThreadStatus;
   turnStartedAt: number | null;
-  /** Set when a turn ends; cleared when the user opens the thread. */
   unread: boolean;
   items: TranscriptItem[];
   mode: ThreadMode;
-  /** The model the next turn uses; `default` leaves it to the agent. */
   model: string;
-  /** Where the thread works; empty until its first turn sets up. */
   repos: ThreadRepo[];
-  /** Uncommitted changes per repo; null until the daemon reports them. */
   changes: RepoChanges[] | null;
-  /** The thread's latest commit, one sha per repo. */
   lastCommit: Commit[] | null;
 }
 
 export interface ThreadsState {
   order: string[];
   byId: Record<string, ThreadState>;
-  /** The last daemon push applied; older or repeated pushes are skipped. */
   seq: number;
 }
 
@@ -79,7 +71,6 @@ function newThread(id: string): ThreadState {
   };
 }
 
-/** Index of the assistant message with this id in the current turn (after the last user message). */
 function findInTurn(items: TranscriptItem[], messageId: string): number {
   let start = 0;
   for (let i = items.length - 1; i >= 0; i--) {
@@ -244,7 +235,6 @@ function applyToThread(
   }
 }
 
-/** Folds one daemon push into the client's thread state. Pure, so it's easy to test. */
 export function applyPush(
   state: ThreadsState,
   msg: ThreadPush,
@@ -270,13 +260,11 @@ export function fromSnapshot(pushes: ThreadPush[], seq: number): ThreadsState {
   return { ...state, seq };
 }
 
-/** The approval a thread is waiting on, if any (oldest first). */
 export function pendingApproval(thread: ThreadState): Approval | undefined {
   const item = thread.items.find((it) => it.kind === "approval");
   return item?.kind === "approval" ? item.approval : undefined;
 }
 
-/** Puts a change list read on demand (thread.changes) onto the thread. */
 export function setChanges(
   state: ThreadsState,
   threadId: string,
@@ -287,7 +275,6 @@ export function setChanges(
   return { ...state, byId: { ...state.byId, [threadId]: { ...thread, changes: repos } } };
 }
 
-/** Number of changed files across the thread's repos. */
 export function changeCount(thread: ThreadState): number {
   return thread.changes?.reduce((n, r) => n + r.files.length, 0) ?? 0;
 }

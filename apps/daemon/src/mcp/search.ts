@@ -23,7 +23,6 @@ export const searchInput = {
 
 const MAX_CHARS = 20_000;
 
-/** nok_search: ripgrep across the turn's repos, honouring .gitignore. Paths are repo-relative. */
 export async function search(
   repos: RepoRef[],
   { query, regex = false, glob, maxResults = 100 }: z.infer<z.ZodObject<typeof searchInput>>,

@@ -11,7 +11,6 @@ import {
   type ThreadsState,
 } from "./thread-store";
 
-/** Numbers pushes the way the daemon's log does. */
 function sequencer() {
   let seq = 0;
   return (push: UnsequencedPush): ThreadPush => ({ ...push, seq: ++seq }) as ThreadPush;

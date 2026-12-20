@@ -2,9 +2,7 @@ export type ToolKind = "read" | "edit" | "run" | "search" | "web" | "agent" | "p
 
 export interface ToolSummary {
   kind: ToolKind;
-  /** e.g. "Read src/auth/session.ts" */
   label: string;
-  /** Short mono note on the right: "88 lines", "denied", "failed". */
   meta: string;
   tone: "default" | "denied" | "failed" | "pending";
 }
@@ -24,18 +22,12 @@ const str = (input: unknown, key: string): string | undefined => {
   return undefined;
 };
 
-/** The thread's repos, for showing paths: the first is the working folder. */
 export type RepoScope = readonly { name: string; path: string }[];
 
-/** The repo a path is in, if any. */
 export function repoOf(path: string, repos: RepoScope = []) {
   return repos.find((r) => path.startsWith(`${r.path}/`));
 }
 
-/**
- * Shows paths relative to their repo, prefixed with the repo's name when the space has several.
- * Anything outside the repos stays absolute.
- */
 export function relativePath(path: string, repos: RepoScope = []): string {
   const repo = repoOf(path, repos);
   if (!repo) return path;
@@ -47,7 +39,6 @@ const lineCount = (text: string) => text.split("\n").filter((l) => l.trim()).len
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const clip = (text: string, max = 80) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
-/** One flat row per tool call, in the design's voice: "Read …", "Ran …", "Edited …". */
 export function summarizeTool(
   name: string,
   input: unknown,
@@ -120,11 +111,8 @@ export function summarizeTool(
 
 export interface ActionSummary {
   kind: ToolKind;
-  /** What the agent wants to do, as a request: "Edit", "Run", "Write". */
   verb: string;
-  /** The target, shown as code: a path, a command, a URL. */
   target: string;
-  /** A preview of the change, line by line: [sign, text] where sign is "+", "-" or " ". */
   preview: [string, string][] | null;
 }
 
@@ -139,7 +127,6 @@ function capped(lines: [string, string][]): [string, string][] {
   return [...lines.slice(0, PREVIEW_LINES), [" ", `… ${lines.length - PREVIEW_LINES} more lines`]];
 }
 
-/** An action waiting for approval, phrased as the request it is. */
 export function describeAction(name: string, input: unknown, repos?: RepoScope): ActionSummary {
   const path = relativePath(str(input, "file_path") ?? str(input, "notebook_path") ?? "", repos);
   switch (name) {

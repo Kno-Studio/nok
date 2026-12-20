@@ -12,9 +12,7 @@ import {
 const MAX_TOOL_OUTPUT = 20_000;
 
 export interface NormalizerStats {
-  /** Lines that were valid JSON but not a message Nok reads (hooks, status, rate limits...). */
   ignored: number;
-  /** Lines that were not JSON at all. */
   invalid: number;
 }
 
@@ -35,11 +33,6 @@ function truncate(text: string): string {
   return text.length > MAX_TOOL_OUTPUT ? `${text.slice(0, MAX_TOOL_OUTPUT)}\n…` : text;
 }
 
-/**
- * Turns Claude Code stream-json lines into Nok's normalised events. One normaliser per turn.
- * Claude-specific shapes end here; the orchestrator only ever sees AgentEvent.
- */
-/** Claude's file-editing tools and where each names its file. */
 const EDIT_TOOLS: Record<string, string> = {
   Edit: "file_path",
   MultiEdit: "file_path",
@@ -57,9 +50,7 @@ function editedPath(tool: string, input: unknown): string | undefined {
 export function createClaudeNormalizer() {
   const stats: NormalizerStats = { ignored: 0, invalid: 0 };
   const denied = new Set<string>();
-  /** Edit tool calls still running → the file they change. */
   const editing = new Map<string, string>();
-  /** Claude emits one assistant message per content block, all with the same message id. */
   const finalText = new Map<string, string>();
 
   function fromAssistant(msg: AssistantMessage): AgentEvent[] {
