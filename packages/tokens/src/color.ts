@@ -43,3 +43,15 @@ export function contrast(fg: Oklch, bg: Oklch): number {
   const [hi, lo] = [luminance(fg), luminance(bg)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
 }
+
+/** #rrggbb, clamped into sRGB, for consumers that can't parse oklch() (e.g. xterm.js). */
+export function toHex(color: Oklch): string {
+  const encode = (v: number) => {
+    const c = Math.min(1, Math.max(0, v));
+    const s = c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+    return Math.round(s * 255)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${toLinearSrgb(color).map(encode).join("")}`;
+}
