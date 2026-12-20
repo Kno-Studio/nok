@@ -9,12 +9,25 @@ const ThreadId = z.string().min(1);
 const SpaceId = z.string().min(1);
 const Prompt = z.string().trim().min(1).max(100_000);
 
+/** A model the agent can run, as the agent itself reports it. `default` means its own setting. */
+export const AgentModel = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  description: z.string().nullable(),
+  /** Older models, listed under "More models". */
+  more: z.boolean(),
+});
+export type AgentModel = z.infer<typeof AgentModel>;
+export const ModelId = z.string().min(1).max(100);
+
 /** Whether the agent CLI is installed and signed in. `message` is one line of plain copy when not. */
 export const AgentStatus = z.object({
   installed: z.boolean(),
   version: z.string().nullable(),
   signedIn: z.boolean(),
   message: z.string().nullable(),
+  /** Models to offer, in menu order. */
+  models: z.array(AgentModel),
 });
 export type AgentStatus = z.infer<typeof AgentStatus>;
 
@@ -63,6 +76,8 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     mode: ThreadMode,
     repos: z.array(ThreadRepo),
   }),
+  /** The model the thread's next turns use. Sent at start and when the user switches. */
+  z.object({ kind: z.literal("thread_model"), seq: Seq, threadId: ThreadId, model: ModelId }),
   /** Uncommitted changes, after edits and when a turn ends. Not saved; ask thread.changes. */
   z.object({
     kind: z.literal("thread_changes"),
@@ -118,7 +133,12 @@ export const rpcMethods = {
     result: AgentStatus,
   },
   "thread.start": {
-    params: z.object({ spaceId: SpaceId, prompt: Prompt, mode: ThreadMode.default("local") }),
+    params: z.object({
+      spaceId: SpaceId,
+      prompt: Prompt,
+      mode: ThreadMode.default("local"),
+      model: ModelId.default("default"),
+    }),
     result: z.object({ threadId: ThreadId }),
   },
   "thread.send": {
@@ -135,6 +155,11 @@ export const rpcMethods = {
       approvalId: z.string().min(1),
       decision: ApprovalDecision,
     }),
+    result: Ok,
+  },
+  /** Switches the model for the thread's next turns. */
+  "thread.model": {
+    params: z.object({ threadId: ThreadId, model: ModelId }),
     result: Ok,
   },
   /** The thread's uncommitted changes, read from disk now. */
@@ -218,6 +243,11 @@ export const ClientRequest = z.discriminatedUnion("method", [
     id: RequestId,
     method: z.literal("thread.approve"),
     params: m["thread.approve"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("thread.model"),
+    params: m["thread.model"].params,
   }),
   z.object({
     id: RequestId,

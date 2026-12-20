@@ -151,6 +151,19 @@ Each milestone is one PR into `staging`. They're ordered so each one builds on t
 - `NOK_WORKTREES_DIR` moves the worktrees folder, for development checks only (like `NOK_DB`).
 - Protocol version 3.
 
+### Model picker (added between M3 and M4)
+`feat(contracts)`, `feat(daemon)`, `feat(web)`
+
+Running every test thread on Opus used up the plan's limits, so the agent chip became a model picker before M4.
+- **Choices come from Claude Code itself**, as T3 Code does it. At start, the daemon sends the CLI's own `initialize` handshake (the one the Agent SDK uses for its model list) to `claude -p --input-format stream-json`, with hooks off (`--settings {"disableAllHooks":true}`) and no MCP servers (`--strict-mcp-config`). It sends no prompt, so no model runs and no tokens are used; it takes about 0.3s. Only `models` is read from the reply, which also carries account details Nok never touches. A good answer is kept until the daemon restarts; a failed one is retried at the next status check.
+- **Menu:** the chip reads "Claude · Sonnet 5.5". The menu lists Claude Code's main models with their names and descriptions (Default says what it currently means, e.g. "Opus 5.5"), and older models under "More models".
+- **Fallback:** if Claude Code can't be asked (signed out, offline, an older CLI), the menu offers only Default. There's no built-in list of named models, so the menu never shows a stale one.
+- The adapter supplies the list in `agent.status`, so the Codex adapter can bring its own.
+- **Default and memory:** new threads start on Sonnet (`sonnet`, the CLI's alias for the latest Sonnet); the last pick is remembered (localStorage `nok.model`) for the next thread.
+- **Mid-thread:** the model can be switched mid-thread (`thread.model`). A running turn keeps its model, and the next turn uses the new one. It's stored as a `thread_model` push, so a restart keeps it.
+- `default` passes no `--model` at all.
+- Protocol version 4.
+
 ### M4 — First launch and history
 `feat(daemon)`, `feat(web)`
 

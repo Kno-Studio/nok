@@ -43,6 +43,8 @@ export interface ThreadState {
   unread: boolean;
   items: TranscriptItem[];
   mode: ThreadMode;
+  /** The model the next turn uses; `default` leaves it to the agent. */
+  model: string;
   /** Where the thread works; empty until its first turn sets up. */
   repos: ThreadRepo[];
   /** Uncommitted changes per repo; null until the daemon reports them. */
@@ -70,6 +72,7 @@ function newThread(id: string): ThreadState {
     unread: false,
     items: [],
     mode: "local",
+    model: "default",
     repos: [],
     changes: null,
     lastCommit: null,
@@ -213,6 +216,8 @@ function applyToThread(
       return { ...thread, spaceId: msg.spaceId };
     case "thread_workspace":
       return { ...thread, mode: msg.mode, repos: msg.repos };
+    case "thread_model":
+      return { ...thread, model: msg.model };
     case "thread_changes":
       return { ...thread, changes: msg.repos };
     case "thread_committed":

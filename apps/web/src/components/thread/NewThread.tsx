@@ -14,6 +14,7 @@ interface NewThreadProps {
   onAddSpace: () => void;
   repoChip?: ReactNode;
   threadModeChip?: ReactNode;
+  agentChip?: ReactNode;
   onSubmit?: (text: string) => void;
 }
 
@@ -27,6 +28,7 @@ export function NewThread({
   onAddSpace,
   repoChip,
   threadModeChip,
+  agentChip,
   onSubmit,
 }: NewThreadProps) {
   return (
@@ -60,7 +62,7 @@ export function NewThread({
               <ComposerOptions
                 repoChip={repoChip}
                 threadModeChip={threadModeChip}
-                agentLabel="Claude"
+                agentChip={agentChip}
                 modeLabel="Supervised"
                 sendHint
               />

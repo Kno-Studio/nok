@@ -1,5 +1,6 @@
 import { DAEMON_DEFAULT_PORT, PRODUCT_NAME } from "@nok/contracts";
 import { detectClaude } from "./adapters/claude/detect.ts";
+import { cachedModels, listClaudeModels } from "./adapters/claude/models.ts";
 import { createClaudeAdapter } from "./adapters/claude/run-turn.ts";
 import { createEventStore } from "./db/event-store.ts";
 import { openDb } from "./db/open.ts";
@@ -21,6 +22,9 @@ const log = createPushLog(createEventStore(db));
 const spaces = createSpaceStore(db);
 const mcp = createMcpHost();
 let mcpUrl = "";
+const claudeModels = cachedModels(() =>
+  listClaudeModels({ command: process.env.NOK_CLAUDE_COMMAND }),
+);
 const threads = createThreadManager({
   runTurn: createClaudeAdapter({
     // Points at a claude binary outside PATH (or a replay script in development).
@@ -34,11 +38,13 @@ const threads = createThreadManager({
   worktreesDir: process.env.NOK_WORKTREES_DIR,
 });
 threads.restore(log.snapshot().pushes);
+// Ask early so the first status check doesn't wait on Claude Code.
+void claudeModels();
 const handle = createHandler({
   threads,
   spaces,
   log,
-  agentStatus: () => detectClaude(undefined, process.env.NOK_CLAUDE_COMMAND),
+  agentStatus: () => detectClaude(undefined, process.env.NOK_CLAUDE_COMMAND, claudeModels),
   suggestRepos: () => suggestRepos(),
   broadcast: hub.broadcast,
 });
