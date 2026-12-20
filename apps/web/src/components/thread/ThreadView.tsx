@@ -6,6 +6,7 @@ import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
 import { Notice } from "./Notice";
 import { Transcript } from "./Transcript";
+import { WorktreeToggle } from "./WorktreeToggle";
 
 interface ThreadViewProps {
   thread: ThreadState;
@@ -47,7 +48,12 @@ export function ThreadView({
             onStop={onStop}
             onSubmit={canSend ? onSend : undefined}
           />
-          <ComposerOptions repoChip={repoChip} agentLabel="Claude" modeLabel="Supervised" />
+          <ComposerOptions
+            repoChip={repoChip}
+            threadModeChip={<WorktreeToggle on={thread.mode === "worktree"} />}
+            agentLabel="Claude"
+            modeLabel="Supervised"
+          />
         </div>
       </div>
     </div>

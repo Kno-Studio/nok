@@ -13,7 +13,7 @@ V0 gate: provider terms checked before going further.
 | Daemon WebSocket server, Claude Code adapter | Done |
 | Thread view, streaming transcript, tool rows, Allow / Deny | Done |
 | Nok MCP server: `nok_search`, `nok_repo_map` | Done |
-| Git worktree per thread, diff view, commit | **Not started** |
+| Git worktree per thread, diff view, commit | M3: optional worktree per thread (off by default), Changes tab, commit |
 | Workspace = list of repo paths, passed with `--add-dir` | **Not started** (one repo from `$NOK_REPO` / cwd) |
 | `~/.nok/memory/GLOBAL.md` via `--append-system-prompt` | **Not started** (path helper only) |
 | SQLite + Drizzle storage | **Not started** (threads live in memory; a restart loses them) |
@@ -139,6 +139,17 @@ Each milestone is one PR into `staging`. They're ordered so each one builds on t
 - Thread menu: Discard changes (with confirmation, removes the worktrees).
 
 **Exit test runs here:** fix a real bug across two repos, see the diff, commit.
+
+#### Decisions (M3, built)
+- **A Worktree toggle per thread, off by default** (like Claude Code desktop). It sits next to the repo chip on the start screen (shadcn `toggle`); each space remembers the last choice. Off, the thread edits your checkout ("Local" below, internally `mode: "local"`); on, it gets worktrees of its own. Once a thread starts its mode is fixed: worktree threads show a plain "Worktree" label, other threads show nothing. (A Local / Worktree menu was tried first and dropped: both are local, so a single toggle says it better.)
+- **Local:** the agent edits your checkouts on their current branches. The Changes tab shows uncommitted changes against HEAD; files the thread's edit tools touched are the thread's, anything else is marked "yours". Commit stages and commits only the thread's files (`git commit --only`), so your own work stays out. No Discard, since it could throw away your edits.
+- **Worktree:** one worktree per repo at `~/.nok/worktrees/<thread>/<repo>` on `nok/<slug>-<id4>` from HEAD, made on the thread's first turn (and for repos added to the space later). The repo's `node_modules` is linked and its top-level `.env*` files copied, so tests run there. Commit commits everything in the worktree; Discard resets it (`reset --hard` + `clean`, keeping the linked/copied setup) after a confirmation. Worktrees stay on disk; cleanup is V1.
+- **Changes are uncommitted changes against HEAD**, not against the thread's start commit, so the list empties after a commit and the header shows "Committed a1b2c3d". They're pushed (`thread_changes`) after each edit and when a turn ends, kept in memory only, and read fresh with `thread.changes` when a thread is opened.
+- **The adapter reports edits** as a normalised `file_edit` event (Claude's Edit, MultiEdit, Write, NotebookEdit), replacing the unused `diff` event. Files changed through Bash aren't tracked, so in Local mode they show as "yours" and stay out of the commit.
+- Diffs render with `@pierre/diffs` (`PatchDiff`, unified), coloured with Nok's add/delete tokens through its CSS variables. It keeps its syntax highlighting inside diffs.
+- Commits use your git identity and message, with nothing added. Push and Open PR stay out until V1, as does the uncommitted-changes note on the start screen.
+- `NOK_WORKTREES_DIR` moves the worktrees folder, for development checks only (like `NOK_DB`).
+- Protocol version 3.
 
 ### M4 — First launch and history
 `feat(daemon)`, `feat(web)`

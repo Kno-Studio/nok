@@ -1,4 +1,13 @@
-import type { AgentEvent, Approval, ThreadPush, ThreadStatus } from "@nok/contracts";
+import type {
+  AgentEvent,
+  Approval,
+  Commit,
+  RepoChanges,
+  ThreadMode,
+  ThreadPush,
+  ThreadRepo,
+  ThreadStatus,
+} from "@nok/contracts";
 
 export interface ToolResultView {
   output: string;
@@ -33,6 +42,13 @@ export interface ThreadState {
   /** Set when a turn ends; cleared when the user opens the thread. */
   unread: boolean;
   items: TranscriptItem[];
+  mode: ThreadMode;
+  /** Where the thread works; empty until its first turn sets up. */
+  repos: ThreadRepo[];
+  /** Uncommitted changes per repo; null until the daemon reports them. */
+  changes: RepoChanges[] | null;
+  /** The thread's latest commit, one sha per repo. */
+  lastCommit: Commit[] | null;
 }
 
 export interface ThreadsState {
@@ -53,6 +69,10 @@ function newThread(id: string): ThreadState {
     turnStartedAt: null,
     unread: false,
     items: [],
+    mode: "local",
+    repos: [],
+    changes: null,
+    lastCommit: null,
   };
 }
 
@@ -191,6 +211,12 @@ function applyToThread(
       return applyEvent(thread, msg.event);
     case "thread_space":
       return { ...thread, spaceId: msg.spaceId };
+    case "thread_workspace":
+      return { ...thread, mode: msg.mode, repos: msg.repos };
+    case "thread_changes":
+      return { ...thread, changes: msg.repos };
+    case "thread_committed":
+      return { ...thread, lastCommit: msg.commits };
     case "thread_status":
       return {
         ...thread,
@@ -243,6 +269,22 @@ export function fromSnapshot(pushes: ThreadPush[], seq: number): ThreadsState {
 export function pendingApproval(thread: ThreadState): Approval | undefined {
   const item = thread.items.find((it) => it.kind === "approval");
   return item?.kind === "approval" ? item.approval : undefined;
+}
+
+/** Puts a change list read on demand (thread.changes) onto the thread. */
+export function setChanges(
+  state: ThreadsState,
+  threadId: string,
+  repos: RepoChanges[],
+): ThreadsState {
+  const thread = state.byId[threadId];
+  if (!thread) return state;
+  return { ...state, byId: { ...state.byId, [threadId]: { ...thread, changes: repos } } };
+}
+
+/** Number of changed files across the thread's repos. */
+export function changeCount(thread: ThreadState): number {
+  return thread.changes?.reduce((n, r) => n + r.files.length, 0) ?? 0;
 }
 
 export function markRead(state: ThreadsState, threadId: string): ThreadsState {

@@ -1,9 +1,14 @@
 import { randomUUID } from "node:crypto";
+import { join, relative } from "node:path";
 import type {
   AgentEvent,
   Approval,
   ApprovalDecision,
+  Commit,
+  RepoChanges,
+  ThreadMode,
   ThreadPush,
+  ThreadRepo,
   ThreadStatus,
   UnsequencedPush,
 } from "@nok/contracts";
@@ -12,7 +17,12 @@ import type {
   RunTurn,
   ApprovalDecision as TurnDecision,
 } from "../adapters/types.ts";
+import { readChanges } from "../git/changes.ts";
+import { commitAll, commitPaths, discardChanges } from "../git/commit.ts";
+import { currentBranch } from "../git/exec.ts";
+import { addWorktree, branchName } from "../git/worktree.ts";
 import type { RepoRef } from "../mcp/types.ts";
+import { nokHome } from "../paths.ts";
 import { rpcError } from "../rpc-error.ts";
 
 type ResolvedBy = "user" | "stopped" | "ended";
@@ -34,6 +44,15 @@ interface Thread {
   systemPrompt?: string;
   controller?: AbortController;
   pending: Map<string, PendingApproval>;
+  mode: ThreadMode;
+  /** First line of the first prompt; names worktree branches. */
+  title: string;
+  /** Where the thread works, once its first turn set it up. */
+  repos: ThreadRepo[];
+  /** Absolute paths the agent's edit tools changed. */
+  edited: Set<string>;
+  /** Serialises change reads so pushes arrive in order. */
+  changesRun: Promise<unknown>;
 }
 
 export interface ThreadManagerOptions {
@@ -43,9 +62,13 @@ export interface ThreadManagerOptions {
   reposFor?: (spaceId: string) => RepoRef[];
   /** Reads Nok's memory when a thread starts (GLOBAL.md for now). */
   readMemory?: () => string | undefined;
+  /** Where worktrees go; ~/.nok/worktrees by default. */
+  worktreesDir?: string;
   newId?: () => string;
   now?: () => number;
 }
+
+const firstLine = (text: string) => text.split("\n")[0]?.trim().slice(0, 80) ?? "";
 
 export const RESTARTED_MESSAGE = "The daemon restarted during this turn.";
 
@@ -64,6 +87,7 @@ export function createThreadManager({
   publish,
   readMemory = () => undefined,
   reposFor = () => [],
+  worktreesDir = join(nokHome(), "worktrees"),
   newId = () => randomUUID().slice(0, 8),
   now = Date.now,
 }: ThreadManagerOptions) {
@@ -81,6 +105,71 @@ export function createThreadManager({
 
   const publishEvent = (thread: Thread, event: AgentEvent) =>
     publish({ kind: "event", threadId: thread.id, event });
+
+  /** The space's repos as this thread works in them; makes worktrees for repos new to it. */
+  async function prepareRepos(thread: Thread, repos: RepoRef[]): Promise<ThreadRepo[]> {
+    const next: ThreadRepo[] = [];
+    for (const repo of repos) {
+      if (thread.mode === "local") {
+        next.push({
+          name: repo.name,
+          repoPath: repo.path,
+          path: repo.path,
+          branch: await currentBranch(repo.path),
+        });
+        continue;
+      }
+      const known = thread.repos.find((r) => r.repoPath === repo.path);
+      if (known) {
+        next.push({ ...known, name: repo.name });
+        continue;
+      }
+      const dir = join(worktreesDir, thread.id, repo.name);
+      const branch = branchName(thread.title, thread.id.replace(/^th_/, "").slice(0, 4));
+      await addWorktree(repo.path, dir, branch);
+      next.push({ name: repo.name, repoPath: repo.path, path: dir, branch });
+    }
+    if (JSON.stringify(next) !== JSON.stringify(thread.repos)) {
+      thread.repos = next;
+      publish({ kind: "thread_workspace", threadId: thread.id, mode: thread.mode, repos: next });
+    }
+    return next;
+  }
+
+  const editedIn = (thread: Thread, repo: ThreadRepo) => (path: string) => {
+    if (thread.mode === "worktree") return true;
+    for (const abs of thread.edited) {
+      const rel = relative(repo.path, abs);
+      if (rel === path) return true;
+    }
+    return false;
+  };
+
+  async function readThreadChanges(thread: Thread): Promise<RepoChanges[]> {
+    return Promise.all(
+      thread.repos.map(async (repo) => ({
+        name: repo.name,
+        branch: repo.branch,
+        files: await readChanges(repo.path, editedIn(thread, repo)).catch(() => []),
+      })),
+    );
+  }
+
+  /** Reads the changes and pushes them; runs one at a time per thread. */
+  function refreshChanges(thread: Thread): Promise<unknown> {
+    if (thread.repos.length === 0) return thread.changesRun;
+    thread.changesRun = thread.changesRun.then(async () => {
+      const repos = await readThreadChanges(thread);
+      publish({ kind: "thread_changes", threadId: thread.id, repos });
+    });
+    return thread.changesRun;
+  }
+
+  function assertIdle(thread: Thread) {
+    if (thread.controller) {
+      throw rpcError("busy", "Claude is still working. Stop it or wait for it to finish.");
+    }
+  }
 
   function resolveApproval(
     thread: Thread,
@@ -136,10 +225,11 @@ export function createThreadManager({
 
     let reason: "completed" | "interrupted" | "failed" = "failed";
     try {
-      const repos = thread.spaceId ? reposFor(thread.spaceId) : [];
+      const space = thread.spaceId ? reposFor(thread.spaceId) : [];
+      const repos = await prepareRepos(thread, space);
       for await (const event of runTurn({
         prompt,
-        repos,
+        repos: repos.map((r) => ({ name: r.name, path: r.path })),
         resumeSessionId: thread.sessionId,
         systemPrompt: thread.systemPrompt,
         signal: controller.signal,
@@ -148,6 +238,10 @@ export function createThreadManager({
         if (event.type === "session_started") thread.sessionId = event.sessionId;
         if (event.type === "done") reason = event.reason;
         publishEvent(thread, event);
+        if (event.type === "file_edit") {
+          thread.edited.add(event.path);
+          void refreshChanges(thread);
+        }
       }
     } catch (err) {
       publishEvent(thread, {
@@ -159,6 +253,7 @@ export function createThreadManager({
       thread.controller = undefined;
       denyAll(thread, "ended");
       thread.turnStartedAt = null;
+      await refreshChanges(thread);
       setStatus(thread, reason === "failed" ? "failed" : "idle");
     }
   }
@@ -183,6 +278,11 @@ export function createThreadManager({
           turnStartedAt: null,
           systemPrompt: memory,
           pending: new Map(),
+          mode: "local",
+          title: "",
+          repos: [],
+          edited: new Set(),
+          changesRun: Promise.resolve(),
         };
         threads.set(thread.id, thread);
         open.set(thread.id, new Set());
@@ -193,8 +293,15 @@ export function createThreadManager({
       } else if (push.kind === "thread_status") {
         thread.status = push.status;
         thread.turnStartedAt = push.turnStartedAt;
+      } else if (push.kind === "thread_workspace") {
+        thread.mode = push.mode;
+        thread.repos = push.repos;
       } else if (push.kind === "event" && push.event.type === "session_started") {
         thread.sessionId = push.event.sessionId;
+      } else if (push.kind === "event" && push.event.type === "file_edit") {
+        thread.edited.add(push.event.path);
+      } else if (push.kind === "event" && push.event.type === "message" && !thread.title) {
+        thread.title = firstLine(push.event.text);
       } else if (push.kind === "approval_requested") {
         ids.add(push.approval.id);
       } else if (push.kind === "approval_resolved") {
@@ -236,7 +343,7 @@ export function createThreadManager({
         publish({ kind: "thread_space", threadId: thread.id, spaceId });
       }
     },
-    start(prompt: string, spaceId: string): string {
+    start(prompt: string, spaceId: string, mode: ThreadMode = "local"): string {
       const thread: Thread = {
         id: `th_${newId()}`,
         spaceId,
@@ -244,18 +351,65 @@ export function createThreadManager({
         turnStartedAt: null,
         systemPrompt: readMemory(),
         pending: new Map(),
+        mode,
+        title: firstLine(prompt),
+        repos: [],
+        edited: new Set(),
+        changesRun: Promise.resolve(),
       };
       threads.set(thread.id, thread);
       publish({ kind: "thread_space", threadId: thread.id, spaceId });
+      publish({ kind: "thread_workspace", threadId: thread.id, mode, repos: [] });
       void runInThread(thread, prompt);
       return thread.id;
     },
     send(threadId: string, prompt: string): void {
       const thread = get(threadId);
-      if (thread.controller) {
-        throw rpcError("busy", "Claude is still working. Stop it or wait for it to finish.");
-      }
+      assertIdle(thread);
       void runInThread(thread, prompt);
+    },
+    async changes(threadId: string): Promise<RepoChanges[]> {
+      return readThreadChanges(get(threadId));
+    },
+    /** Local mode commits only files the thread edited; worktree mode commits everything. */
+    async commit(threadId: string, message: string): Promise<Commit[]> {
+      const thread = get(threadId);
+      assertIdle(thread);
+      const commits: Commit[] = [];
+      for (const repo of await readThreadChanges(thread)) {
+        const where = thread.repos.find((r) => r.name === repo.name);
+        const files = repo.files.filter((f) => f.byThread);
+        if (!where || files.length === 0) continue;
+        const sha =
+          thread.mode === "worktree"
+            ? await commitAll(where.path, message)
+            : await commitPaths(
+                where.path,
+                message,
+                files.map((f) => f.path),
+              );
+        commits.push({ repo: repo.name, sha });
+      }
+      if (commits.length === 0) {
+        throw rpcError(
+          "bad_request",
+          thread.mode === "local"
+            ? "This thread hasn’t changed any files, so there’s nothing to commit."
+            : "There’s nothing to commit.",
+        );
+      }
+      publish({ kind: "thread_committed", threadId, commits });
+      await refreshChanges(thread);
+      return commits;
+    },
+    async discard(threadId: string): Promise<void> {
+      const thread = get(threadId);
+      assertIdle(thread);
+      if (thread.mode !== "worktree") {
+        throw rpcError("bad_request", "Only worktree threads can discard changes.");
+      }
+      for (const repo of thread.repos) await discardChanges(repo.path);
+      await refreshChanges(thread);
     },
     interrupt(threadId: string): void {
       const thread = get(threadId);

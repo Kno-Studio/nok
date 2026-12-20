@@ -6,6 +6,8 @@ import { ComposerChip } from "./ComposerChip";
 interface ComposerOptionsProps {
   /** The space's repo chip. */
   repoChip?: ReactNode;
+  /** The Worktree toggle. */
+  threadModeChip?: ReactNode;
   agentLabel: string;
   modeLabel: string;
   /** The "↵ to send" hint, shown on the start screen. */
@@ -15,6 +17,7 @@ interface ComposerOptionsProps {
 /** The line under the composer: repo, agent and mode chips, and the send hint. */
 export function ComposerOptions({
   repoChip,
+  threadModeChip,
   agentLabel,
   modeLabel,
   sendHint = false,
@@ -23,6 +26,7 @@ export function ComposerOptions({
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1.5 pt-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {repoChip}
+        {threadModeChip}
         <ComposerChip icon={<CircleDot strokeWidth={1.75} />} label={agentLabel} />
         <ComposerChip icon={<ShieldCheck strokeWidth={1.75} />} label={modeLabel} />
       </div>

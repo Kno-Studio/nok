@@ -13,6 +13,7 @@ interface NewThreadProps {
   needsSpace: boolean;
   onAddSpace: () => void;
   repoChip?: ReactNode;
+  threadModeChip?: ReactNode;
   onSubmit?: (text: string) => void;
 }
 
@@ -20,7 +21,14 @@ interface NewThreadProps {
  * The empty thread: composer dead centre, greeting above, settings below.
  * Above and below are positioned off the composer so it never moves as they change.
  */
-export function NewThread({ notice, needsSpace, onAddSpace, repoChip, onSubmit }: NewThreadProps) {
+export function NewThread({
+  notice,
+  needsSpace,
+  onAddSpace,
+  repoChip,
+  threadModeChip,
+  onSubmit,
+}: NewThreadProps) {
   return (
     <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center px-8">
       <div className="relative w-full max-w-3xl">
@@ -51,6 +59,7 @@ export function NewThread({ notice, needsSpace, onAddSpace, repoChip, onSubmit }
             <div className="absolute inset-x-0 top-full">
               <ComposerOptions
                 repoChip={repoChip}
+                threadModeChip={threadModeChip}
                 agentLabel="Claude"
                 modeLabel="Supervised"
                 sendHint

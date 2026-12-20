@@ -44,7 +44,16 @@ export function createHandler({
       case "thread.start":
         // Throws not_found for a removed space before any thread exists.
         spaces.repoPaths(req.params.spaceId);
-        return { threadId: threads.start(req.params.prompt, req.params.spaceId) };
+        return {
+          threadId: threads.start(req.params.prompt, req.params.spaceId, req.params.mode),
+        };
+      case "thread.changes":
+        return { repos: await threads.changes(req.params.threadId) };
+      case "thread.commit":
+        return { commits: await threads.commit(req.params.threadId, req.params.message) };
+      case "thread.discard":
+        await threads.discard(req.params.threadId);
+        return { ok: true };
       case "thread.send":
         threads.send(req.params.threadId, req.params.prompt);
         return { ok: true };

@@ -13,6 +13,8 @@ interface ThreadHeaderProps {
   workingSince?: number | null;
   /** The turn is paused on an approval. */
   waiting?: boolean;
+  /** Short shas of the thread's latest commit: "Committed a1b2c3d". */
+  committed?: string[] | null;
   workbenchOpen: boolean;
   onToggleWorkbench: () => void;
 }
@@ -23,6 +25,7 @@ export function ThreadHeader({
   usage,
   workingSince = null,
   waiting = false,
+  committed = null,
   workbenchOpen,
   onToggleWorkbench,
 }: ThreadHeaderProps) {
@@ -48,6 +51,11 @@ export function ThreadHeader({
               "Claude is working"
             )}{" "}
             · <span className="font-mono">{elapsed}</span>
+          </span>
+        )}
+        {!elapsed && committed && committed.length > 0 && (
+          <span className="text-xs text-fg-muted">
+            Committed <span className="font-mono text-fg-2">{committed.join(", ")}</span>
           </span>
         )}
         {usage && <UsageMeter {...usage} />}

@@ -113,3 +113,51 @@ describe("space RPCs", () => {
     expect(msg.kind).toBe("spaces_changed");
   });
 });
+
+describe("thread modes and changes", () => {
+  it("starts threads in local mode unless asked for a worktree", () => {
+    const start = (params: unknown) =>
+      ClientRequest.parse({ id: "1", method: "thread.start", params });
+    expect(start({ spaceId: "sp", prompt: "fix" })).toMatchObject({ params: { mode: "local" } });
+    expect(start({ spaceId: "sp", prompt: "fix", mode: "worktree" })).toMatchObject({
+      params: { mode: "worktree" },
+    });
+    expect(() => start({ spaceId: "sp", prompt: "fix", mode: "cloud" })).toThrow();
+  });
+
+  it("pushes a change list per repo", () => {
+    const msg = ServerMessage.parse({
+      kind: "thread_changes",
+      seq: 3,
+      threadId: "th_1",
+      repos: [
+        {
+          name: "api",
+          branch: "main",
+          files: [
+            {
+              path: "a.ts",
+              status: "modified",
+              additions: 1,
+              deletions: 0,
+              patch: "",
+              byThread: true,
+            },
+          ],
+        },
+      ],
+    });
+    expect(msg.kind).toBe("thread_changes");
+  });
+
+  it("needs a commit message", () => {
+    const commit = (message: string) =>
+      ClientRequest.safeParse({
+        id: "1",
+        method: "thread.commit",
+        params: { threadId: "t", message },
+      }).success;
+    expect(commit("fix: a")).toBe(true);
+    expect(commit("  ")).toBe(false);
+  });
+});

@@ -49,10 +49,11 @@ const ApprovalRequest = z.object({
   input: z.unknown(),
 });
 
-const Diff = z.object({
-  type: z.literal("diff"),
-  repo: z.string(),
-  patch: z.string(),
+/** A tool call that changed a file finished. `path` is absolute, as the agent wrote it. */
+const FileEdit = z.object({
+  type: z.literal("file_edit"),
+  toolCallId: z.string(),
+  path: z.string().min(1),
 });
 
 const Usage = z.object({
@@ -82,7 +83,7 @@ export const AgentEvent = z.discriminatedUnion("type", [
   ToolCall,
   ToolResult,
   ApprovalRequest,
-  Diff,
+  FileEdit,
   Usage,
   AgentError,
   Done,

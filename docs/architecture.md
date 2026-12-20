@@ -52,7 +52,7 @@ Everything in Nok hangs off five nested levels, and memory, skills and settings 
 2. **Profile** — a context such as Work or Personal. Owns its workspaces, provider accounts to prefer, git identity (name, email, SSH key), and its own memory and skills. Switching profile is like switching Arc profiles.
 3. **Workspace (space)** — a named group of repos that make up one system, e.g. “Storefront” = app + api + shared-types + infra. The unit of multi-repo context.
 4. **Repo** — one git repository. Owns build, test and lint commands, its index, and repo memory. Repo skills live inside the repo (`.nok/skills/`) so a team shares them through git.
-5. **Thread** — one task. Runs on one agent at a time, in worktrees of the repos it touches.
+5. **Thread** — one task. Runs on one agent at a time, in your checkouts by default, or in worktrees of its own when its Worktree toggle is on.
 
 | Scope | Memory file | Skills folder | Example rule |
 | --- | --- | --- | --- |
@@ -348,7 +348,7 @@ Once Nok’s MVP runs, build Nok with Nok: it wraps the same Claude Code you are
 
 Nok ships in six phases; each ends with something you use daily, and nothing in a later phase requires rewriting an earlier one. Times assume 15–20 hours a week alongside a full-time job, with Claude Code doing most of the typing.
 
-1. **V0 — Thin slice (1–2 weeks).** Monorepo + daemon + web UI (browser, no Electron yet). Claude Code adapter with streaming transcript, tool-call cards, approve/deny. One worktree per thread, diff view, commit. A workspace of several repos passed via `--add-dir`. One global memory file added to the prompt. Basic Nok MCP server: `nok_search` (ripgrep) and `nok_repo_map` (file tree). *Exit:* you fix a real bug across two repos from Nok. *Gate:* provider terms checked before going further.
+1. **V0 — Thin slice (1–2 weeks).** Monorepo + daemon + web UI (browser, no Electron yet). Claude Code adapter with streaming transcript, tool-call cards, approve/deny. Optional worktree per thread, diff view, commit. A workspace of several repos passed via `--add-dir`. One global memory file added to the prompt. Basic Nok MCP server: `nok_search` (ripgrep) and `nok_repo_map` (file tree). *Exit:* you fix a real bug across two repos from Nok. *Gate:* provider terms checked before going further.
 2. **V1 — Real app (3–4 weeks).** Codex adapter via `codex app-server`, agent switching mid-thread. Electron desktop app. Profiles + Arc-style workspace sidebar. Permission modes. Workbench panels: terminal, file viewer, image viewer, open in editor. First-run onboarding that detects `claude` and `codex` logins and imports existing CLAUDE.md / AGENTS.md, skills and recent sessions from \~/.claude and \~/.codex. nok export / import for backups. `@nok/tokens` + first `@nok/ui` components; design language decided. *Exit:* Nok replaces your terminal for daily agent work.
 3. **V2 — Context and memory (3–4 weeks).** Tree-sitter index, ranked repo map, file watcher, full Nok MCP tools. Scoped memory files (global, profile, workspace, repo, user) with frozen snapshots, `nok_memory` tool, memory editor. FTS5 session search across agents. Markdown and PDF viewer. *Exit:* agents in Nok make fewer wrong guesses about your codebase than the same agents in a terminal.
 4. **V3 — Phone + first release (3–4 weeks).** Expo app over LAN and Tailscale with QR pairing: thread list, live transcript, approvals, diffs. Built-in browser for previewing dev servers. Code signing, auto-update, Sentry, landing page. *Exit:* public beta on macOS (Linux if easy), 10 outside users.

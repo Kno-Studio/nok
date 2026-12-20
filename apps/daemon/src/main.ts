@@ -30,6 +30,8 @@ const threads = createThreadManager({
   publish: (push) => hub.broadcast(log.append(push)),
   reposFor: (spaceId) => labelRepos(spaces.repoPaths(spaceId)),
   readMemory: () => readGlobalMemory(),
+  // Development only: keeps test worktrees out of ~/.nok.
+  worktreesDir: process.env.NOK_WORKTREES_DIR,
 });
 threads.restore(log.snapshot().pushes);
 const handle = createHandler({

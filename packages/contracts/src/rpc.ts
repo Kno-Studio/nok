@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Commit, RepoChanges, ThreadMode, ThreadRepo } from "./changes.ts";
 import { AgentEvent } from "./events.ts";
 import { PROTOCOL_VERSION } from "./product.ts";
 import { RepoInfo, RepoPaths, Space, SpaceName } from "./spaces.ts";
@@ -54,6 +55,27 @@ export const ThreadPush = z.discriminatedUnion("kind", [
   }),
   /** Which space the thread belongs to. Sent when it starts (or when an older thread is adopted). */
   z.object({ kind: z.literal("thread_space"), seq: Seq, threadId: ThreadId, spaceId: SpaceId }),
+  /** Where the thread works: its mode and repos. Sent before each turn that changes them. */
+  z.object({
+    kind: z.literal("thread_workspace"),
+    seq: Seq,
+    threadId: ThreadId,
+    mode: ThreadMode,
+    repos: z.array(ThreadRepo),
+  }),
+  /** Uncommitted changes, after edits and when a turn ends. Not saved; ask thread.changes. */
+  z.object({
+    kind: z.literal("thread_changes"),
+    seq: Seq,
+    threadId: ThreadId,
+    repos: z.array(RepoChanges),
+  }),
+  z.object({
+    kind: z.literal("thread_committed"),
+    seq: Seq,
+    threadId: ThreadId,
+    commits: z.array(Commit),
+  }),
   z.object({
     kind: z.literal("approval_requested"),
     seq: Seq,
@@ -96,7 +118,7 @@ export const rpcMethods = {
     result: AgentStatus,
   },
   "thread.start": {
-    params: z.object({ spaceId: SpaceId, prompt: Prompt }),
+    params: z.object({ spaceId: SpaceId, prompt: Prompt, mode: ThreadMode.default("local") }),
     result: z.object({ threadId: ThreadId }),
   },
   "thread.send": {
@@ -113,6 +135,24 @@ export const rpcMethods = {
       approvalId: z.string().min(1),
       decision: ApprovalDecision,
     }),
+    result: Ok,
+  },
+  /** The thread's uncommitted changes, read from disk now. */
+  "thread.changes": {
+    params: z.object({ threadId: ThreadId }),
+    result: z.object({ repos: z.array(RepoChanges) }),
+  },
+  /**
+   * Commits the thread's changes in each repo. Local mode commits only files the thread
+   * edited; worktree mode commits everything in the worktree.
+   */
+  "thread.commit": {
+    params: z.object({ threadId: ThreadId, message: z.string().trim().min(1).max(10_000) }),
+    result: z.object({ commits: z.array(Commit) }),
+  },
+  /** Worktree mode only: throws away the worktrees' uncommitted changes. */
+  "thread.discard": {
+    params: z.object({ threadId: ThreadId }),
     result: Ok,
   },
   /** Every thread's pushes so far, oldest first, so a client that (re)connects can catch up. */
@@ -178,6 +218,21 @@ export const ClientRequest = z.discriminatedUnion("method", [
     id: RequestId,
     method: z.literal("thread.approve"),
     params: m["thread.approve"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("thread.changes"),
+    params: m["thread.changes"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("thread.commit"),
+    params: m["thread.commit"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("thread.discard"),
+    params: m["thread.discard"].params,
   }),
   z.object({
     id: RequestId,

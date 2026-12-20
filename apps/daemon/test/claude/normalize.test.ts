@@ -63,6 +63,51 @@ describe("Claude normaliser on a resumed turn", () => {
   });
 });
 
+describe("Claude normaliser file edits", () => {
+  const assistant = (id: string, name: string, input: unknown) =>
+    JSON.stringify({
+      type: "assistant",
+      session_id: "s",
+      parent_tool_use_id: null,
+      message: {
+        id: `m-${id}`,
+        role: "assistant",
+        content: [{ type: "tool_use", id, name, input }],
+      },
+    });
+  const result = (id: string, isError = false) =>
+    JSON.stringify({
+      type: "user",
+      session_id: "s",
+      parent_tool_use_id: null,
+      message: {
+        role: "user",
+        content: [{ type: "tool_result", tool_use_id: id, content: "ok", is_error: isError }],
+      },
+    });
+
+  it("reports a file_edit after a successful edit tool, not after a failed one or a read", () => {
+    const n = createClaudeNormalizer();
+    const events = [
+      assistant("t1", "Edit", { file_path: "/r/a.ts" }),
+      result("t1"),
+      assistant("t2", "Write", { file_path: "/r/b.ts" }),
+      result("t2", true),
+      assistant("t3", "Read", { file_path: "/r/c.ts" }),
+      result("t3"),
+    ].flatMap((line) => n.push(line));
+    expect(events.filter((e) => e.type === "file_edit")).toEqual([
+      { type: "file_edit", toolCallId: "t1", path: "/r/a.ts" },
+    ]);
+  });
+
+  it("never reports the denied edit in the recorded turn", () => {
+    expect(normalize("read-search-denied-edit.jsonl").some((e) => e.type === "file_edit")).toBe(
+      false,
+    );
+  });
+});
+
 describe("Claude normaliser edge cases", () => {
   it("counts non-JSON lines and ignores unknown messages", () => {
     const normalizer = createClaudeNormalizer();

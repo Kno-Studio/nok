@@ -11,4 +11,4 @@ export const DATA_DIR_NAME = ".nok";
 export const DAEMON_DEFAULT_PORT = 4317;
 
 /** Bumped on any breaking change to the wire protocol. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
