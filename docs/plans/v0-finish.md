@@ -151,6 +151,16 @@ Each milestone is one PR into `staging`. They're ordered so each one builds on t
 - `NOK_WORKTREES_DIR` moves the worktrees folder, for development checks only (like `NOK_DB`).
 - Protocol version 3.
 
+### Model picker (added between M3 and M4)
+`feat(contracts)`, `feat(daemon)`, `feat(web)`
+
+Running every test thread on Opus used up the plan's limits, so the agent chip became a model picker before M4.
+- **Choices:** the agent chip under the composer reads "Claude · Sonnet" and offers Default (whatever Claude Code is set to), Opus, Sonnet and Haiku. The ids are Claude's `--model` aliases, so they always mean the latest model of each kind and the list never goes stale. The adapter supplies the list in `agent.status`, so the Codex adapter can bring its own later.
+- **Default and memory:** new threads start on Sonnet; the last pick is remembered (localStorage `nok.model`) for the next thread.
+- **Mid-thread:** the model can be switched mid-thread (`thread.model`). A running turn keeps its model, and the next turn uses the new one. It's stored as a `thread_model` push, so a restart keeps it.
+- `default` passes no `--model` at all.
+- Protocol version 4.
+
 ### M4 — First launch and history
 `feat(daemon)`, `feat(web)`
 
