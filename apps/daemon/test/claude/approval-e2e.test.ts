@@ -78,7 +78,13 @@ let configDir: string;
 
 beforeEach(async () => {
   mcp = createMcpHost();
-  server = await startServer({ port: 0, hub: createHub(), mcp, handle: async () => ({}) as never });
+  server = await startServer({
+    port: 0,
+    hub: createHub(),
+    mcp,
+    handle: async () => ({}) as never,
+    token: "t",
+  });
   configDir = mkdtempSync(join(tmpdir(), "nok-run-"));
 });
 afterEach(() => server.close());

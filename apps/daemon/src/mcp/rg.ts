@@ -2,6 +2,13 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { rgPath } from "@vscode/ripgrep";
 
+let binary = rgPath;
+
+/** Points at a ripgrep outside node_modules, e.g. inside a packaged app. */
+export function useRgBinary(path: string): void {
+  binary = path;
+}
+
 export interface RgResult {
   lines: string[];
   truncated: boolean;
@@ -13,7 +20,7 @@ export function runRg(
   { cwd, maxLines, timeoutMs = 10_000 }: { cwd: string; maxLines: number; timeoutMs?: number },
 ): Promise<RgResult> {
   return new Promise((resolve) => {
-    const child = spawn(rgPath, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(binary, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
     const lines: string[] = [];
     let truncated = false;
     let stderr = "";

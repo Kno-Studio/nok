@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
+    "dev": "NOK_TOKEN=${NOK_TOKEN:-nok-dev} tsx watch src/main.ts",
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
@@ -32,5 +32,9 @@
     "tsx": "4.23.16",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
+  },
+  "exports": {
+    "./start": "./src/start.ts",
+    "./log": "./src/log.ts"
   }
 }

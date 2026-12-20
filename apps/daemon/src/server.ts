@@ -5,7 +5,7 @@ import { type WebSocket, WebSocketServer } from "ws";
 import type { Handler } from "./handlers.ts";
 import type { Hub } from "./hub.ts";
 import { MCP_PATH, type McpHost } from "./mcp/host.ts";
-import { isAllowedOrigin } from "./origin.ts";
+import { hasToken, isAllowedOrigin } from "./origin.ts";
 import { isRpcError } from "./rpc-error.ts";
 
 export interface DaemonServer {
@@ -19,6 +19,10 @@ export interface ServerOptions {
   handle: Handler;
   hub: Hub;
   mcp?: McpHost;
+  /** Every WebSocket must carry this as `?token=`. */
+  token: string;
+  /** Page origins allowed besides localhost, e.g. "nok://app". */
+  origins?: readonly string[];
 }
 
 function send(socket: WebSocket, msg: ServerMessage): void {
@@ -81,12 +85,15 @@ export function startServer({
   handle,
   hub,
   mcp,
+  token,
+  origins = [],
 }: ServerOptions): Promise<DaemonServer> {
   return new Promise((resolve, reject) => {
     const http = createServer((req, res) => onHttp(req, res, mcp));
     const wss = new WebSocketServer({
       server: http,
-      verifyClient: ({ origin }: { origin?: string }) => isAllowedOrigin(origin),
+      verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }) =>
+        isAllowedOrigin(origin, origins) && hasToken(req, token),
     });
 
     wss.on("connection", (socket) => {
