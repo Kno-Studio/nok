@@ -1,0 +1,120 @@
+import type { AgentId, ThreadPush } from "@nok/contracts";
+import { claudeHistorySummary, listClaudeSessions } from "./adapters/claude/history.ts";
+import { createAgentRegistry } from "./agents/registry.ts";
+import { createEventStore } from "./db/event-store.ts";
+import { defaultDbPath, openDb } from "./db/open.ts";
+import { createHandler } from "./handlers.ts";
+import { createHub } from "./hub.ts";
+import { type Logger, silentLogger } from "./log.ts";
+import { createMcpHost, MCP_PATH } from "./mcp/host.ts";
+import { useRgBinary } from "./mcp/rg.ts";
+import { readGlobalMemory } from "./memory/global.ts";
+import { createPushLog } from "./orchestrator/push-log.ts";
+import { createThreadManager } from "./orchestrator/threads.ts";
+import { spawnNodePty } from "./pty/node-pty.ts";
+import { createTerminals } from "./pty/terminals.ts";
+import { startServer } from "./server.ts";
+import { labelRepos } from "./spaces/labels.ts";
+import { createSpaceStore } from "./spaces/store.ts";
+import { suggestRepos } from "./spaces/suggest.ts";
+
+export interface DaemonOptions {
+  /** 0 picks a free port. */
+  port: number;
+  /** Per-launch secret every WebSocket must present. */
+  token: string;
+  /** Page origins allowed besides localhost, e.g. the desktop app's "nok://app". */
+  origins?: readonly string[];
+  dbPath?: string;
+  /** Agent binaries outside PATH, or replay scripts in development. */
+  commands?: Partial<Record<AgentId, string>>;
+  /** Development only: keeps test worktrees out of ~/.nok. */
+  worktreesDir?: string;
+  /** Set when running bundled (Electron), where node_modules paths don't exist. */
+  native?: { sqlite?: string; migrations?: string; ripgrep?: string };
+  log?: Logger;
+}
+
+export interface RunningDaemon {
+  port: number;
+  url: string;
+  close: () => Promise<void>;
+}
+
+// Status changes only: ids and states, never prompts or output.
+function logPush(log: Logger, push: ThreadPush): void {
+  if (push.kind === "thread_status") {
+    log.info("thread status", { threadId: push.threadId, status: push.status });
+  } else if (push.kind === "approval_requested" || push.kind === "thread_deleted") {
+    log.info(push.kind, { threadId: push.threadId });
+  }
+}
+
+export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon> {
+  const log = options.log ?? silentLogger;
+  if (options.native?.ripgrep) useRgBinary(options.native.ripgrep);
+  const db = openDb(options.dbPath ?? defaultDbPath(), {
+    nativeBinding: options.native?.sqlite,
+    migrationsDir: options.native?.migrations,
+  });
+  const hub = createHub();
+  const pushes = createPushLog(createEventStore(db));
+  const spaces = createSpaceStore(db);
+  const mcp = createMcpHost();
+  let mcpUrl = "";
+  const agents = createAgentRegistry({
+    mcp: { host: mcp, url: () => mcpUrl },
+    commands: options.commands,
+  });
+  const threads = createThreadManager({
+    adapters: agents.adapters,
+    publish: (push) => {
+      const stored = pushes.append(push);
+      logPush(log, stored);
+      hub.broadcast(stored);
+    },
+    reposFor: (spaceId) => labelRepos(spaces.repoPaths(spaceId)),
+    readMemory: () => readGlobalMemory(),
+    worktreesDir: options.worktreesDir,
+  });
+  threads.restore(pushes.snapshot().pushes);
+  // Ask early so the first status check doesn't wait on the agents.
+  agents.warm();
+  const terminals = createTerminals({ spawn: spawnNodePty, broadcast: hub.broadcast });
+  const handle = createHandler({
+    threads,
+    spaces,
+    log: pushes,
+    terminals,
+    agentStatus: agents.status,
+    suggestRepos: () => suggestRepos(),
+    history: { summary: () => claudeHistorySummary(), sessions: () => listClaudeSessions() },
+    broadcast: hub.broadcast,
+  });
+
+  const server = await startServer({
+    port: options.port,
+    handle,
+    hub,
+    mcp,
+    token: options.token,
+    origins: options.origins,
+  });
+  mcpUrl = `http://127.0.0.1:${server.port}${MCP_PATH}`;
+  log.info("daemon started", {
+    port: server.port,
+    customClaude: Boolean(options.commands?.claude),
+    customCodex: Boolean(options.commands?.codex),
+  });
+  return {
+    port: server.port,
+    url: `ws://127.0.0.1:${server.port}`,
+    close: async () => {
+      terminals.closeAll();
+      // Stops Codex app-server processes too.
+      agents.close();
+      await server.close();
+      log.info("daemon stopped");
+    },
+  };
+}

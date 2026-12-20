@@ -1,0 +1,25 @@
+appId: app.nok.desktop
+productName: Nok
+copyright: Copyright © Kno Studio
+directories:
+  output: release
+files:
+  - dist/**
+  - package.json
+asarUnpack:
+  - dist/native/**
+  - dist/bin/**
+  - dist/node_modules/node-pty/**
+npmRebuild: false
+nodeGypRebuild: false
+buildDependenciesFromSource: false
+mac:
+  # Unsigned for personal use in V1; signing and notarisation come in V3.
+  identity: null
+  category: public.app-category.developer-tools
+  target: dmg
+dmg:
+  writeUpdateInfo: false
+linux:
+  category: Development
+  target: AppImage

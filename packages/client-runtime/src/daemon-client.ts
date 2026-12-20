@@ -24,9 +24,18 @@ export interface DaemonClientOptions {
   onTerminal?: (msg: TerminalPush) => void;
   onConnect?: (client: DaemonClient) => void;
   url: string;
+  /** The daemon's per-launch token; sent as `?token=`. */
+  token?: string;
 }
 
 const MAX_BACKOFF_MS = 5000;
+
+export function withToken(url: string, token: string | undefined): string {
+  if (!token) return url;
+  const u = new URL(url);
+  u.searchParams.set("token", token);
+  return u.toString();
+}
 
 export interface DaemonRequestError extends Error {
   code: string;
@@ -43,6 +52,7 @@ export function connectDaemon({
   onTerminal,
   onConnect,
   url,
+  token,
 }: DaemonClientOptions): DaemonClient {
   let socket: WebSocket | undefined;
   let attempt = 0;
@@ -115,7 +125,7 @@ export function connectDaemon({
 
   const open = () => {
     if (attempt === 0) onStatus("connecting");
-    socket = new WebSocket(url);
+    socket = new WebSocket(withToken(url, token));
     socket.addEventListener("open", () => {
       attempt = 0;
       onStatus("connected");

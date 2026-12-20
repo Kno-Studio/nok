@@ -1,14 +1,23 @@
+import { desktopBridge } from "@nok/client-runtime";
+import { PROTOCOL_VERSION } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { Kbd } from "@nok/ui/components/kbd";
 import { SidebarRow } from "@nok/ui/components/sidebar-row";
+import { toast } from "@nok/ui/components/sonner";
 import { Toggle } from "@nok/ui/components/toggle";
 import { Bot, Keyboard, SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { AgentRow } from "@/components/setup/AgentRow";
 import { EDITOR_NAMES, useEditors } from "@/components/workbench/files/OpenInEditor";
 import { SOUND_KEY, soundOn } from "@/hooks/useAttention";
+import {
+  disableNotifications,
+  enableNotifications,
+  notificationsOn,
+} from "@/hooks/useSystemNotifications";
+import { formatDebugInfo } from "@/lib/debug-info";
 import { keyLabels, SHORTCUTS } from "@/shortcuts/registry";
-import { useNok } from "@/state/session";
+import { getSession, useNok } from "@/state/session";
 import { type SettingsSection, setEditor, setTheme, type Theme, ui, useUi } from "@/state/ui";
 
 const SECTIONS: { id: SettingsSection; label: string; icon: ReactNode }[] = [
@@ -29,9 +38,32 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
+async function copyDebugInfo() {
+  const session = getSession();
+  const { status, agents } = session.getState();
+  const daemon = await session
+    .request("hello", { client: "web" })
+    .then((r) => ({ version: r.daemonVersion, protocol: PROTOCOL_VERSION }))
+    .catch(() => null);
+  const text = formatDebugInfo({
+    app: desktopBridge()?.app ?? null,
+    browser: navigator.userAgent,
+    daemon,
+    connection: status,
+    agents,
+  });
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Debug info copied");
+  } catch {
+    toast("Couldn't copy debug info");
+  }
+}
+
 function General() {
   const theme = useUi((s) => s.theme);
   const [sound, setSound] = useState(soundOn);
+  const [notify, setNotify] = useState(notificationsOn);
   const themes: { id: Theme; label: string }[] = [
     { id: "system", label: "System" },
     { id: "light", label: "Light" },
@@ -61,6 +93,31 @@ function General() {
         </Toggle>
       </Field>
       <Editor />
+      <Field
+        label="System notifications"
+        hint="When Nok isn't focused: a thread needs approval, finished or failed."
+      >
+        <Toggle
+          pressed={notify}
+          onPressedChange={(on) => {
+            setNotify(on);
+            if (!on) {
+              disableNotifications();
+              return;
+            }
+            void enableNotifications().then((granted) => {
+              if (!granted) toast("Allow notifications for this page in your browser.");
+            });
+          }}
+        >
+          {notify ? "On" : "Off"}
+        </Toggle>
+      </Field>
+      <Field label="Debug info" hint="Versions and agent status, for a bug report. No paths.">
+        <Button variant="ghost" onClick={() => void copyDebugInfo()}>
+          Copy debug info
+        </Button>
+      </Field>
     </>
   );
 }

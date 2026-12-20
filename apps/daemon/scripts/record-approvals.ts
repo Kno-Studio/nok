@@ -33,6 +33,7 @@ const server = await startServer({
   hub: createHub(),
   mcp,
   handle: async () => ({}) as never,
+  token: "record",
 });
 const url = `http://127.0.0.1:${server.port}/mcp`;
 const requests: { turn: number; heldMs: number; raw: unknown; decision: ApprovalDecision }[] = [];

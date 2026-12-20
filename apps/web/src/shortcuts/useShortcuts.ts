@@ -1,3 +1,4 @@
+import { desktopBridge } from "@nok/client-runtime";
 import { useEffect, useRef } from "react";
 import { matches, SHORTCUTS, type ShortcutId } from "./registry";
 
@@ -17,6 +18,11 @@ export function useShortcuts(handlers: Partial<Record<ShortcutId, () => unknown>
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    // The desktop menu holds the same accelerators, so its clicks arrive here instead.
+    const offMenu = desktopBridge()?.onShortcut((id) => ref.current[id]?.());
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      offMenu?.();
+    };
   }, []);
 }

@@ -12,6 +12,7 @@ import { type DaemonServer, startServer } from "../src/server.ts";
 import { createSpaceStore } from "../src/spaces/store.ts";
 import { fakeSpawner } from "./helpers/fake-pty.ts";
 
+const TOKEN = "test-token";
 let server: DaemonServer;
 
 beforeEach(async () => {
@@ -49,16 +50,17 @@ beforeEach(async () => {
     suggestRepos: async () => [repo("/dev/suggested")],
     broadcast: hub.broadcast,
   });
-  server = await startServer({ port: 0, handle, hub });
+  server = await startServer({ port: 0, handle, hub, token: TOKEN, origins: ["nok://app"] });
 });
 
 afterEach(async () => {
   await server.close();
 });
 
-function connect(origin?: string): Promise<WebSocket> {
+function connect(origin?: string, token = TOKEN): Promise<WebSocket> {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${server.port}`, origin ? { origin } : {});
+    const url = `ws://127.0.0.1:${server.port}/?token=${token}`;
+    const ws = new WebSocket(url, origin ? { origin } : {});
     ws.once("open", () => resolve(ws));
     ws.once("error", reject);
   });
@@ -149,6 +151,16 @@ describe("daemon server", () => {
   it("accepts a local page origin", async () => {
     const ws = await connect("http://localhost:5173");
     ws.close();
+  });
+
+  it("accepts an allowed app origin", async () => {
+    const ws = await connect("nok://app");
+    ws.close();
+  });
+
+  it("refuses a socket without the token", async () => {
+    await expect(connect(undefined, "")).rejects.toThrow();
+    await expect(connect(undefined, "wrong-token")).rejects.toThrow();
   });
 
   it("refuses a remote page origin", async () => {

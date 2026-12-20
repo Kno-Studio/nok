@@ -73,6 +73,7 @@ export interface Session {
 
 export interface SessionOptions {
   url: string;
+  token?: string;
   storage: KeyValueStorage;
   /** Injected so tests can drive the session without a socket. */
   connect?: typeof connectDaemon;
@@ -96,7 +97,12 @@ export function newThreadMode(state: SessionState): ThreadMode {
   return space ? (state.newThreadModes[space.id] ?? "local") : "local";
 }
 
-export function createSession({ url, storage, connect = connectDaemon }: SessionOptions): Session {
+export function createSession({
+  url,
+  token,
+  storage,
+  connect = connectDaemon,
+}: SessionOptions): Session {
   let state: SessionState = {
     status: "connecting",
     agents: null,
@@ -124,6 +130,7 @@ export function createSession({ url, storage, connect = connectDaemon }: Session
   let buffer: ThreadPush[] | null = null;
   const client = connect({
     url,
+    token,
     onStatus: (status) => set({ status }),
     onPush: (msg) => {
       if (buffer) buffer.push(msg);
