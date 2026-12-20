@@ -35,14 +35,17 @@ beforeEach(async () => {
     spaces,
     log,
     terminals: createTerminals({ spawn: fakeSpawner().spawn, broadcast: hub.broadcast }),
-    agentStatus: async () => ({
-      installed: true,
-      version: "1.0.0",
-      signedIn: true,
-      message: null,
-      models: [],
-      plan: null,
-    }),
+    agentStatus: async () => {
+      const ready = {
+        installed: true,
+        version: "1.0.0",
+        signedIn: true,
+        message: null,
+        models: [],
+        plan: null,
+      };
+      return { claude: ready, codex: ready };
+    },
     suggestRepos: async () => [repo("/dev/suggested")],
     broadcast: hub.broadcast,
   });
@@ -78,7 +81,7 @@ describe("daemon server", () => {
     expect(reply).toMatchObject({
       kind: "result",
       id: "1",
-      result: { protocolVersion: 5 },
+      result: { protocolVersion: 6 },
     });
     ws.close();
   });

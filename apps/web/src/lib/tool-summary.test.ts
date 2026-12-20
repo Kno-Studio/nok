@@ -96,3 +96,30 @@ describe("relativePath", () => {
     expect(relativePath("/etc/hosts", repos)).toBe("/etc/hosts");
   });
 });
+
+describe("Codex file changes", () => {
+  const input = {
+    file_path: "/r/README.md",
+    changes: [
+      { path: "/r/README.md", kind: "update", diff: "@@ -1 +1 @@\n-# Demo\n+# Hello\n" },
+      { path: "/r/CHANGELOG.md", kind: "add", diff: "+# Changes\n" },
+    ],
+  };
+  const repos = [{ name: "r", path: "/r" }];
+
+  it("labels an applied patch as an edit", () => {
+    const done = { output: "", isError: false, denied: false };
+    expect(summarizeTool("ApplyPatch", input, done, repos)).toMatchObject({
+      kind: "edit",
+      label: "Edited README.md and 1 more file",
+    });
+  });
+
+  it("previews the diff when asking", () => {
+    expect(describeAction("ApplyPatch", input, repos).preview).toEqual([
+      ["-", "# Demo"],
+      ["+", "# Hello"],
+      ["+", "# Changes"],
+    ]);
+  });
+});

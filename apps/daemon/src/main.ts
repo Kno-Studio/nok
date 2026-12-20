@@ -1,8 +1,6 @@
 import { DAEMON_DEFAULT_PORT, PRODUCT_NAME } from "@nok/contracts";
-import { detectClaude } from "./adapters/claude/detect.ts";
 import { claudeHistorySummary, listClaudeSessions } from "./adapters/claude/history.ts";
-import { cachedModels, listClaudeModels } from "./adapters/claude/models.ts";
-import { createClaudeAdapter } from "./adapters/claude/run-turn.ts";
+import { createAgentRegistry } from "./agents/registry.ts";
 import { createEventStore } from "./db/event-store.ts";
 import { openDb } from "./db/open.ts";
 import { createHandler } from "./handlers.ts";
@@ -25,15 +23,13 @@ const log = createPushLog(createEventStore(db));
 const spaces = createSpaceStore(db);
 const mcp = createMcpHost();
 let mcpUrl = "";
-const claudeModels = cachedModels(() =>
-  listClaudeModels({ command: process.env.NOK_CLAUDE_COMMAND }),
-);
+const agents = createAgentRegistry({
+  mcp: { host: mcp, url: () => mcpUrl },
+  // Agent binaries outside PATH (or replay scripts in development).
+  commands: { claude: process.env.NOK_CLAUDE_COMMAND, codex: process.env.NOK_CODEX_COMMAND },
+});
 const threads = createThreadManager({
-  runTurn: createClaudeAdapter({
-    // Points at a claude binary outside PATH (or a replay script in development).
-    command: process.env.NOK_CLAUDE_COMMAND,
-    mcp: { host: mcp, url: () => mcpUrl },
-  }),
+  adapters: agents.adapters,
   publish: (push) => hub.broadcast(log.append(push)),
   reposFor: (spaceId) => labelRepos(spaces.repoPaths(spaceId)),
   readMemory: () => readGlobalMemory(),
@@ -41,15 +37,15 @@ const threads = createThreadManager({
   worktreesDir: process.env.NOK_WORKTREES_DIR,
 });
 threads.restore(log.snapshot().pushes);
-// Ask early so the first status check doesn't wait on Claude Code.
-void claudeModels();
+// Ask early so the first status check doesn't wait on the agents.
+agents.warm();
 const terminals = createTerminals({ spawn: spawnNodePty, broadcast: hub.broadcast });
 const handle = createHandler({
   threads,
   spaces,
   log,
   terminals,
-  agentStatus: () => detectClaude(undefined, process.env.NOK_CLAUDE_COMMAND, claudeModels),
+  agentStatus: agents.status,
   suggestRepos: () => suggestRepos(),
   history: { summary: () => claudeHistorySummary(), sessions: () => listClaudeSessions() },
   broadcast: hub.broadcast,
@@ -62,9 +58,13 @@ console.log(`${PRODUCT_NAME} daemon listening on ws://127.0.0.1:${server.port}`)
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
     terminals.closeAll();
+    agents.close();
     void server.close().then(() => process.exit(0));
   });
 }
 if (process.env.NOK_CLAUDE_COMMAND) {
   console.log(`Using Claude command ${process.env.NOK_CLAUDE_COMMAND}`);
+}
+if (process.env.NOK_CODEX_COMMAND) {
+  console.log(`Using Codex command ${process.env.NOK_CODEX_COMMAND}`);
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { AgentId } from "./agent.ts";
 
-export const Provider = z.enum(["claude"]);
+export const Provider = AgentId;
 export type Provider = z.infer<typeof Provider>;
 
 const SessionStarted = z.object({

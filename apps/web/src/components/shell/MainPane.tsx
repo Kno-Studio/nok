@@ -6,6 +6,7 @@ import { SetupScreen } from "@/components/setup/SetupScreen";
 import { NewThread } from "@/components/thread/NewThread";
 import { ThreadHeader } from "@/components/thread/ThreadHeader";
 import { ThreadView } from "@/components/thread/ThreadView";
+import { isReady } from "@/lib/agents";
 import { useNok } from "@/state/session";
 import { useUi } from "@/state/ui";
 
@@ -15,7 +16,8 @@ const RECONNECTING = "Reconnecting to the Nok daemon…";
 export function MainPane() {
   const view = useUi((s) => s.view);
   const status = useNok((s) => s.status);
-  const agent = useNok((s) => s.agent);
+  const agents = useNok((s) => s.agents);
+  const newAgent = useNok((s) => s.newThreadAgent);
   const spaces = useNok((s) => s.spaces);
   const space = useNok(activeSpace);
   const requestError = useNok((s) => s.requestError);
@@ -27,7 +29,9 @@ export function MainPane() {
   const threadSpace = spaces?.find((s) => s.id === opened?.spaceId);
   const thread = threadSpace ? opened : undefined;
 
-  const agentReady = agent === null || (agent.installed && agent.signedIn);
+  // The agent that runs the next turn: the thread's, or the one picked for a new thread.
+  const agent = agents ? agents[thread?.agent ?? newAgent] : null;
+  const agentReady = agent === null || isReady(agent);
   const blocker =
     status === "offline"
       ? OFFLINE

@@ -1,17 +1,31 @@
 import type { RateLimitView } from "@nok/client-runtime";
+import { AGENT_NAMES, type AgentId } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { NoticeRow } from "@nok/ui/components/notice-row";
 import { clock, until } from "@/lib/time";
 
 interface LimitNoticeProps {
   plan: string;
+  agent: AgentId;
+  /** The other agent, when it's ready to take over. */
+  other: AgentId | null;
+  onContinueWith: (agent: AgentId) => void;
   limit: RateLimitView | null;
   scheduled: { at: number } | null;
   onResumeAt: (at: number) => void;
   onStop: () => void;
 }
 
-export function LimitNotice({ plan, limit, scheduled, onResumeAt, onStop }: LimitNoticeProps) {
+export function LimitNotice({
+  plan,
+  agent,
+  other,
+  onContinueWith,
+  limit,
+  scheduled,
+  onResumeAt,
+  onStop,
+}: LimitNoticeProps) {
   const resetsAt = limit?.resetsAt ?? null;
   const window = limit?.window ? `${limit.window} ` : "";
   const resumeAt = resetsAt ? resetsAt + 60_000 : null;
@@ -30,6 +44,14 @@ export function LimitNotice({ plan, limit, scheduled, onResumeAt, onStop }: Limi
             {resumeAt && (
               <Button onClick={() => onResumeAt(resumeAt)}>Resume at {clock(resumeAt)}</Button>
             )}
+            {other && (
+              <Button
+                variant={resumeAt ? "ghost" : "default"}
+                onClick={() => onContinueWith(other)}
+              >
+                Continue with {AGENT_NAMES[other]}
+              </Button>
+            )}
             <Button variant="ghost" onClick={onStop}>
               Stop here
             </Button>
@@ -42,7 +64,7 @@ export function LimitNotice({ plan, limit, scheduled, onResumeAt, onStop }: Limi
       </span>{" "}
       {resetsAt
         ? `Resets at ${clock(resetsAt)}, in ${until(resetsAt)}.`
-        : "Claude didn’t say when it resets."}
+        : `${AGENT_NAMES[agent]} didn’t say when it resets.`}
     </NoticeRow>
   );
 }

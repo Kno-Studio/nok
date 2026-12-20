@@ -1,6 +1,6 @@
 import {
   type AgentSession,
-  type AgentStatus,
+  type AgentStatuses,
   type ClientRequest,
   PROTOCOL_VERSION,
   type RepoInfo,
@@ -19,7 +19,7 @@ import { createWorkbench } from "./workbench.ts";
 export interface HandlerDeps {
   threads: ThreadManager;
   spaces: SpaceStore;
-  agentStatus: () => Promise<AgentStatus>;
+  agentStatus: () => Promise<AgentStatuses>;
   suggestRepos: () => Promise<RepoInfo[]>;
   history?: {
     summary: () => Promise<{ sessions: number; projects: number }>;
@@ -50,7 +50,7 @@ export function createHandler({
         return { pong: true, at: Date.now() };
       case "hello":
         return { protocolVersion: PROTOCOL_VERSION, daemonVersion: DAEMON_VERSION };
-      case "agent.status":
+      case "agents.status":
         return agentStatus();
       case "thread.start":
         // Throws not_found for a removed space before any thread exists.
@@ -62,6 +62,7 @@ export function createHandler({
             req.params.mode,
             req.params.model,
             req.params.resume,
+            req.params.agent,
           ),
         };
       case "thread.changes":
@@ -69,7 +70,7 @@ export function createHandler({
       case "thread.commit":
         return { commits: await threads.commit(req.params.threadId, req.params.message) };
       case "thread.model":
-        threads.setModel(req.params.threadId, req.params.model);
+        threads.setModel(req.params.threadId, req.params.model, req.params.agent);
         return { ok: true };
       case "thread.schedule":
         threads.schedule(req.params.threadId, req.params.prompt, req.params.at);

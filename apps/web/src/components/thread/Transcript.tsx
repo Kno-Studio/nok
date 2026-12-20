@@ -1,5 +1,5 @@
 import type { TranscriptItem } from "@nok/client-runtime";
-import type { ApprovalDecision, PlanStep } from "@nok/contracts";
+import { AGENT_NAMES, type ApprovalDecision, type PlanStep } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { NoticeRow } from "@nok/ui/components/notice-row";
 import { ArrowDown } from "lucide-react";
@@ -108,6 +108,13 @@ export function Transcript({ items, plan = null, repos, onAnswer }: TranscriptPr
                   <NoticeRow key={key}>
                     Resumed from Claude Code · {age(item.updatedAt)} ago. Earlier messages stay in
                     Claude Code.
+                  </NoticeRow>
+                );
+              case "switched":
+                return (
+                  <NoticeRow key={key}>
+                    Switched to {AGENT_NAMES[item.agent]}. It starts a new session with a summary of
+                    this thread from {AGENT_NAMES[item.from]}.
                   </NoticeRow>
                 );
               case "plan":

@@ -161,3 +161,34 @@ describe("thread modes and changes", () => {
     expect(commit("  ")).toBe(false);
   });
 });
+
+describe("agents", () => {
+  it("starts a thread on Claude unless told otherwise", () => {
+    const req = ClientRequest.parse({
+      id: "1",
+      method: "thread.start",
+      params: { spaceId: "sp_1", prompt: "hi" },
+    });
+    expect(req.method === "thread.start" && req.params.agent).toBe("claude");
+  });
+
+  it("switches agent through thread.model", () => {
+    const req = ClientRequest.parse({
+      id: "1",
+      method: "thread.model",
+      params: { threadId: "th_1", model: "gpt-6-luna", agent: "codex" },
+    });
+    expect(req.method === "thread.model" && req.params.agent).toBe("codex");
+  });
+
+  it("accepts a thread_agent push", () => {
+    const msg = ServerMessage.parse({
+      kind: "thread_agent",
+      seq: 3,
+      threadId: "th_1",
+      agent: "codex",
+      from: "claude",
+    });
+    expect(msg.kind).toBe("thread_agent");
+  });
+});

@@ -63,6 +63,12 @@ export function summarizeTool(
       kind = "edit";
       label = `${name === "Write" ? "Wrote" : "Edited"} ${path}`;
       break;
+    case "ApplyPatch": {
+      kind = "edit";
+      const count = patchChanges(input).length;
+      label = count > 1 ? `Edited ${path} and ${plural(count - 1, "more file")}` : `Edited ${path}`;
+      break;
+    }
     case "Bash":
       kind = "run";
       label = `Ran ${clip(str(input, "command") ?? "a command")}`;
@@ -107,6 +113,13 @@ export function summarizeTool(
   if (result.denied) return { kind, label: request, meta: "denied", tone: "denied" };
   if (result.isError) return { kind, label, meta: "failed", tone: "failed" };
   return { kind, label, meta, tone: "default" };
+}
+
+/** Codex file changes: `{ file_path, changes: [{ path, kind, diff }] }`. */
+function patchChanges(input: unknown): { path: string; diff: string }[] {
+  const changes = (input as { changes?: unknown } | null)?.changes;
+  if (!Array.isArray(changes)) return [];
+  return changes.map((c) => ({ path: str(c, "path") ?? "", diff: str(c, "diff") ?? "" }));
 }
 
 export interface ActionSummary {
@@ -161,6 +174,22 @@ export function describeAction(name: string, input: unknown, repos?: RepoScope):
     }
     case "NotebookEdit":
       return { kind: "edit", verb: "Edit", target: path, preview: null };
+    case "ApplyPatch": {
+      const changes = patchChanges(input);
+      const lines = changes.flatMap((c) =>
+        c.diff
+          .split("\n")
+          .filter((l) => l && !l.startsWith("@@"))
+          .map((l): [string, string] => [l[0] === "+" || l[0] === "-" ? l[0] : " ", l.slice(1)]),
+      );
+      const others = changes.length > 1 ? ` and ${plural(changes.length - 1, "more file")}` : "";
+      return {
+        kind: "edit",
+        verb: "Edit",
+        target: `${path}${others}`,
+        preview: lines.length > 0 ? capped(lines) : null,
+      };
+    }
     case "WebFetch":
       return { kind: "web", verb: "Fetch", target: str(input, "url") ?? "", preview: null };
     case "WebSearch":

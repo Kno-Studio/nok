@@ -2,7 +2,7 @@ import { spawn as nodeSpawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import type { AgentModel } from "@nok/contracts";
 import { z } from "zod";
-import { createLineSplitter } from "./ndjson.ts";
+import { createLineSplitter } from "../../lib/ndjson.ts";
 import type { SpawnClaude } from "./run-turn.ts";
 
 export const DEFAULT_ONLY: AgentModel[] = [

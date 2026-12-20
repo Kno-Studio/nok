@@ -1,0 +1,8 @@
+#!/bin/sh
+# Development stand-in for the codex CLI: NOK_CODEX_COMMAND="$PWD/apps/daemon/scripts/fake-codex"
+dir=$(cd "$(dirname "$0")" && pwd)
+case "$1" in
+  --version) echo "codex-cli 0.0.0-fake" ;;
+  app-server) exec "$dir/../node_modules/.bin/tsx" "$dir/fake-codex.ts" ;;
+  *) echo "fake-codex: only --version and app-server" >&2; exit 2 ;;
+esac

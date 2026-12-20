@@ -9,3 +9,7 @@ export async function collect<T>(iterable: AsyncIterable<T>): Promise<T[]> {
   for await (const item of iterable) out.push(item);
   return out;
 }
+
+export function codexFixture(name: string): string {
+  return readFileSync(new URL(`../fixtures/codex/${name}`, import.meta.url), "utf8");
+}

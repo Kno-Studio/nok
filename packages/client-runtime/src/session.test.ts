@@ -101,6 +101,7 @@ describe("createSession", () => {
       prompt: "Fix the bug",
       mode: "local",
       model: "opus",
+      agent: "claude",
       resume: undefined,
     });
     expect(session.getState().activeThreadId).toBe("t9");
@@ -154,5 +155,35 @@ describe("onTerminal", () => {
     daemon.terminal({ kind: "terminal_exit", terminalId: "x", exitCode: 0 });
     expect(seen).toEqual([{ kind: "terminal_output", terminalId: "x", data: "hi" }]);
     expect(session.getState()).toBe(before);
+  });
+});
+
+describe("continueWith", () => {
+  it("switches the open thread to the other agent, then sends", async () => {
+    const daemon = fakeDaemon({
+      "threads.snapshot": {
+        pushes: [{ kind: "thread_space", seq: 1, threadId: "t1", spaceId: "a" }],
+        seq: 1,
+      },
+      "thread.model": { ok: true },
+      "thread.send": { ok: true },
+    });
+    const session = createSession({
+      url: "ws://x",
+      storage: memoryStorage(),
+      connect: daemon.connect,
+    });
+    daemon.open();
+    await flush();
+    session.openThread("t1");
+    session.continueWith("codex", "Continue.");
+    await flush();
+    const calls = daemon.calls.filter(
+      (c) => c.method.startsWith("thread.") && c.method !== "thread.changes",
+    );
+    expect(calls).toEqual([
+      { method: "thread.model", params: { threadId: "t1", model: "default", agent: "codex" } },
+      { method: "thread.send", params: { threadId: "t1", prompt: "Continue." } },
+    ]);
   });
 });

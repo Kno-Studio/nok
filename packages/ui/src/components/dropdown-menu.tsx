@@ -79,7 +79,7 @@ function DropdownMenuItem({
       data-slot="dropdown-menu-item"
       data-inset={inset}
       className={cn(
-        "group/dropdown-menu-item relative flex h-row cursor-default items-center gap-2 rounded-control px-2.5 text-sm outline-hidden select-none data-highlighted:bg-hover data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-fg-3 [&_svg:not([class*='size-'])]:size-3.5",
+        "group/dropdown-menu-item relative flex min-h-row cursor-default items-center gap-2 rounded-control px-2.5 text-sm outline-hidden select-none data-highlighted:bg-hover data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-fg-3 [&_svg:not([class*='size-'])]:size-3.5",
         className,
       )}
       {...props}

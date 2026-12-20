@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+export const AgentId = z.enum(["claude", "codex"]);
+export type AgentId = z.infer<typeof AgentId>;
+export const AGENT_IDS = AgentId.options;
+export const AGENT_NAMES: Record<AgentId, string> = { claude: "Claude", codex: "Codex" };
+
 export const AgentModel = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
@@ -18,6 +23,9 @@ export const AgentStatus = z.object({
   plan: z.string().nullable(),
 });
 export type AgentStatus = z.infer<typeof AgentStatus>;
+
+export const AgentStatuses = z.object({ claude: AgentStatus, codex: AgentStatus });
+export type AgentStatuses = z.infer<typeof AgentStatuses>;
 
 export const AgentSession = z.object({
   id: z.string().min(1),

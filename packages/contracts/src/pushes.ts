@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ModelId, Resume } from "./agent.ts";
+import { AgentId, ModelId, Resume } from "./agent.ts";
 import { Commit, RepoChanges, ThreadMode, ThreadRepo } from "./changes.ts";
 import { Seq, SpaceId, ThreadId } from "./common.ts";
 import { AgentEvent } from "./events.ts";
@@ -24,6 +24,14 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     repos: z.array(ThreadRepo),
   }),
   z.object({ kind: z.literal("thread_model"), seq: Seq, threadId: ThreadId, model: ModelId }),
+  /** The agent that runs the next turn. `from` is null when the thread starts. */
+  z.object({
+    kind: z.literal("thread_agent"),
+    seq: Seq,
+    threadId: ThreadId,
+    agent: AgentId,
+    from: AgentId.nullable(),
+  }),
   z.object({ kind: z.literal("thread_resumed"), seq: Seq, threadId: ThreadId, ...Resume.shape }),
   z.object({ kind: z.literal("thread_renamed"), seq: Seq, threadId: ThreadId, title: z.string() }),
   z.object({ kind: z.literal("thread_deleted"), seq: Seq, threadId: ThreadId }),

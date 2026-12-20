@@ -10,7 +10,9 @@
     "test": "vitest run",
     "record:claude": "tsx scripts/record-claude.ts",
     "record:approvals": "tsx scripts/record-approvals.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "record:codex": "tsx scripts/record-codex.ts",
+    "codex:types": "tsx scripts/generate-codex-types.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

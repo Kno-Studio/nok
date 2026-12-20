@@ -238,3 +238,29 @@ describe("snapshots", () => {
     expect(applyPush(state, covered)).toBe(state);
   });
 });
+
+describe("thread_agent", () => {
+  it("records the agent, and a notice only for a switch", () => {
+    let state = applyPush(emptyThreads, {
+      kind: "thread_agent",
+      seq: 1,
+      threadId: "t1",
+      agent: "claude",
+      from: null,
+    });
+    expect(state.byId.t1?.items).toEqual([]);
+    state = applyPush(state, {
+      kind: "thread_agent",
+      seq: 2,
+      threadId: "t1",
+      agent: "codex",
+      from: "claude",
+    });
+    expect(state.byId.t1?.agent).toBe("codex");
+    expect(state.byId.t1?.items.at(-1)).toMatchObject({
+      kind: "switched",
+      agent: "codex",
+      from: "claude",
+    });
+  });
+});

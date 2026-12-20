@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ModelId, Resume } from "../agent.ts";
+import { AgentId, ModelId, Resume } from "../agent.ts";
 import { Commit, RepoChanges, ThreadMode } from "../changes.ts";
 import { Ok, Prompt, Seq, SpaceId, ThreadId } from "../common.ts";
 import { ThreadPush } from "../pushes.ts";
@@ -11,6 +11,7 @@ export const threadMethods = {
       spaceId: SpaceId,
       prompt: Prompt,
       mode: ThreadMode.default("local"),
+      agent: AgentId.default("claude"),
       model: ModelId.default("default"),
       resume: Resume.optional(),
     }),
@@ -33,7 +34,8 @@ export const threadMethods = {
     result: Ok,
   },
   "thread.model": {
-    params: z.object({ threadId: ThreadId, model: ModelId }),
+    /** A different agent takes over on the next turn, in a new session seeded with a handoff. */
+    params: z.object({ threadId: ThreadId, model: ModelId, agent: AgentId.optional() }),
     result: Ok,
   },
   "thread.changes": {
