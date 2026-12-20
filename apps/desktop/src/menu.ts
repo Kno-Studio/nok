@@ -56,8 +56,11 @@ export function buildMenu(run: (id: ShortcutId) => void, dev: boolean): Menu {
       label: "View",
       submenu: [
         item("palette"),
+        item("find-file"),
+        { type: "separator" },
         item("sidebar"),
         item("workbench"),
+        item("terminal"),
         { type: "separator" },
         { role: "resetZoom" },
         { role: "zoomIn" },

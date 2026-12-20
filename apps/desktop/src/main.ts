@@ -10,13 +10,14 @@ import { buildMenu } from "./menu.ts";
 import { APP_ORIGIN, bundlePaths, nokDir } from "./paths.ts";
 import { registerScheme, serveWeb } from "./protocol.ts";
 import { loginShellPath, mergePath } from "./shell-path.ts";
-import { createWindow, windowStatePath } from "./window.ts";
+import { createWindow, saveWindow, windowStatePath } from "./window.ts";
 
 const devUrl = process.env.NOK_DEV_URL;
 const paths = bundlePaths(dirname(fileURLToPath(import.meta.url)));
 const log = createLogger({ name: "desktop.log" });
 let daemon: RunningDaemon | undefined;
 let win: BrowserWindow | undefined;
+const statePath = () => windowStatePath(nokDir());
 
 registerScheme();
 
@@ -24,7 +25,7 @@ function openWindow(info: { url: string; token: string }) {
   win = createWindow({
     url: devUrl ?? `${APP_ORIGIN}/`,
     preload: paths.preload,
-    statePath: windowStatePath(nokDir()),
+    statePath: statePath(),
     appOrigins: devUrl ? [new URL(devUrl).origin] : [APP_ORIGIN],
   });
   win.on("closed", () => {
@@ -72,6 +73,7 @@ async function start() {
 }
 
 if (!app.requestSingleInstanceLock()) {
+  log.info("another instance is running; focusing it");
   app.quit();
 } else {
   app.on("second-instance", () => {
@@ -84,12 +86,16 @@ if (!app.requestSingleInstanceLock()) {
     // On macOS the app, and its daemon, stay up for notifications until you quit.
     if (process.platform !== "darwin") app.quit();
   });
+  // Stop the daemon (and its terminals) before exiting. app.exit skips the window's close
+  // events, so its state is saved here first.
   let quitting = false;
   app.on("before-quit", (event) => {
-    if (quitting || !daemon) return;
+    if (!daemon) return;
     event.preventDefault();
+    if (quitting) return;
     quitting = true;
-    void daemon.close().finally(() => app.quit());
+    if (win) saveWindow(win, statePath());
+    void daemon.close().finally(() => app.exit(0));
   });
   app
     .whenReady()

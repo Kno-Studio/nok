@@ -3,12 +3,6 @@ import { z } from "zod";
 
 const AbsolutePath = z.string().min(1).refine(isAbsolute, "Path must be absolute.");
 
-export const OpenInEditor = z.object({
-  path: AbsolutePath,
-  line: z.number().int().positive().optional(),
-  editor: z.enum(["system", "vscode", "cursor", "zed"]).default("system"),
-});
-
 export const RevealPath = AbsolutePath;
 
 export const Notice = z.object({

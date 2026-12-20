@@ -9,6 +9,7 @@ files:
 asarUnpack:
   - dist/native/**
   - dist/bin/**
+  - dist/node_modules/node-pty/**
 npmRebuild: false
 nodeGypRebuild: false
 buildDependenciesFromSource: false

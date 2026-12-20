@@ -39,7 +39,8 @@ await build({
   format: "esm",
   outExtension: { ".js": ".mjs" },
   banner: { js: banner },
-  external: ["electron", "bufferutil", "utf-8-validate"],
+  // node-pty finds its addon and spawn-helper next to its own files, so it ships as a module.
+  external: ["electron", "bufferutil", "utf-8-validate", "node-pty"],
   alias: { "@vscode/ripgrep": join(root, "src/stubs/ripgrep.ts") },
 });
 await build({
@@ -63,6 +64,20 @@ const addon = [
 if (!addon) throw new Error("No better-sqlite3 addon. Run scripts/native.mjs first.");
 mkdirSync(join(dist, "native"));
 cpSync(addon, join(dist, "native/better_sqlite3.node"));
+
+const pty = join(root, ".native/node_modules/node-pty");
+const ptyOut = join(dist, "node_modules/node-pty");
+const ptyBuilt = existsSync(join(pty, "build/Release/pty.node"));
+for (const part of [
+  "package.json",
+  "lib",
+  ptyBuilt ? "build/Release" : `prebuilds/${process.platform}-${process.arch}`,
+]) {
+  cpSync(join(pty, part), join(ptyOut, part), {
+    recursive: true,
+    filter: (src) => !/\.(map|ts)$|\.test\.js$|obj\.target|\.deps|node-addon-api/.test(src),
+  });
+}
 
 const daemonRequire = createRequire(join(daemonDir, "package.json"));
 const { rgPath } = await import(pathToFileURL(daemonRequire.resolve("@vscode/ripgrep")).href);

@@ -3,8 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { menuShortcut, toAccelerator } from "../src/accelerator.ts";
-import { editorCommand } from "../src/editor.ts";
-import { ExternalUrl, OpenInEditor } from "../src/ipc-schema.ts";
+import { ExternalUrl, RevealPath } from "../src/ipc-schema.ts";
 import { mergePath } from "../src/shell-path.ts";
 import { isAppUrl, resolveWebFile } from "../src/web-path.ts";
 
@@ -16,17 +15,10 @@ describe("accelerators", () => {
   });
 });
 
-describe("editorCommand", () => {
-  it("opens at a line where the editor supports it", () => {
-    expect(editorCommand("vscode", "/src/a.ts", 12).args).toEqual(["-g", "/src/a.ts:12"]);
-    expect(editorCommand("zed", "/src/a.ts").args).toEqual(["/src/a.ts"]);
-  });
-});
-
 describe("ipc schemas", () => {
   it("only takes absolute paths", () => {
-    expect(OpenInEditor.safeParse({ path: "src/a.ts" }).success).toBe(false);
-    expect(OpenInEditor.parse({ path: "/src/a.ts" }).editor).toBe("system");
+    expect(RevealPath.safeParse("src/a.ts").success).toBe(false);
+    expect(RevealPath.parse("/src/a.ts")).toBe("/src/a.ts");
   });
 
   it("only opens web and mail links", () => {

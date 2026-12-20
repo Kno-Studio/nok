@@ -13,12 +13,15 @@ export interface WindowOptions {
 
 const isWebLink = (url: string) => /^(https?|mailto):/.test(url);
 
+export function saveWindow(win: BrowserWindow, path: string) {
+  if (win.isDestroyed()) return;
+  const state: WindowState = { bounds: win.getNormalBounds(), maximized: win.isMaximized() };
+  saveState(path, state);
+}
+
 function trackState(win: BrowserWindow, path: string) {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const save = () => {
-    const state: WindowState = { bounds: win.getNormalBounds(), maximized: win.isMaximized() };
-    saveState(path, state);
-  };
+  const save = () => saveWindow(win, path);
   const later = () => {
     clearTimeout(timer);
     timer = setTimeout(save, 500);

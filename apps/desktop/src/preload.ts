@@ -14,8 +14,6 @@ if (info) {
   const bridge: DesktopBridge = {
     daemon: info.daemon,
     app: info.app,
-    openInEditor: (path, line, editor) =>
-      ipcRenderer.invoke(CHANNELS.openInEditor, { path, line, editor }),
     revealInFinder: (path) => ipcRenderer.invoke(CHANNELS.reveal, path),
     notify: (notice) => ipcRenderer.send(CHANNELS.notify, notice),
     openExternal: (url) => ipcRenderer.invoke(CHANNELS.openExternal, url),
