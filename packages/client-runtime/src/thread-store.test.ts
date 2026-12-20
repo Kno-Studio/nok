@@ -9,7 +9,7 @@ import {
   pendingApproval,
   setChanges,
   type ThreadsState,
-} from "./thread-store";
+} from "./thread-store.ts";
 
 function sequencer() {
   let seq = 0;

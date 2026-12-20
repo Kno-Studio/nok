@@ -1,6 +1,5 @@
 import {
   type ClientRequest,
-  DAEMON_DEFAULT_PORT,
   type RpcMethod,
   type RpcParams,
   type RpcResult,
@@ -22,10 +21,9 @@ export interface DaemonClientOptions {
   onPush: (msg: ThreadPush) => void;
   onSpaces?: (spaces: Space[]) => void;
   onConnect?: (client: DaemonClient) => void;
-  url?: string;
+  url: string;
 }
 
-const DEFAULT_URL = `ws://127.0.0.1:${DAEMON_DEFAULT_PORT}`;
 const MAX_BACKOFF_MS = 5000;
 
 export interface DaemonRequestError extends Error {
@@ -41,7 +39,7 @@ export function connectDaemon({
   onPush,
   onSpaces,
   onConnect,
-  url = import.meta.env.VITE_NOK_DAEMON_URL ?? DEFAULT_URL,
+  url,
 }: DaemonClientOptions): DaemonClient {
   let socket: WebSocket | undefined;
   let attempt = 0;
