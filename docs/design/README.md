@@ -22,7 +22,8 @@ Live canvas (newest version): https://claude.ai/artifact/GX3VtTAT8pAXtxpX4bChmS
 - Sidebar: plain background, no gradient wash and no film grain (both removed from the UI on request).
 - System UI font for text, Geist Mono for code, paths and numbers.
 - Small controls: buttons 26px tall, 12px text, radius 7. Main send button 34px.
-- Keyboard first: show kbd chips (⌘K, ⌘J, ⌘B, ↵).
+- Keyboard first: show kbd chips (⌘N, ⌘J, ⌘B, ↵), and only for shortcuts that work.
+- Composer: the text sits on top; attach (paperclip, which opens the `@` file picker) and send sit on a row below it. Chips under the composer: repos, worktree toggle, model picker, and the mode as a plain label.
 - Respect prefers-reduced-motion for every animation.
 
 ## Logo

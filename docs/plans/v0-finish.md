@@ -13,25 +13,17 @@ V0 gate: provider terms checked before going further.
 | Daemon WebSocket server, Claude Code adapter | Done |
 | Thread view, streaming transcript, tool rows, Allow / Deny | Done |
 | Nok MCP server: `nok_search`, `nok_repo_map` | Done |
-| Git worktree per thread, diff view, commit | M3: optional worktree per thread (off by default), Changes tab, commit |
-| Workspace = list of repo paths, passed with `--add-dir` | **Not started** (one repo from `$NOK_REPO` / cwd) |
-| `~/.nok/memory/GLOBAL.md` via `--append-system-prompt` | **Not started** (path helper only) |
-| SQLite + Drizzle storage | **Not started** (threads live in memory; a restart loses them) |
-| CI: typecheck, lint, tests, replay tests on every PR | **Not started** |
-| Designs listed as V0: Setup, Add space, thread states, usage limit, plan, dark mode | Partly (thread states, dark mode) |
+| Git worktree per thread, diff view, commit | Done (M3): optional worktree per thread, Changes tab, commit |
+| Workspace = list of repo paths, passed with `--add-dir` | Done (M2) |
+| `~/.nok/memory/GLOBAL.md` via `--append-system-prompt` | Done (M1) |
+| SQLite + Drizzle storage | Done (M1) |
+| CI: typecheck, lint, tests, replay tests on every PR | Done (M1) |
+| Designs listed as V0: Setup, Add space, thread states, usage limit, plan, dark mode | Done (M4–M6) |
+| Exit test, provider terms check, release | M7: yours (checklist below) |
 
 ## What the UI shows that isn't real yet
 
-- **Sidebar:**
-  - Spaces and profiles come from `lib/demo.ts`. The profile swipe and dots go against "Not in V0: profiles".
-  - Search (⌘K) and Settings (⌘,) are buttons that do nothing; both are V1.
-- **Start screen:** "Pick up or start from" is demo data.
-- **Composer:**
-  - The paperclip does nothing.
-  - The repo, agent and mode chips show a chevron but open nothing.
-- **Header:** the usage meter exists but isn't shown, and it has no data.
-- **Workbench:** a placeholder for Changes.
-- **Missing states:** no loading state on first connect, and no paused (usage limit) state.
+Nothing, as of M6: demo data, the do-nothing Search and Settings, the chip chevrons and the dead paperclip are gone, and loading and paused states exist.
 
 **V0 UI rule: every visible control works, or it isn't shown.**
 
@@ -177,6 +169,14 @@ Running every test thread on Opus used up the plan's limits, so the agent chip b
 - Clicking one starts a Nok thread with `--resume <session-id>`.
 - The earlier transcript isn't replayed in V0; a notice row says "Resumed from Claude Code · 2h ago".
 
+#### Decisions (M4, built)
+- Setup is reopened from a **Setup** row in the sidebar footer (where Settings was), not from a thread menu.
+- **Continue** opens the Add space dialog when there are no spaces (it already lists recent repos); otherwise it just closes. The choice is kept in `localStorage` (`nok.setup`).
+- History reads only the head (256 KB) of the newest 200 session logs in `$CLAUDE_CONFIG_DIR/projects` (default `~/.claude/projects`): folder, custom title, first prompt. It counts folders, so the copy says "projects", not "repos".
+- Pick up lists up to 5 sessions whose folder is one of the space's repos or inside one. Picking a session doesn't start right away: it puts a "Continuing …" row above the composer, and your message is the first prompt of the resumed thread. "Start fresh" clears it.
+- A resumed thread always runs in Local mode, with the session's repo moved first, because `--resume` only finds a session from the folder it ran in. The worktree toggle is hidden while a session is picked.
+- `claude auth status` gives the plan name (`subscriptionType`: Pro, Max, Team, Enterprise). Nok reads only that and `loggedIn`.
+
 ### M5 — Usage limits and the plan
 `feat(adapter-claude)`, `feat(contracts)`, `feat(web)`
 
@@ -194,6 +194,13 @@ Running every test thread on Opus used up the plan's limits, so the agent chip b
 - Claude's `TodoWrite` calls render as a plan block (steps that tick off) instead of a tool row.
 - The header shows "Step 4 of 6".
 - Plan *mode* (read-only, approve the plan first) is V1, with the other permission modes.
+
+#### Decisions (M5, built)
+- The event is `rate_limit` (status `allowed | warning | limited`, window, used percent, reset time); the older token `usage` event stays as it was.
+- The header meter shows "<plan> · N% left" from the latest `rate_limit` event of any thread. It hides below the `lg` breakpoint so the header stays on one line.
+- A turn that ends after a `limited` event is `paused`, not `failed`, and its error row is dropped (the limit notice says it).
+- **Resume at** schedules "Continue." one minute after the reset (`thread.schedule`). The schedule is stored as a push, so a daemon restart re-arms it. **Cancel** and **Stop here** both call `thread.unschedule`, which also moves a paused thread to idle.
+- `TodoWrite` becomes a `plan` event. The transcript shows one plan block per thread, at the spot of the first plan, always showing the latest steps. The header shows "Step X of Y" while steps remain.
 
 ### M6 — UI and UX finish
 `feat(web)`, `style(web)`, `docs(design)`
@@ -243,12 +250,32 @@ Running every test thread on Opus used up the plan's limits, so the agent chip b
 - The film-grain and gradient rules are already gone from `docs/design/README.md` (done in M2).
 - Note the composer layout change (text above, attach and send below).
 
+#### Decisions (M6, built)
+- `@` and the paperclip open the same picker (↑ ↓, ↵ or Tab to pick, Esc to close). The file list loads once per composer, capped at 20,000 files. Mentions get a `repo/` prefix only when the space has more than one repo.
+- The mode chip is a label with a tooltip ("More modes come in V1"). The model chip stays a picker (added after M3), so there's no "Codex comes in V1" tooltip.
+- Search and Settings are gone from the sidebar; the footer has Setup only.
+- Thread menu (right-click): Rename (inline), Discard changes (worktree threads only), Delete. Discard and Delete ask first and are disabled while a turn runs. Delete is a `thread_deleted` push, so the log stays append-only; worktrees stay on disk.
+- Thread rows: running (elapsed), approve, paused, done (unread), failed, idle (age from the last status change).
+- Shortcuts: ⌘N, Esc, ⌘↵ / ⌘⌫ (ignored while you're typing in a field with text, so ⌘⌫ still deletes), ⌘B, ⌘J. In a browser tab ⌘N may open a new window first; it works fully in the desktop app (V1).
+- Approval chime (Web Audio, two soft notes) plays only when the tab is hidden. Its switch is on the Setup screen (`nok.sound`).
+- Virtualisation was not added: nothing measured slow yet.
+
 ### M7 — V0 sign-off
 `chore(repo)`
 
 - Run the exit test on two real repos from Nok, and write down what broke.
 - **Provider terms check (your step).** Confirm that driving the Claude Code CLI from a local app on your own subscription is allowed. Note the result in `docs/architecture.md`.
 - Merge `staging` into `main` and tag `v0.1.0`.
+
+#### Checklist (prepared; every step is yours)
+1. **Exit test.** With `pnpm dev`, add a space with two real repos. Fix a real bug that touches both, once in Local mode and once with Worktree on. Check: streaming, approvals (also ⌘↵ / ⌘⌫), Changes tab, Commit, Discard, Pick up from a Claude Code session, model picker, rename and delete. Write down what broke below.
+2. **Usage limit.** If you hit a real limit, check the paused row, Resume at and Stop here.
+3. **Provider terms.** Read the current Claude Code terms for consumer plans, and note the result and date under "Provider terms" in `docs/architecture.md`.
+4. **Release.** Open a PR from `staging` into `main`, merge it, then tag:
+   `git checkout main && git pull && git tag -a v0.1.0 -m "Nok V0" && git push origin v0.1.0`
+
+What broke in the exit test:
+- (to fill in)
 
 ## Out of V0
 
