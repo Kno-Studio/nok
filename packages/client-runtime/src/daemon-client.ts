@@ -1,7 +1,8 @@
 import {
   type ClientRequest,
+  type Profile,
+  type RpcInput,
   type RpcMethod,
-  type RpcParams,
   type RpcResult,
   rpcMethods,
   ServerMessage,
@@ -13,7 +14,7 @@ import {
 export type DaemonStatus = "connecting" | "connected" | "offline";
 
 export interface DaemonClient {
-  request: <M extends RpcMethod>(method: M, params: RpcParams<M>) => Promise<RpcResult<M>>;
+  request: <M extends RpcMethod>(method: M, params: RpcInput<M>) => Promise<RpcResult<M>>;
   close: () => void;
 }
 
@@ -21,6 +22,7 @@ export interface DaemonClientOptions {
   onStatus: (status: DaemonStatus) => void;
   onPush: (msg: ThreadPush) => void;
   onSpaces?: (spaces: Space[]) => void;
+  onProfiles?: (profiles: Profile[]) => void;
   onTerminal?: (msg: TerminalPush) => void;
   onConnect?: (client: DaemonClient) => void;
   url: string;
@@ -49,6 +51,7 @@ export function connectDaemon({
   onStatus,
   onPush,
   onSpaces,
+  onProfiles,
   onTerminal,
   onConnect,
   url,
@@ -101,6 +104,10 @@ export function connectDaemon({
     const msg = parsed.data;
     if (msg.kind === "spaces_changed") {
       onSpaces?.(msg.spaces);
+      return;
+    }
+    if (msg.kind === "profiles_changed") {
+      onProfiles?.(msg.profiles);
       return;
     }
     if (msg.kind === "terminal_output" || msg.kind === "terminal_exit") {

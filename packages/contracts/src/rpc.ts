@@ -25,6 +25,8 @@ export const rpcMethods = {
 
 export type RpcMethod = keyof typeof rpcMethods;
 export type RpcParams<M extends RpcMethod> = z.infer<(typeof rpcMethods)[M]["params"]>;
+/** What a client sends: fields with a default may be left out. */
+export type RpcInput<M extends RpcMethod> = z.input<(typeof rpcMethods)[M]["params"]>;
 export type RpcResult<M extends RpcMethod> = z.infer<(typeof rpcMethods)[M]["result"]>;
 
 const RequestId = z.string().min(1);
