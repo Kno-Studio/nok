@@ -1,2 +1,57 @@
-/** Methods for the terminal panel land here (V1 workbench track). */
-export const terminalMethods = {} as const;
+import { z } from "zod";
+import { Ok, SpaceId, ThreadId } from "../common.ts";
+
+export const TerminalId = z.string().min(1);
+
+const Size = { cols: z.number().int().min(2).max(1000), rows: z.number().int().min(1).max(1000) };
+
+export const TerminalInfo = z.object({
+  terminalId: TerminalId,
+  spaceId: SpaceId,
+  threadId: ThreadId.nullable(),
+  title: z.string(),
+  cwd: z.string(),
+  exitCode: z.number().int().nullable(),
+  exited: z.boolean(),
+});
+export type TerminalInfo = z.infer<typeof TerminalInfo>;
+
+export const terminalMethods = {
+  /** A login shell in the thread's first repo (its worktree, if any), else the space's. */
+  "terminal.open": {
+    params: z.object({ spaceId: SpaceId, threadId: ThreadId.nullable(), ...Size }),
+    result: TerminalInfo,
+  },
+  "terminal.list": {
+    params: z.object({}),
+    result: z.object({ terminals: z.array(TerminalInfo) }),
+  },
+  /** Recent output, so a reopened tab picks up where it was. */
+  "terminal.attach": {
+    params: z.object({ terminalId: TerminalId }),
+    result: z.object({ buffer: z.string() }),
+  },
+  "terminal.input": {
+    params: z.object({ terminalId: TerminalId, data: z.string().max(65_536) }),
+    result: Ok,
+  },
+  "terminal.resize": {
+    params: z.object({ terminalId: TerminalId, ...Size }),
+    result: Ok,
+  },
+  "terminal.close": {
+    params: z.object({ terminalId: TerminalId }),
+    result: Ok,
+  },
+} as const;
+
+/** Live terminal traffic. Not part of the thread log, so it carries no seq. */
+export const TerminalPush = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("terminal_output"), terminalId: TerminalId, data: z.string() }),
+  z.object({
+    kind: z.literal("terminal_exit"),
+    terminalId: TerminalId,
+    exitCode: z.number().int().nullable(),
+  }),
+]);
+export type TerminalPush = z.infer<typeof TerminalPush>;
