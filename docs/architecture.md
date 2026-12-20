@@ -427,13 +427,17 @@ The biggest open risk is provider terms: wrapping users’ subscriptions is the 
 | Windows support | Worktrees, PTYs and path handling break differently on Windows | Pick: macOS + Linux first, Windows in v1, and say so |
 | Usage visibility | Users on subscriptions hit rate limits without warning | Show per-provider usage and limits from each CLI’s own reporting |
 
-### Provider terms check (V0 gate)
-
-Not done yet. Fill this in before going past V0:
-- **Claude Code:** terms read on (date), result:
-- **Codex:** not needed until V1.
 | Testing without burning quota | Agent tests are slow and costly | Recorded event streams + a fake adapter (in the tooling table) |
 | Name and domain | “Nok” overlaps with NOK (Norwegian krone, Nokia’s ticker) and Nok Air; no dev tool found by that name so far | Check trademark, npm scope `@nok`, GitHub org, domain before branding work |
 | Business model | Decides open-source scope and what the cloud charges for | Likely: free local app, paid relay/sync/teams; decide before the licence |
 | Onboarding | First run must detect installed CLIs and logins or users bounce | A setup screen: detect `claude` and `codex`, show login status, one-click re-check |
 | Telemetry and privacy policy | Needed for app stores and trust | Opt-in only; a privacy page that says code never leaves the machine |
+
+### Provider terms check (V0 gate)
+
+Checked on 20 December 2026 against [Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) and [Use the Claude Agent SDK with your Claude plan](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan) (updated 30 October 2026). This is a reading of the pages, not legal advice.
+
+- **Personal use is allowed.** The legal page doesn't stop "an end user from signing in to the unmodified Claude Code binary with their own Claude subscription". The support page says `claude -p` and the Agent SDK still draw from the plan's limits (the planned split into a separate pool was paused on 15 June 2026).
+- **Nok's design fits the product conditions.** It runs the binary as published, never collects, stores or intermediates credentials (sign-in goes through Claude Code's own flow), and each user signs in with their own plan. Nok doesn't pay for, resell or route usage on anyone's behalf.
+- **Before distributing Nok to others (V1 and later):** the legal page says running Claude Code in your products "requires agreeing to our Commercial Terms of Service", and third-party apps may not "route requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users". Whether a local app that spawns each user's own CLI counts as either isn't spelled out. Accept the Commercial Terms, or ask Anthropic, before shipping to other people. Keep the "API key" sign-in path the CLI offers, and never name Nok after Claude Code or Anthropic.
+- **Codex:** not checked; it isn't needed until V1.

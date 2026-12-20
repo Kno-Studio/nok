@@ -19,7 +19,7 @@ V0 gate: provider terms checked before going further.
 | SQLite + Drizzle storage | Done (M1) |
 | CI: typecheck, lint, tests, replay tests on every PR | Done (M1) |
 | Designs listed as V0: Setup, Add space, thread states, usage limit, plan, dark mode | Done (M4–M6) |
-| Exit test, provider terms check, release | M7: yours (checklist below) |
+| Exit test, provider terms check, release | Done (M7) |
 
 ## What the UI shows that isn't real yet
 
@@ -274,8 +274,19 @@ Running every test thread on Opus used up the plan's limits, so the agent chip b
 4. **Release.** Open a PR from `staging` into `main`, merge it, then tag:
    `git checkout main && git pull && git tag -a v0.1.0 -m "Nok V0" && git push origin v0.1.0`
 
-What broke in the exit test:
-- (to fill in)
+#### Exit test (run 20 December 2026)
+Real Claude Code 2.1.347 on a Claude Pro plan, Sonnet 5.5, with two scratch repos (`shop-api` and `shop-web`). The bug: `shop-web` read `summary.total`, but `shop-api` returns `totalCents`.
+- **Local mode, passed.** Claude ran the failing test, read both repos, made a one-line fix in `shop-web`, and the test passed. Three approvals were answered with ⌘↵. The tab title showed "(1) Nok", Changes opened by itself, and Commit made `a3b487f`.
+- **Worktree mode, passed.** A two-file task in `shop-api`: one edit was allowed with ⌘↵, the other denied with ⌘⌫. Claude handled the denial and said what was left. Discard emptied the worktree, and the real checkout was never touched.
+- **Also seen working:** ⌘N, the plan badge "Claude Pro" from `claude auth status`, the model picker defaulting to Sonnet, and no console errors.
+- **Not covered:** a real usage limit (we didn't hit one) and the chime (it needs a hidden tab).
+
+What could be better (not blockers):
+- The suggested commit message is the thread's first prompt. A summary of the change would be better.
+- At about 900px wide with the workbench open, the thread column gets narrow and the breadcrumb truncates hard.
+
+#### Release
+Gate met for personal use (see "Provider terms check" in `docs/architecture.md`). `staging` merged into `main` and tagged `v0.1.0`.
 
 ## Out of V0
 
