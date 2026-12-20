@@ -40,7 +40,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 async function copyDebugInfo() {
   const session = getSession();
-  const { status, agent } = session.getState();
+  const { status, agents } = session.getState();
   const daemon = await session
     .request("hello", { client: "web" })
     .then((r) => ({ version: r.daemonVersion, protocol: PROTOCOL_VERSION }))
@@ -50,7 +50,7 @@ async function copyDebugInfo() {
     browser: navigator.userAgent,
     daemon,
     connection: status,
-    agent,
+    agents,
   });
   try {
     await navigator.clipboard.writeText(text);

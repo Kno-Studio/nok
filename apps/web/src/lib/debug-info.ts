@@ -1,18 +1,25 @@
 import type { DesktopBridge } from "@nok/client-runtime";
-import type { AgentStatus } from "@nok/contracts";
+import type { AgentStatus, AgentStatuses } from "@nok/contracts";
 
 export interface DebugInput {
   app: DesktopBridge["app"] | null;
   browser: string;
   daemon: { version: string; protocol: number } | null;
   connection: string;
-  agent: AgentStatus | null;
+  agents: AgentStatuses | null;
 }
 
 const yesNo = (v: boolean) => (v ? "yes" : "no");
 
 /** Versions and agent status for a bug report. No paths, prompts, repos or account names. */
-export function formatDebugInfo({ app, browser, daemon, connection, agent }: DebugInput): string {
+function agentLines(name: string, agent: AgentStatus): string[] {
+  return [
+    `${name}: ${agent.version ?? "not installed"}, installed ${yesNo(agent.installed)}, signed in ${yesNo(agent.signedIn)}`,
+    `${name} plan: ${agent.plan ?? "unknown"}, models ${agent.models.length}`,
+  ];
+}
+
+export function formatDebugInfo({ app, browser, daemon, connection, agents }: DebugInput): string {
   const lines = [
     "Nok debug info",
     app
@@ -21,13 +28,10 @@ export function formatDebugInfo({ app, browser, daemon, connection, agent }: Deb
     daemon ? `Daemon: ${daemon.version}, protocol ${daemon.protocol}` : "Daemon: unknown",
     `Connection: ${connection}`,
   ];
-  if (agent) {
-    lines.push(
-      `Claude Code: ${agent.version ?? "not installed"}, installed ${yesNo(agent.installed)}, signed in ${yesNo(agent.signedIn)}`,
-      `Claude plan: ${agent.plan ?? "unknown"}, models ${agent.models.length}`,
-    );
+  if (agents) {
+    lines.push(...agentLines("Claude Code", agents.claude), ...agentLines("Codex", agents.codex));
   } else {
-    lines.push("Claude Code: unknown");
+    lines.push("Agents: unknown");
   }
   return lines.join("\n");
 }

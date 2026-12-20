@@ -8,18 +8,29 @@ describe("formatDebugInfo", () => {
       browser: "unused",
       daemon: { version: "0.0.0", protocol: 5 },
       connection: "connected",
-      agent: {
-        installed: true,
-        version: "2.1.0",
-        signedIn: true,
-        message: "Claude isn't logged in. Run claude login in /Users/someone/shop-api",
-        models: [],
-        plan: "Max",
+      agents: {
+        claude: {
+          installed: true,
+          version: "2.1.0",
+          signedIn: true,
+          message: "Claude isn't logged in. Run claude login in /Users/someone/shop-api",
+          models: [],
+          plan: "Max",
+        },
+        codex: {
+          installed: false,
+          version: null,
+          signedIn: false,
+          message: "Codex isn't installed.",
+          models: [],
+          plan: null,
+        },
       },
     });
     expect(text).toContain("App: desktop 0.2.0 (Electron 45.8.2, darwin)");
     expect(text).toContain("Daemon: 0.0.0, protocol 5");
     expect(text).toContain("Claude Code: 2.1.0, installed yes, signed in yes");
+    expect(text).toContain("Codex: not installed, installed no, signed in no");
     expect(text).not.toContain("/Users");
   });
 });
