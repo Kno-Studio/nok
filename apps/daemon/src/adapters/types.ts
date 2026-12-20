@@ -1,4 +1,4 @@
-import type { AgentEvent } from "@nok/contracts";
+import type { AgentEvent, PermissionMode } from "@nok/contracts";
 import type { RepoRef } from "../mcp/types.ts";
 
 export interface ApprovalRequest {
@@ -18,6 +18,10 @@ export interface TurnInput {
   resumeSessionId?: string;
   model?: string;
   systemPrompt?: string;
+  /** Defaults to supervised. Read again each turn, so a change applies from the next one. */
+  permission?: PermissionMode;
+  /** Extra environment for the agent's commands, such as the profile's git identity. */
+  env?: Record<string, string>;
   signal?: AbortSignal;
   /**
    * Asks the user to approve an action. Must resolve (never reject); a missing handler means

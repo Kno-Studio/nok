@@ -1,9 +1,18 @@
+import type { PermissionMode } from "@nok/contracts";
 import { MCP_SERVER_NAME, NOK_READ_TOOLS } from "../../mcp/host.ts";
 
 export const APPROVE_TOOL = "approve";
 export const APPROVE_TOOL_FQN = `mcp__${MCP_SERVER_NAME}__${APPROVE_TOOL}`;
 
+export const CLAUDE_MODES: Record<PermissionMode, string> = {
+  plan: "plan",
+  supervised: "default",
+  auto_edit: "acceptEdits",
+  full_access: "bypassPermissions",
+};
+
 export interface ClaudeTurnArgs {
+  permission?: PermissionMode;
   resumeSessionId?: string;
   model?: string;
   addDirs?: string[];
@@ -21,6 +30,7 @@ export function buildClaudeArgs({
   addDirs = [],
   appendSystemPrompt,
   mcpConfigPath,
+  permission = "supervised",
 }: ClaudeTurnArgs = {}): string[] {
   const permissions = mcpConfigPath
     ? [
@@ -41,7 +51,7 @@ export function buildClaudeArgs({
     "--verbose",
     "--include-partial-messages",
     "--permission-mode",
-    "default",
+    CLAUDE_MODES[permission],
     ...permissions,
     ...addDirs.flatMap((dir) => ["--add-dir", dir]),
     ...(resumeSessionId ? ["--resume", resumeSessionId] : []),

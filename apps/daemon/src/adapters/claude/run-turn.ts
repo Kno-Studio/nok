@@ -93,6 +93,8 @@ export function createClaudeAdapter({
     systemPrompt,
     signal,
     requestApproval,
+    permission,
+    env: turnEnv,
   }: TurnInput): AsyncIterable<AgentEvent> {
     const queue = createAsyncQueue<AgentEvent>();
     const normalizer = createClaudeNormalizer();
@@ -143,10 +145,11 @@ export function createClaudeAdapter({
       addDirs: others.map((r) => r.path),
       appendSystemPrompt: systemPrompt,
       mcpConfigPath: turnMcp?.configPath,
+      permission,
     });
     const child = spawn(command, args, {
       cwd,
-      env: turnMcp ? { ...process.env, ...APPROVAL_ENV } : process.env,
+      env: { ...process.env, ...turnEnv, ...(turnMcp ? APPROVAL_ENV : {}) },
     });
 
     const lines = createLineSplitter((line) => {

@@ -1,32 +1,32 @@
+import type { PermissionMode } from "@nok/contracts";
 import { MCP_SERVER_NAME } from "../../mcp/host.ts";
 import type { RepoRef } from "../../mcp/types.ts";
+import { CODEX_MODES, PLAN_INSTRUCTIONS, sandboxPolicy } from "./modes.ts";
 import type { ThreadStartParams, TurnStartParams } from "./protocol/index.ts";
 
 /** "default" means the CLI's own default model, so nothing is sent. */
 export const pickModel = (model?: string) => (model && model !== "default" ? model : null);
-
-/**
- * Supervised: Codex asks before any edit or command that isn't known to be read-only, and
- * every ask comes to the user, never to Codex's own reviewer.
- */
-const SUPERVISED = { approvalPolicy: "untrusted", approvalsReviewer: "user" } as const;
 
 export function threadParams({
   cwd,
   model,
   instructions,
   mcp,
+  permission = "supervised",
 }: {
   cwd: string;
   model?: string;
   instructions?: string;
   mcp?: { url: string; token: string };
+  permission?: PermissionMode;
 }): ThreadStartParams {
+  const mode = CODEX_MODES[permission];
   return {
     cwd,
     model: pickModel(model),
-    ...SUPERVISED,
-    sandbox: "workspace-write",
+    approvalPolicy: mode.approvalPolicy,
+    approvalsReviewer: "user",
+    sandbox: mode.sandbox,
     developerInstructions: instructions ?? null,
     // Goes to Codex over stdin, so the turn token never shows in a process listing.
     config: mcp
@@ -41,31 +41,35 @@ export function threadParams({
   };
 }
 
-/** The first repo is the working folder; the others are writable roots. */
+/**
+ * Mode goes on every turn, since the thread's own setting is only its starting point. The
+ * plan ask rides on the turn too, so leaving Plan mode drops it.
+ */
 export function turnParams({
   threadId,
   prompt,
   repos,
   model,
+  permission = "supervised",
 }: {
   threadId: string;
   prompt: string;
   repos: RepoRef[];
   model?: string;
+  permission?: PermissionMode;
 }): TurnStartParams {
-  const [workdir, ...others] = repos;
   return {
     threadId,
-    input: [{ type: "text", text: prompt, text_elements: [] }],
-    cwd: workdir?.path ?? null,
+    input: [
+      ...(permission === "plan"
+        ? [{ type: "text" as const, text: PLAN_INSTRUCTIONS, text_elements: [] }]
+        : []),
+      { type: "text", text: prompt, text_elements: [] },
+    ],
+    cwd: repos[0]?.path ?? null,
     model: pickModel(model),
-    ...SUPERVISED,
-    sandboxPolicy: {
-      type: "workspaceWrite",
-      writableRoots: others.map((r) => r.path),
-      networkAccess: false,
-      excludeTmpdirEnvVar: false,
-      excludeSlashTmp: false,
-    },
+    approvalPolicy: CODEX_MODES[permission].approvalPolicy,
+    approvalsReviewer: "user",
+    sandboxPolicy: sandboxPolicy(permission, repos),
   };
 }
