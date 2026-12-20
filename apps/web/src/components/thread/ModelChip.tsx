@@ -35,7 +35,7 @@ export function ModelChip({ groups, agent, model, onChange }: ModelChipProps) {
   const item = (group: AgentId) => (m: AgentModel) => (
     <DropdownMenuItem
       key={`${group}-${m.id}`}
-      className="h-auto py-1.5"
+      className={m.description ? "py-1.5" : undefined}
       onClick={() => onChange(m.id, group)}
     >
       <span className="flex min-w-0 flex-1 flex-col">
