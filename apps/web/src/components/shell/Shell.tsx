@@ -52,7 +52,7 @@ export function Shell() {
     terminal: () => showWorkbench("terminal"),
     "find-file": () => findFile(),
     "switch-profile": (e) => {
-      const profile = session.getState().profiles?.[digitIndex(e)];
+      const profile = e ? session.getState().profiles?.[digitIndex(e)] : undefined;
       if (!profile) return false;
       session.selectProfile(profile.id);
       ui.set({ view: "thread" });
