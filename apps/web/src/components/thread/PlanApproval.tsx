@@ -17,7 +17,9 @@ export function PlanApproval({ onApprove }: PlanApprovalProps) {
     <fieldset className="m-0 flex min-h-row min-w-0 flex-wrap items-center gap-2 border-0 border-l-2 border-ink p-0 pl-3">
       <legend className="sr-only">Plan ready</legend>
       <ListChecks aria-hidden="true" className="size-4 shrink-0 text-ink" strokeWidth={1.75} />
-      <span className="text-sm text-fg-2">Carry out this plan, or reply to change it.</span>
+      <span className="min-w-0 flex-1 text-sm text-fg-2">
+        Carry out this plan, or reply to change it.
+      </span>
       <span className="ml-auto inline-flex items-center gap-1">
         <Button size="xs" disabled={sent} onClick={() => approve("supervised")}>
           Approve plan

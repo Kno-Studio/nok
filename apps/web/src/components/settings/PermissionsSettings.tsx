@@ -36,7 +36,13 @@ function SpaceRules({ space }: { space: Space }) {
         <div key={repo.path} className="flex flex-col">
           <Field
             label={repo.name}
-            hint={repo.trusted ? "Full access can be used here." : repo.path}
+            hint={
+              repo.trusted ? (
+                "Full access can be used here."
+              ) : (
+                <span className="break-all">{repo.path}</span>
+              )
+            }
           >
             <Toggle
               pressed={repo.trusted}

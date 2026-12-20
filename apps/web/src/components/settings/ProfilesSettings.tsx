@@ -111,7 +111,7 @@ function ProfileForm({ profile, onDone }: { profile?: Profile; onDone?: () => vo
       </Field>
       {profile && (
         <Field label="Memory" hint="Read after GLOBAL.md when a thread in this profile starts.">
-          <code className="max-w-64 truncate font-mono text-xs text-fg-3">
+          <code className="max-w-64 min-w-0 truncate font-mono text-xs text-fg-3">
             {profile.memoryPath}
           </code>
         </Field>
