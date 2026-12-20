@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { claudeCopy } from "../../src/adapters/claude/copy.ts";
 import { detectClaude, type ExecText } from "../../src/adapters/claude/detect.ts";
-import { CLAUDE_MODELS } from "../../src/adapters/claude/models.ts";
+import { DEFAULT_ONLY } from "../../src/adapters/claude/models.ts";
+
+const SONNET = { id: "sonnet", label: "Sonnet 5.5", description: null, more: false };
 
 const exec =
   (responses: Record<string, string | Error>): ExecText =>
@@ -18,15 +20,25 @@ describe("detectClaude", () => {
         "--version": "2.1.347 (Claude Code)\n",
         "auth status --json": JSON.stringify({ loggedIn: true, email: "someone@example.com" }),
       }),
+      "claude",
+      async () => [SONNET],
     );
     expect(status).toEqual({
       installed: true,
       version: "2.1.347",
       signedIn: true,
       message: null,
-      models: CLAUDE_MODELS,
+      models: [SONNET],
     });
-    expect(CLAUDE_MODELS.map((m) => m.id)).toEqual(["default", "opus", "sonnet", "haiku"]);
+  });
+
+  it("offers only Default when Claude Code can't list its models", async () => {
+    const status = await detectClaude(
+      exec({ "--version": "2.1.347", "auth status --json": '{"loggedIn":true}' }),
+      "claude",
+      async () => [],
+    );
+    expect(status.models).toEqual(DEFAULT_ONLY);
   });
 
   it("reports signed out with the fix", async () => {
@@ -43,7 +55,7 @@ describe("detectClaude", () => {
       version: null,
       signedIn: false,
       message: claudeCopy.notInstalled,
-      models: CLAUDE_MODELS,
+      models: DEFAULT_ONLY,
     });
   });
 });

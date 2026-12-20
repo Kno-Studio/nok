@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
-import type { AgentStatus } from "@nok/contracts";
+import type { AgentModel, AgentStatus } from "@nok/contracts";
 import { z } from "zod";
 import { claudeCopy } from "./copy.ts";
-import { CLAUDE_MODELS } from "./models.ts";
+import { DEFAULT_ONLY } from "./models.ts";
 
 /** Only `loggedIn` is read. The command also prints account details; Nok ignores them. */
 const AuthStatus = z.looseObject({ loggedIn: z.boolean() });
@@ -20,6 +20,7 @@ const defaultExec: ExecText = (command, args) =>
 export async function detectClaude(
   exec: ExecText = defaultExec,
   command = "claude",
+  listModels: () => Promise<AgentModel[]> = async () => [],
 ): Promise<AgentStatus> {
   let version: string;
   try {
@@ -30,7 +31,7 @@ export async function detectClaude(
       version: null,
       signedIn: false,
       message: claudeCopy.notInstalled,
-      models: CLAUDE_MODELS,
+      models: DEFAULT_ONLY,
     };
   }
 
@@ -43,11 +44,12 @@ export async function detectClaude(
   } catch {
     signedIn = false;
   }
+  const models = signedIn ? await listModels() : [];
   return {
     installed: true,
     version,
     signedIn,
     message: signedIn ? null : claudeCopy.notSignedIn,
-    models: CLAUDE_MODELS,
+    models: models.length > 0 ? models : DEFAULT_ONLY,
   };
 }

@@ -9,8 +9,14 @@ const ThreadId = z.string().min(1);
 const SpaceId = z.string().min(1);
 const Prompt = z.string().trim().min(1).max(100_000);
 
-/** A model the agent can run. `default` means the agent's own setting (no override). */
-export const AgentModel = z.object({ id: z.string().min(1), label: z.string().min(1) });
+/** A model the agent can run, as the agent itself reports it. `default` means its own setting. */
+export const AgentModel = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  description: z.string().nullable(),
+  /** Older models, listed under "More models". */
+  more: z.boolean(),
+});
 export type AgentModel = z.infer<typeof AgentModel>;
 export const ModelId = z.string().min(1).max(100);
 
