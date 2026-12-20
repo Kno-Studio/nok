@@ -1,0 +1,128 @@
+import { z } from "zod";
+
+/**
+ * Guards on just the fields Nok reads from app-server messages. The full shapes are in
+ * ./protocol (generated); everything else in a message is ignored.
+ */
+const Change = z.looseObject({
+  path: z.string(),
+  kind: z.looseObject({ type: z.string(), move_path: z.string().nullish() }),
+  diff: z.string().optional(),
+});
+export type Change = z.infer<typeof Change>;
+
+export const Item = z.discriminatedUnion("type", [
+  z.looseObject({ type: z.literal("agentMessage"), id: z.string(), text: z.string() }),
+  z.looseObject({
+    type: z.literal("commandExecution"),
+    id: z.string(),
+    command: z.string(),
+    cwd: z.string().nullish(),
+    status: z.string(),
+    aggregatedOutput: z.string().nullish(),
+    exitCode: z.number().nullish(),
+  }),
+  z.looseObject({
+    type: z.literal("fileChange"),
+    id: z.string(),
+    changes: z.array(Change),
+    status: z.string(),
+  }),
+  z.looseObject({
+    type: z.literal("mcpToolCall"),
+    id: z.string(),
+    server: z.string(),
+    tool: z.string(),
+    arguments: z.unknown(),
+    status: z.string(),
+    result: z.looseObject({ content: z.array(z.unknown()) }).nullish(),
+    error: z.looseObject({ message: z.string() }).nullish(),
+  }),
+  z.looseObject({ type: z.literal("webSearch"), id: z.string(), query: z.string().nullish() }),
+]);
+export type Item = z.infer<typeof Item>;
+
+export const ItemNotification = z.looseObject({ threadId: z.string(), item: z.unknown() });
+
+export const MessageDelta = z.looseObject({
+  threadId: z.string(),
+  itemId: z.string(),
+  delta: z.string(),
+});
+
+export const PlanUpdated = z.looseObject({
+  threadId: z.string(),
+  turnId: z.string(),
+  plan: z.array(z.looseObject({ step: z.string(), status: z.string() })),
+});
+
+const Tokens = z.looseObject({ inputTokens: z.number(), outputTokens: z.number() });
+export const TokenUsage = z.looseObject({
+  threadId: z.string(),
+  tokenUsage: z.looseObject({ last: Tokens }),
+});
+
+const Window = z.looseObject({
+  usedPercent: z.number(),
+  windowDurationMins: z.number().nullish(),
+  resetsAt: z.number().nullish(),
+});
+export const RateLimits = z.looseObject({
+  rateLimits: z.looseObject({
+    primary: Window.nullish(),
+    secondary: Window.nullish(),
+    rateLimitReachedType: z.string().nullish(),
+  }),
+});
+export type RateLimits = z.infer<typeof RateLimits>["rateLimits"];
+
+const TurnError = z.looseObject({ message: z.string(), codexErrorInfo: z.unknown().optional() });
+export const ErrorNote = z.looseObject({
+  threadId: z.string(),
+  willRetry: z.boolean(),
+  error: TurnError,
+});
+
+export const TurnCompleted = z.looseObject({
+  threadId: z.string(),
+  turn: z.looseObject({ id: z.string(), status: z.string(), error: TurnError.nullish() }),
+});
+
+export const TurnStarted = z.looseObject({
+  threadId: z.string(),
+  turn: z.looseObject({ id: z.string() }),
+});
+
+export const ThreadStarted = z.looseObject({ thread: z.looseObject({ id: z.string() }) });
+
+export const CommandApproval = z.looseObject({
+  threadId: z.string(),
+  itemId: z.string(),
+  command: z.string().nullish(),
+  cwd: z.string().nullish(),
+  reason: z.string().nullish(),
+});
+
+export const FileApproval = z.looseObject({
+  threadId: z.string(),
+  itemId: z.string(),
+  reason: z.string().nullish(),
+});
+
+/** Only the account type and plan are read; the reply also carries an email and ids. */
+export const AccountReply = z.looseObject({
+  account: z.looseObject({ type: z.string(), planType: z.string().nullish() }).nullable(),
+});
+
+export const ModelPage = z.looseObject({
+  data: z.array(
+    z.looseObject({
+      model: z.string(),
+      displayName: z.string(),
+      description: z.string().nullish(),
+      hidden: z.boolean().optional(),
+      isDefault: z.boolean().optional(),
+    }),
+  ),
+  nextCursor: z.string().nullish(),
+});
