@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { claudeCopy } from "../../src/adapters/claude/copy.ts";
 import { detectClaude, type ExecText } from "../../src/adapters/claude/detect.ts";
+import { CLAUDE_MODELS } from "../../src/adapters/claude/models.ts";
 
 const exec =
   (responses: Record<string, string | Error>): ExecText =>
@@ -18,7 +19,14 @@ describe("detectClaude", () => {
         "auth status --json": JSON.stringify({ loggedIn: true, email: "someone@example.com" }),
       }),
     );
-    expect(status).toEqual({ installed: true, version: "2.1.347", signedIn: true, message: null });
+    expect(status).toEqual({
+      installed: true,
+      version: "2.1.347",
+      signedIn: true,
+      message: null,
+      models: CLAUDE_MODELS,
+    });
+    expect(CLAUDE_MODELS.map((m) => m.id)).toEqual(["default", "opus", "sonnet", "haiku"]);
   });
 
   it("reports signed out with the fix", async () => {
@@ -35,6 +43,7 @@ describe("detectClaude", () => {
       version: null,
       signedIn: false,
       message: claudeCopy.notInstalled,
+      models: CLAUDE_MODELS,
     });
   });
 });

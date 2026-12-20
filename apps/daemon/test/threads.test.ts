@@ -1,4 +1,4 @@
-import type { AgentEvent, UnsequencedPush as ServerMessage } from "@nok/contracts";
+import type { AgentEvent, UnsequencedPush as ServerMessage, ThreadPush } from "@nok/contracts";
 import { describe, expect, it } from "vitest";
 import { createFakeAdapter } from "../src/adapters/fake.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
@@ -37,6 +37,7 @@ describe("thread manager", () => {
     expect(published.map((m) => (m.kind === "event" ? m.event.type : m.kind))).toEqual([
       "thread_space",
       "thread_workspace",
+      "thread_model",
       "thread_status",
       "message",
       "session_started",
@@ -46,8 +47,9 @@ describe("thread manager", () => {
     ]);
     expect(published[0]).toMatchObject({ threadId, spaceId: "sp_1" });
     expect(published[1]).toMatchObject({ threadId, mode: "local", repos: [] });
-    expect(published[2]).toMatchObject({ threadId, status: "running" });
-    expect(published[3]).toMatchObject({ event: { role: "user", text: "fix it" } });
+    expect(published[2]).toMatchObject({ threadId, model: "default" });
+    expect(published[3]).toMatchObject({ threadId, status: "running" });
+    expect(published[4]).toMatchObject({ event: { role: "user", text: "fix it" } });
     expect(published.at(-1)).toMatchObject({ status: "idle", turnStartedAt: null });
   });
 
@@ -59,6 +61,33 @@ describe("thread manager", () => {
     threads.send(threadId, "second");
     await settled();
     expect(adapter.inputs.map((i) => i.resumeSessionId)).toEqual([undefined, "sess-1"]);
+  });
+
+  it("runs each turn on the thread's model, switching between turns", async () => {
+    const { threads, adapter, settled, published } = setup();
+    const threadId = threads.start("first", "sp_1", "local", "sonnet");
+    await settled();
+    published.length = 0;
+    threads.setModel(threadId, "haiku");
+    threads.setModel(threadId, "haiku");
+    expect(published).toEqual([{ kind: "thread_model", threadId, model: "haiku" }]);
+    threads.send(threadId, "second");
+    await settled();
+    expect(adapter.inputs.map((i) => i.model)).toEqual(["sonnet", "haiku"]);
+  });
+
+  it("keeps the model across a restart", async () => {
+    const first = setup();
+    const threadId = first.threads.start("first", "sp_1", "local", "sonnet");
+    await first.settled();
+    first.threads.setModel(threadId, "opus");
+    const history = first.published.map((m, i) => ({ ...m, seq: i + 1 })) as ThreadPush[];
+
+    const second = setup();
+    second.threads.restore(history);
+    second.threads.send(threadId, "again");
+    await second.settled();
+    expect(second.adapter.inputs[0]?.model).toBe("opus");
   });
 
   it("refuses a second message while a turn runs, and interrupts on request", async () => {

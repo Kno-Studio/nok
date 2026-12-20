@@ -45,6 +45,8 @@ interface Thread {
   controller?: AbortController;
   pending: Map<string, PendingApproval>;
   mode: ThreadMode;
+  /** The model for the next turn; `default` leaves it to the agent. */
+  model: string;
   /** First line of the first prompt; names worktree branches. */
   title: string;
   /** Where the thread works, once its first turn set it up. */
@@ -231,6 +233,7 @@ export function createThreadManager({
         prompt,
         repos: repos.map((r) => ({ name: r.name, path: r.path })),
         resumeSessionId: thread.sessionId,
+        model: thread.model,
         systemPrompt: thread.systemPrompt,
         signal: controller.signal,
         requestApproval: (request) => requestApproval(thread, request),
@@ -279,6 +282,7 @@ export function createThreadManager({
           systemPrompt: memory,
           pending: new Map(),
           mode: "local",
+          model: "default",
           title: "",
           repos: [],
           edited: new Set(),
@@ -293,6 +297,8 @@ export function createThreadManager({
       } else if (push.kind === "thread_status") {
         thread.status = push.status;
         thread.turnStartedAt = push.turnStartedAt;
+      } else if (push.kind === "thread_model") {
+        thread.model = push.model;
       } else if (push.kind === "thread_workspace") {
         thread.mode = push.mode;
         thread.repos = push.repos;
@@ -343,7 +349,7 @@ export function createThreadManager({
         publish({ kind: "thread_space", threadId: thread.id, spaceId });
       }
     },
-    start(prompt: string, spaceId: string, mode: ThreadMode = "local"): string {
+    start(prompt: string, spaceId: string, mode: ThreadMode = "local", model = "default"): string {
       const thread: Thread = {
         id: `th_${newId()}`,
         spaceId,
@@ -352,6 +358,7 @@ export function createThreadManager({
         systemPrompt: readMemory(),
         pending: new Map(),
         mode,
+        model,
         title: firstLine(prompt),
         repos: [],
         edited: new Set(),
@@ -360,8 +367,16 @@ export function createThreadManager({
       threads.set(thread.id, thread);
       publish({ kind: "thread_space", threadId: thread.id, spaceId });
       publish({ kind: "thread_workspace", threadId: thread.id, mode, repos: [] });
+      publish({ kind: "thread_model", threadId: thread.id, model });
       void runInThread(thread, prompt);
       return thread.id;
+    },
+    /** Switches the model; a running turn keeps its own, the next turn uses this one. */
+    setModel(threadId: string, model: string): void {
+      const thread = get(threadId);
+      if (thread.model === model) return;
+      thread.model = model;
+      publish({ kind: "thread_model", threadId, model });
     },
     send(threadId: string, prompt: string): void {
       const thread = get(threadId);

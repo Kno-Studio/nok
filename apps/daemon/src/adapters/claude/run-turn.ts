@@ -72,6 +72,12 @@ function setUpMcp(
 
 const MAX_STDERR = 8_000;
 
+/** The turn's model wins over the adapter's; `default` means no --model at all. */
+export function pickModel(turnModel?: string, adapterModel?: string): string | undefined {
+  const model = turnModel ?? adapterModel;
+  return model && model !== "default" ? model : undefined;
+}
+
 const defaultSpawn: SpawnClaude = (command, args, options) =>
   nodeSpawn(command, args, { ...options, stdio: ["pipe", "pipe", "pipe"] });
 
@@ -90,6 +96,7 @@ export function createClaudeAdapter({
     prompt,
     repos,
     resumeSessionId,
+    model: turnModel,
     systemPrompt,
     signal,
     requestApproval,
@@ -139,7 +146,7 @@ export function createClaudeAdapter({
 
     const args = buildClaudeArgs({
       resumeSessionId,
-      model,
+      model: pickModel(turnModel, model),
       addDirs: others.map((r) => r.path),
       appendSystemPrompt: systemPrompt,
       mcpConfigPath: turnMcp?.configPath,

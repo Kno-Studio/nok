@@ -29,6 +29,20 @@ describe("Claude adapter", () => {
     expect(spawn.calls[0]?.args.slice(-2)).toEqual(["--resume", "sess-1"]);
   });
 
+  it("passes the turn's model, and no --model for default", async () => {
+    const spawn = fakeSpawn({ stdout: claudeFixture("resume-followup.jsonl") });
+    const run = createClaudeAdapter({ spawn, model: "opus" });
+    await collect(run({ repos: REPOS, prompt: "a", model: "haiku" }));
+    await collect(run({ repos: REPOS, prompt: "b", model: "default" }));
+    await collect(run({ repos: REPOS, prompt: "c" }));
+    const modelArg = (i: number) => {
+      const args = spawn.calls[i]?.args ?? [];
+      const at = args.indexOf("--model");
+      return at === -1 ? null : args[at + 1];
+    };
+    expect([modelArg(0), modelArg(1), modelArg(2)]).toEqual(["haiku", null, "opus"]);
+  });
+
   it("says Claude isn't installed when the binary is missing", async () => {
     const spawnError = Object.assign(new Error("spawn claude ENOENT"), { code: "ENOENT" });
     const run = createClaudeAdapter({ spawn: fakeSpawn({ spawnError }) });

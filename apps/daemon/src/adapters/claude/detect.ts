@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import type { AgentStatus } from "@nok/contracts";
 import { z } from "zod";
 import { claudeCopy } from "./copy.ts";
+import { CLAUDE_MODELS } from "./models.ts";
 
 /** Only `loggedIn` is read. The command also prints account details; Nok ignores them. */
 const AuthStatus = z.looseObject({ loggedIn: z.boolean() });
@@ -24,7 +25,13 @@ export async function detectClaude(
   try {
     version = (await exec(command, ["--version"])).trim().split(" ")[0] ?? "";
   } catch {
-    return { installed: false, version: null, signedIn: false, message: claudeCopy.notInstalled };
+    return {
+      installed: false,
+      version: null,
+      signedIn: false,
+      message: claudeCopy.notInstalled,
+      models: CLAUDE_MODELS,
+    };
   }
 
   let signedIn = false;
@@ -41,5 +48,6 @@ export async function detectClaude(
     version,
     signedIn,
     message: signedIn ? null : claudeCopy.notSignedIn,
+    models: CLAUDE_MODELS,
   };
 }

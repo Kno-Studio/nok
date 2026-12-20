@@ -32,7 +32,13 @@ beforeEach(async () => {
     threads,
     spaces,
     log,
-    agentStatus: async () => ({ installed: true, version: "1.0.0", signedIn: true, message: null }),
+    agentStatus: async () => ({
+      installed: true,
+      version: "1.0.0",
+      signedIn: true,
+      message: null,
+      models: [],
+    }),
     suggestRepos: async () => [repo("/dev/suggested")],
     broadcast: hub.broadcast,
   });
@@ -68,7 +74,7 @@ describe("daemon server", () => {
     expect(reply).toMatchObject({
       kind: "result",
       id: "1",
-      result: { protocolVersion: 3 },
+      result: { protocolVersion: 4 },
     });
     ws.close();
   });
