@@ -1,5 +1,5 @@
 import type { Space } from "@nok/contracts";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { ThreadList } from "@/components/sidebar/ThreadList";
@@ -9,12 +9,14 @@ import { NewThread } from "@/components/thread/NewThread";
 import { RepoChip } from "@/components/thread/RepoChip";
 import { ShortcutHints } from "@/components/thread/ShortcutHints";
 import { ThreadHeader } from "@/components/thread/ThreadHeader";
+import { ThreadModeChip } from "@/components/thread/ThreadModeChip";
 import { ThreadView } from "@/components/thread/ThreadView";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Workbench } from "@/components/workbench/Workbench";
 import { DaemonProvider, useDaemon } from "@/hooks/useDaemon";
 import { useShortcut } from "@/hooks/useShortcut";
+import { changeCount } from "@/lib/thread-store";
 
 const OFFLINE = "Can’t reach the Nok daemon. Run pnpm dev; this page reconnects by itself.";
 
@@ -47,6 +49,18 @@ function Shell() {
   const threadSpace = daemon.spaces?.find((s) => s.id === opened?.spaceId);
   // A thread whose space was removed (here or in another tab) goes with it.
   const thread = threadSpace ? opened : undefined;
+  // The workbench opens by itself when the open thread first has changes.
+  const changes = thread ? changeCount(thread) : 0;
+  const seenChanges = useRef<string | null>(null);
+  useEffect(() => {
+    if (!thread || changes === 0 || seenChanges.current === thread.id) return;
+    seenChanges.current = thread.id;
+    setWorkbenchOpen(true);
+  }, [thread, changes]);
+  // Paths in tool rows are shown relative to where the thread works (its worktrees, if any).
+  const scope = thread?.repos.length
+    ? thread.repos.map((r) => ({ name: r.name, path: r.path }))
+    : (threadSpace?.repos ?? []);
   const threadList = daemon.threads.order
     .flatMap((id) => daemon.threads.byId[id] ?? [])
     .filter((t) => t.spaceId === space?.id);
@@ -106,6 +120,7 @@ function Shell() {
                 : null
             }
             waiting={thread?.status === "waiting"}
+            committed={thread?.lastCommit?.map((c) => c.sha)}
             workbenchOpen={workbenchOpen}
             onToggleWorkbench={toggleWorkbench}
           />
@@ -114,7 +129,7 @@ function Shell() {
               {thread ? (
                 <ThreadView
                   thread={thread}
-                  repos={threadSpace?.repos ?? []}
+                  repos={scope}
                   repoChip={repoChip(threadSpace)}
                   notice={blocker ?? daemon.requestError}
                   canSend={canSend}
@@ -128,6 +143,12 @@ function Shell() {
                   needsSpace={daemon.spaces !== null && daemon.spaces.length === 0}
                   onAddSpace={() => setSpaceDialog({ open: true })}
                   repoChip={repoChip(space)}
+                  threadModeChip={
+                    <ThreadModeChip
+                      mode={daemon.newThreadMode}
+                      onChange={daemon.setNewThreadMode}
+                    />
+                  }
                   onSubmit={canSend && space ? daemon.startThread : undefined}
                 />
               )}
@@ -140,7 +161,7 @@ function Shell() {
         <>
           <ResizableHandle />
           <ResizablePanel id="workbench" groupResizeBehavior="preserve-pixel-size" {...WORKBENCH}>
-            <Workbench />
+            <Workbench thread={thread} onCommit={daemon.commit} onDiscard={daemon.discard} />
           </ResizablePanel>
         </>
       )}

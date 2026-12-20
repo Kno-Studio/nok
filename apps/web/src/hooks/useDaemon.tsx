@@ -1,9 +1,11 @@
 import type {
   AgentStatus,
   ApprovalDecision,
+  Commit,
   RepoInfo,
   RpcParams,
   Space,
+  ThreadMode,
   ThreadPush,
 } from "@nok/contracts";
 import {
@@ -23,10 +25,12 @@ import {
   emptyThreads,
   fromSnapshot,
   markRead,
+  setChanges,
   type ThreadsState,
 } from "@/lib/thread-store";
 
 const ACTIVE_SPACE_KEY = "nok.activeSpace";
+const modeKey = (spaceId: string) => `nok.threadMode.${spaceId}`;
 
 interface DaemonContextValue {
   status: DaemonStatus;
@@ -46,11 +50,19 @@ interface DaemonContextValue {
   inspectRepo: (path: string) => Promise<RepoInfo>;
   suggestRepos: () => Promise<RepoInfo[]>;
   openThread: (threadId: string | null) => void;
+  /** The mode a new thread in the active space starts in; remembered per space. */
+  newThreadMode: ThreadMode;
+  setNewThreadMode: (mode: ThreadMode) => void;
   startThread: (prompt: string) => void;
+  /** Rejects with the daemon's message, for the commit field to show inline. */
+  commit: (message: string) => Promise<Commit[]>;
+  discard: () => void;
   sendMessage: (prompt: string) => void;
   interrupt: () => void;
   answerApproval: (approvalId: string, decision: ApprovalDecision) => void;
 }
+
+type RpcResultChanges = Parameters<typeof setChanges>[2];
 
 const DaemonContext = createContext<DaemonContextValue | null>(null);
 
@@ -63,7 +75,8 @@ type Action =
       buffered: ThreadPush[];
       active: string | null;
     }
-  | { type: "read"; threadId: string };
+  | { type: "read"; threadId: string }
+  | { type: "changes"; threadId: string; repos: RpcResultChanges };
 
 function reducer(state: ThreadsState, action: Action): ThreadsState {
   switch (action.type) {
@@ -77,6 +90,8 @@ function reducer(state: ThreadsState, action: Action): ThreadsState {
       );
     case "read":
       return markRead(state, action.threadId);
+    case "changes":
+      return setChanges(state, action.threadId, action.repos);
   }
 }
 
@@ -93,6 +108,7 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
   const [threads, dispatch] = useReducer(reducer, emptyThreads);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [modes, setModes] = useState<Record<string, ThreadMode>>({});
   const clientRef = useRef<DaemonClient | null>(null);
   const activeRef = useRef<string | null>(null);
   activeRef.current = activeThreadId;
@@ -151,8 +167,20 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
 
   const openThread = useCallback((threadId: string | null) => {
     setActiveThreadId(threadId);
-    if (threadId) dispatch({ type: "read", threadId });
+    if (!threadId) return;
+    dispatch({ type: "read", threadId });
+    // Changes aren't kept across daemon restarts; read them fresh from disk.
+    clientRef.current?.request("thread.changes", { threadId }).then(
+      (r) => dispatch({ type: "changes", threadId, repos: r.repos }),
+      () => {},
+    );
   }, []);
+
+  const newThreadMode: ThreadMode = activeSpace
+    ? (modes[activeSpace.id] ??
+      (localStorage.getItem(modeKey(activeSpace.id)) as ThreadMode | null) ??
+      "local")
+    : "local";
 
   const value = useMemo<DaemonContextValue>(() => {
     const client = () => clientRef.current;
@@ -176,11 +204,34 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
       suggestRepos: () =>
         (client()?.request("repos.suggest", {}) ?? offline()).then((r) => r.repos),
       openThread,
+      newThreadMode,
+      setNewThreadMode: (mode) => {
+        if (!activeSpace) return;
+        localStorage.setItem(modeKey(activeSpace.id), mode);
+        setModes((m) => ({ ...m, [activeSpace.id]: mode }));
+      },
       startThread: (prompt) => {
         if (!activeSpace) return;
-        call(client()?.request("thread.start", { spaceId: activeSpace.id, prompt }), (r) =>
-          openThread(r.threadId),
+        call(
+          client()?.request("thread.start", {
+            spaceId: activeSpace.id,
+            prompt,
+            mode: newThreadMode,
+          }),
+          (r) => openThread(r.threadId),
         );
+      },
+      commit: (message) => {
+        if (!activeThreadId) return offline();
+        setRequestError(null);
+        return (
+          client()?.request("thread.commit", { threadId: activeThreadId, message }) ?? offline()
+        ).then((r) => r.commits);
+      },
+      discard: () => {
+        if (activeThreadId) {
+          call(client()?.request("thread.discard", { threadId: activeThreadId }));
+        }
       },
       sendMessage: (prompt) => {
         if (activeThreadId) {
@@ -215,6 +266,7 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
     selectSpace,
     openThread,
     call,
+    newThreadMode,
   ]);
 
   return <DaemonContext.Provider value={value}>{children}</DaemonContext.Provider>;

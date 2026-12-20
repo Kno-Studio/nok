@@ -5,6 +5,7 @@ import type { RepoScope } from "@/lib/tool-summary";
 import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
 import { Notice } from "./Notice";
+import { ThreadModeChip } from "./ThreadModeChip";
 import { Transcript } from "./Transcript";
 
 interface ThreadViewProps {
@@ -47,7 +48,12 @@ export function ThreadView({
             onStop={onStop}
             onSubmit={canSend ? onSend : undefined}
           />
-          <ComposerOptions repoChip={repoChip} agentLabel="Claude" modeLabel="Supervised" />
+          <ComposerOptions
+            repoChip={repoChip}
+            threadModeChip={<ThreadModeChip mode={thread.mode} />}
+            agentLabel="Claude"
+            modeLabel="Supervised"
+          />
         </div>
       </div>
     </div>

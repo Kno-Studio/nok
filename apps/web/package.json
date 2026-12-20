@@ -14,6 +14,7 @@
     "@base-ui/react": "1.9.0",
     "@fontsource/geist-mono": "5.3.1",
     "@nok/contracts": "workspace:*",
+    "@pierre/diffs": "1.7.3",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
     "lucide-react": "1.94.0",

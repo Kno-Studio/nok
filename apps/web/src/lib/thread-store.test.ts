@@ -2,10 +2,12 @@ import type { AgentEvent, Approval, ThreadPush, UnsequencedPush } from "@nok/con
 import { describe, expect, it } from "vitest";
 import {
   applyPush,
+  changeCount,
   emptyThreads,
   fromSnapshot,
   markRead,
   pendingApproval,
+  setChanges,
   type ThreadsState,
 } from "./thread-store";
 
@@ -41,6 +43,50 @@ describe("thread store", () => {
     );
     expect(state.byId.t1?.spaceId).toBe("sp_1");
     expect(run([{ type: "done", reason: "completed" }]).byId.t1?.spaceId).toBeNull();
+  });
+
+  it("tracks the thread's mode, repos, changes and last commit", () => {
+    const stamp = sequencer();
+    const pushes = [
+      stamp({
+        kind: "thread_workspace",
+        threadId: "t1",
+        mode: "worktree",
+        repos: [{ name: "api", repoPath: "/r/api", path: "/w/api", branch: "nok/x-1" }],
+      }),
+      stamp({
+        kind: "thread_changes",
+        threadId: "t1",
+        repos: [
+          {
+            name: "api",
+            branch: "nok/x-1",
+            files: [
+              {
+                path: "a.ts",
+                status: "modified",
+                additions: 1,
+                deletions: 0,
+                patch: "",
+                byThread: true,
+              },
+            ],
+          },
+        ],
+      }),
+      stamp({
+        kind: "thread_committed",
+        threadId: "t1",
+        commits: [{ repo: "api", sha: "a1b2c3d" }],
+      }),
+    ];
+    const state = pushes.reduce((acc, p) => applyPush(acc, p, "t1"), emptyThreads);
+    const thread = state.byId.t1;
+    expect(thread?.mode).toBe("worktree");
+    expect(thread?.repos[0]?.path).toBe("/w/api");
+    expect(thread && changeCount(thread)).toBe(1);
+    expect(thread?.lastCommit).toEqual([{ repo: "api", sha: "a1b2c3d" }]);
+    expect(setChanges(state, "t1", []).byId.t1?.changes).toEqual([]);
   });
 
   it("titles the thread from the first user message", () => {
