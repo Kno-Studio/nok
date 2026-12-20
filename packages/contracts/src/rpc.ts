@@ -24,10 +24,30 @@ export const AgentStatus = z.object({
   signedIn: z.boolean(),
   message: z.string().nullable(),
   models: z.array(AgentModel),
+  plan: z.string().nullable(),
 });
 export type AgentStatus = z.infer<typeof AgentStatus>;
 
-export const ThreadStatus = z.enum(["running", "waiting", "idle", "failed"]);
+export const ThreadStatus = z.enum(["running", "waiting", "idle", "failed", "paused"]);
+
+export const AgentSession = z.object({
+  id: z.string().min(1),
+  cwd: z.string(),
+  title: z.string(),
+  updatedAt: z.number(),
+});
+export type AgentSession = z.infer<typeof AgentSession>;
+
+const Resume = z.object({
+  sessionId: z.string().min(1),
+  cwd: z.string(),
+  title: z.string(),
+  updatedAt: z.number(),
+});
+export type Resume = z.infer<typeof Resume>;
+
+export const RepoFile = z.object({ repo: z.string(), path: z.string() });
+export type RepoFile = z.infer<typeof RepoFile>;
 export type ThreadStatus = z.infer<typeof ThreadStatus>;
 
 export const Approval = z.object({
@@ -52,6 +72,7 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     threadId: ThreadId,
     status: ThreadStatus,
     turnStartedAt: z.number().nullable(),
+    at: z.number().optional(),
   }),
   z.object({ kind: z.literal("thread_space"), seq: Seq, threadId: ThreadId, spaceId: SpaceId }),
   z.object({
@@ -62,6 +83,16 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     repos: z.array(ThreadRepo),
   }),
   z.object({ kind: z.literal("thread_model"), seq: Seq, threadId: ThreadId, model: ModelId }),
+  z.object({ kind: z.literal("thread_resumed"), seq: Seq, threadId: ThreadId, ...Resume.shape }),
+  z.object({ kind: z.literal("thread_renamed"), seq: Seq, threadId: ThreadId, title: z.string() }),
+  z.object({ kind: z.literal("thread_deleted"), seq: Seq, threadId: ThreadId }),
+  z.object({
+    kind: z.literal("thread_scheduled"),
+    seq: Seq,
+    threadId: ThreadId,
+    at: z.number().nullable(),
+    prompt: z.string().nullable(),
+  }),
   /** Uncommitted changes, after edits and when a turn ends. Not saved; ask thread.changes. */
   z.object({
     kind: z.literal("thread_changes"),
@@ -119,6 +150,7 @@ export const rpcMethods = {
       prompt: Prompt,
       mode: ThreadMode.default("local"),
       model: ModelId.default("default"),
+      resume: Resume.optional(),
     }),
     result: z.object({ threadId: ThreadId }),
   },
@@ -153,6 +185,34 @@ export const rpcMethods = {
   "thread.discard": {
     params: z.object({ threadId: ThreadId }),
     result: Ok,
+  },
+  "thread.schedule": {
+    params: z.object({ threadId: ThreadId, prompt: Prompt, at: z.number() }),
+    result: Ok,
+  },
+  "thread.unschedule": {
+    params: z.object({ threadId: ThreadId }),
+    result: Ok,
+  },
+  "thread.rename": {
+    params: z.object({ threadId: ThreadId, title: z.string().trim().min(1).max(200) }),
+    result: Ok,
+  },
+  "thread.delete": {
+    params: z.object({ threadId: ThreadId }),
+    result: Ok,
+  },
+  "history.summary": {
+    params: z.object({}),
+    result: z.object({ sessions: z.number(), projects: z.number() }),
+  },
+  "history.sessions": {
+    params: z.object({ spaceId: SpaceId }),
+    result: z.object({ sessions: z.array(AgentSession) }),
+  },
+  "repo.files": {
+    params: z.object({ spaceId: SpaceId }),
+    result: z.object({ files: z.array(RepoFile), truncated: z.boolean() }),
   },
   "threads.snapshot": {
     params: z.object({}),
@@ -248,6 +308,37 @@ export const ClientRequest = z.discriminatedUnion("method", [
     params: m["repos.suggest"].params,
   }),
   z.object({ id: RequestId, method: z.literal("repo.inspect"), params: m["repo.inspect"].params }),
+  z.object({
+    id: RequestId,
+    method: z.literal("thread.schedule"),
+    params: m["thread.schedule"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("thread.unschedule"),
+    params: m["thread.unschedule"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("thread.rename"),
+    params: m["thread.rename"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("thread.delete"),
+    params: m["thread.delete"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("history.summary"),
+    params: m["history.summary"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("history.sessions"),
+    params: m["history.sessions"].params,
+  }),
+  z.object({ id: RequestId, method: z.literal("repo.files"), params: m["repo.files"].params }),
 ]);
 export type ClientRequest = z.infer<typeof ClientRequest>;
 

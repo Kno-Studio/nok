@@ -58,6 +58,26 @@ const Usage = z.object({
   outputTokens: z.number().int().nonnegative(),
 });
 
+const RateLimit = z.object({
+  type: z.literal("rate_limit"),
+  status: z.enum(["allowed", "warning", "limited"]),
+  window: z.string().nullable(),
+  usedPercent: z.number().min(0).max(100).nullable(),
+  resetsAt: z.number().nullable(),
+});
+
+export const PlanStep = z.object({
+  text: z.string(),
+  status: z.enum(["pending", "in_progress", "completed"]),
+});
+export type PlanStep = z.infer<typeof PlanStep>;
+
+const Plan = z.object({
+  type: z.literal("plan"),
+  toolCallId: z.string(),
+  steps: z.array(PlanStep),
+});
+
 const AgentError = z.object({
   type: z.literal("error"),
   message: z.string(),
@@ -77,6 +97,8 @@ export const AgentEvent = z.discriminatedUnion("type", [
   ApprovalRequest,
   FileEdit,
   Usage,
+  RateLimit,
+  Plan,
   AgentError,
   Done,
 ]);

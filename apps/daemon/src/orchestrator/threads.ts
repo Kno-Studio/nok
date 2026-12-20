@@ -6,6 +6,7 @@ import type {
   ApprovalDecision,
   Commit,
   RepoChanges,
+  Resume,
   ThreadMode,
   ThreadPush,
   ThreadRepo,
@@ -48,6 +49,8 @@ interface Thread {
   edited: Set<string>;
   /** Serialises change reads so pushes arrive in order. */
   changesRun: Promise<unknown>;
+  resumeCwd?: string;
+  schedule?: { at: number; prompt: string; timer: ReturnType<typeof setTimeout> };
 }
 
 export interface ThreadManagerOptions {
@@ -88,6 +91,7 @@ export function createThreadManager({
       threadId: thread.id,
       status,
       turnStartedAt: thread.turnStartedAt,
+      at: now(),
     });
   };
 
@@ -210,9 +214,10 @@ export function createThreadManager({
     });
 
     let reason: "completed" | "interrupted" | "failed" = "failed";
+    let limited = false;
     try {
       const space = thread.spaceId ? reposFor(thread.spaceId) : [];
-      const repos = await prepareRepos(thread, space);
+      const repos = sessionRepoFirst(await prepareRepos(thread, space), thread.resumeCwd);
       for await (const event of runTurn({
         prompt,
         repos: repos.map((r) => ({ name: r.name, path: r.path })),
@@ -224,6 +229,9 @@ export function createThreadManager({
       })) {
         if (event.type === "session_started") thread.sessionId = event.sessionId;
         if (event.type === "done") reason = event.reason;
+        if (event.type === "rate_limit") limited = event.status === "limited";
+        // The limit notice already says why the turn stopped.
+        if (limited && event.type === "error") continue;
         publishEvent(thread, event);
         if (event.type === "file_edit") {
           thread.edited.add(event.path);
@@ -241,8 +249,34 @@ export function createThreadManager({
       denyAll(thread, "ended");
       thread.turnStartedAt = null;
       await refreshChanges(thread);
-      setStatus(thread, reason === "failed" ? "failed" : "idle");
+      setStatus(
+        thread,
+        limited && reason !== "interrupted" ? "paused" : reason === "failed" ? "failed" : "idle",
+      );
     }
+  }
+
+  function clearSchedule(thread: Thread) {
+    if (!thread.schedule) return false;
+    clearTimeout(thread.schedule.timer);
+    thread.schedule = undefined;
+    publish({ kind: "thread_scheduled", threadId: thread.id, at: null, prompt: null });
+    return true;
+  }
+
+  function arm(thread: Thread, at: number, prompt: string) {
+    // setTimeout caps at ~24.8 days; a reset is never that far off.
+    const delay = Math.min(Math.max(0, at - now()), 2 ** 31 - 1);
+    const timer = setTimeout(() => {
+      clearSchedule(thread);
+      if (!thread.controller && threads.has(thread.id)) void runInThread(thread, prompt);
+    }, delay);
+    thread.schedule = { at, prompt, timer };
+  }
+
+  function sessionRepoFirst<R extends { path: string }>(repos: R[], cwd?: string): R[] {
+    const i = cwd ? repos.findIndex((r) => cwd === r.path || cwd.startsWith(`${r.path}/`)) : -1;
+    return i > 0 ? [repos[i] as R, ...repos.slice(0, i), ...repos.slice(i + 1)] : repos;
   }
 
   function get(threadId: string): Thread {
@@ -280,6 +314,20 @@ export function createThreadManager({
       } else if (push.kind === "thread_status") {
         thread.status = push.status;
         thread.turnStartedAt = push.turnStartedAt;
+      } else if (push.kind === "thread_resumed") {
+        thread.sessionId ??= push.sessionId;
+        thread.resumeCwd = push.cwd;
+        thread.title = push.title;
+      } else if (push.kind === "thread_renamed") {
+        thread.title = push.title;
+      } else if (push.kind === "thread_scheduled") {
+        thread.schedule =
+          push.at && push.prompt
+            ? { at: push.at, prompt: push.prompt, timer: undefined as never }
+            : undefined;
+      } else if (push.kind === "thread_deleted") {
+        threads.delete(thread.id);
+        open.delete(thread.id);
       } else if (push.kind === "thread_model") {
         thread.model = push.model;
       } else if (push.kind === "thread_workspace") {
@@ -306,7 +354,11 @@ export function createThreadManager({
      * that were mid-turn end as failed, and their open approvals as ended.
      */
     restore(history: ThreadPush[]): void {
-      for (const [threadId, approvalIds] of replay(history)) {
+      const open = replay(history);
+      for (const thread of threads.values()) {
+        if (thread.schedule) arm(thread, thread.schedule.at, thread.schedule.prompt);
+      }
+      for (const [threadId, approvalIds] of open) {
         const thread = get(threadId);
         if (thread.status !== "running" && thread.status !== "waiting") continue;
         for (const approvalId of approvalIds) {
@@ -331,7 +383,13 @@ export function createThreadManager({
         publish({ kind: "thread_space", threadId: thread.id, spaceId });
       }
     },
-    start(prompt: string, spaceId: string, mode: ThreadMode = "local", model = "default"): string {
+    start(
+      prompt: string,
+      spaceId: string,
+      mode: ThreadMode = "local",
+      model = "default",
+      resume?: Resume,
+    ): string {
       const thread: Thread = {
         id: `th_${newId()}`,
         spaceId,
@@ -339,16 +397,20 @@ export function createThreadManager({
         turnStartedAt: null,
         systemPrompt: readMemory(),
         pending: new Map(),
-        mode,
+        // A resumed session continues in the folder it ran in, so it can't move to a worktree.
+        mode: resume ? "local" : mode,
         model,
-        title: firstLine(prompt),
+        title: resume?.title ?? firstLine(prompt),
+        sessionId: resume?.sessionId,
+        resumeCwd: resume?.cwd,
         repos: [],
         edited: new Set(),
         changesRun: Promise.resolve(),
       };
       threads.set(thread.id, thread);
       publish({ kind: "thread_space", threadId: thread.id, spaceId });
-      publish({ kind: "thread_workspace", threadId: thread.id, mode, repos: [] });
+      if (resume) publish({ kind: "thread_resumed", threadId: thread.id, ...resume });
+      publish({ kind: "thread_workspace", threadId: thread.id, mode: thread.mode, repos: [] });
       publish({ kind: "thread_model", threadId: thread.id, model });
       void runInThread(thread, prompt);
       return thread.id;
@@ -405,6 +467,30 @@ export function createThreadManager({
       }
       for (const repo of thread.repos) await discardChanges(repo.path);
       await refreshChanges(thread);
+    },
+    schedule(threadId: string, prompt: string, at: number): void {
+      const thread = get(threadId);
+      assertIdle(thread);
+      if (thread.schedule) clearTimeout(thread.schedule.timer);
+      arm(thread, at, prompt);
+      publish({ kind: "thread_scheduled", threadId, at, prompt });
+    },
+    unschedule(threadId: string): void {
+      const thread = get(threadId);
+      clearSchedule(thread);
+      if (thread.status === "paused") setStatus(thread, "idle");
+    },
+    rename(threadId: string, title: string): void {
+      const thread = get(threadId);
+      thread.title = title;
+      publish({ kind: "thread_renamed", threadId, title });
+    },
+    delete(threadId: string): void {
+      const thread = get(threadId);
+      assertIdle(thread);
+      if (thread.schedule) clearTimeout(thread.schedule.timer);
+      threads.delete(threadId);
+      publish({ kind: "thread_deleted", threadId });
     },
     interrupt(threadId: string): void {
       const thread = get(threadId);

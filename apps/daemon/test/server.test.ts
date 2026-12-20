@@ -38,6 +38,7 @@ beforeEach(async () => {
       signedIn: true,
       message: null,
       models: [],
+      plan: null,
     }),
     suggestRepos: async () => [repo("/dev/suggested")],
     broadcast: hub.broadcast,
@@ -74,7 +75,7 @@ describe("daemon server", () => {
     expect(reply).toMatchObject({
       kind: "result",
       id: "1",
-      result: { protocolVersion: 4 },
+      result: { protocolVersion: 5 },
     });
     ws.close();
   });

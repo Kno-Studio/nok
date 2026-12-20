@@ -1,4 +1,5 @@
 import {
+  type AgentSession,
   type AgentStatus,
   type ClientRequest,
   PROTOCOL_VERSION,
@@ -7,7 +8,9 @@ import {
 } from "@nok/contracts";
 import type { PushLog } from "./orchestrator/push-log.ts";
 import type { ThreadManager } from "./orchestrator/threads.ts";
+import { listRepoFiles } from "./spaces/files.ts";
 import { inspectRepo } from "./spaces/git.ts";
+import { labelRepos } from "./spaces/labels.ts";
 import type { SpaceStore } from "./spaces/store.ts";
 import { DAEMON_VERSION } from "./version.ts";
 
@@ -16,6 +19,10 @@ export interface HandlerDeps {
   spaces: SpaceStore;
   agentStatus: () => Promise<AgentStatus>;
   suggestRepos: () => Promise<RepoInfo[]>;
+  history?: {
+    summary: () => Promise<{ sessions: number; projects: number }>;
+    sessions: () => Promise<AgentSession[]>;
+  };
   log: PushLog;
   broadcast: (msg: ServerMessage) => void;
 }
@@ -25,6 +32,7 @@ export function createHandler({
   spaces,
   agentStatus,
   suggestRepos,
+  history = { summary: async () => ({ sessions: 0, projects: 0 }), sessions: async () => [] },
   log,
   broadcast,
 }: HandlerDeps) {
@@ -48,6 +56,7 @@ export function createHandler({
             req.params.spaceId,
             req.params.mode,
             req.params.model,
+            req.params.resume,
           ),
         };
       case "thread.changes":
@@ -57,6 +66,29 @@ export function createHandler({
       case "thread.model":
         threads.setModel(req.params.threadId, req.params.model);
         return { ok: true };
+      case "thread.schedule":
+        threads.schedule(req.params.threadId, req.params.prompt, req.params.at);
+        return { ok: true };
+      case "thread.unschedule":
+        threads.unschedule(req.params.threadId);
+        return { ok: true };
+      case "thread.rename":
+        threads.rename(req.params.threadId, req.params.title);
+        return { ok: true };
+      case "thread.delete":
+        threads.delete(req.params.threadId);
+        return { ok: true };
+      case "history.summary":
+        return history.summary();
+      case "history.sessions": {
+        const repos = spaces.repoPaths(req.params.spaceId);
+        const sessions = (await history.sessions()).filter((s) =>
+          repos.some((r) => s.cwd === r || s.cwd.startsWith(`${r}/`)),
+        );
+        return { sessions: sessions.slice(0, 8) };
+      }
+      case "repo.files":
+        return listRepoFiles(labelRepos(spaces.repoPaths(req.params.spaceId)));
       case "thread.discard":
         await threads.discard(req.params.threadId);
         return { ok: true };
