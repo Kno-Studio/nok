@@ -376,6 +376,17 @@ export function createThreadManager({
         setStatus(thread, "failed");
       }
     },
+    /** Where the thread works: its space and repos (worktree paths when it has them). */
+    workspace(threadId: string): {
+      spaceId: string | null;
+      repos: { name: string; path: string }[];
+    } {
+      const thread = get(threadId);
+      return {
+        spaceId: thread.spaceId ?? null,
+        repos: thread.repos.map((r) => ({ name: r.name, path: r.path })),
+      };
+    },
     adopt(spaceId: string): void {
       for (const thread of threads.values()) {
         if (thread.spaceId) continue;

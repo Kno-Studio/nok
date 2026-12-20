@@ -11,6 +11,8 @@ import { createMcpHost, MCP_PATH } from "./mcp/host.ts";
 import { readGlobalMemory } from "./memory/global.ts";
 import { createPushLog } from "./orchestrator/push-log.ts";
 import { createThreadManager } from "./orchestrator/threads.ts";
+import { spawnNodePty } from "./pty/node-pty.ts";
+import { createTerminals } from "./pty/terminals.ts";
 import { startServer } from "./server.ts";
 import { labelRepos } from "./spaces/labels.ts";
 import { createSpaceStore } from "./spaces/store.ts";
@@ -41,10 +43,12 @@ const threads = createThreadManager({
 threads.restore(log.snapshot().pushes);
 // Ask early so the first status check doesn't wait on Claude Code.
 void claudeModels();
+const terminals = createTerminals({ spawn: spawnNodePty, broadcast: hub.broadcast });
 const handle = createHandler({
   threads,
   spaces,
   log,
+  terminals,
   agentStatus: () => detectClaude(undefined, process.env.NOK_CLAUDE_COMMAND, claudeModels),
   suggestRepos: () => suggestRepos(),
   history: { summary: () => claudeHistorySummary(), sessions: () => listClaudeSessions() },
@@ -57,6 +61,7 @@ console.log(`${PRODUCT_NAME} daemon listening on ws://127.0.0.1:${server.port}`)
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
+    terminals.closeAll();
     void server.close().then(() => process.exit(0));
   });
 }
