@@ -7,6 +7,7 @@ import type {
   Resume,
   RpcParams,
   Space,
+  TerminalPush,
   ThreadMode,
   ThreadPush,
 } from "@nok/contracts";
@@ -41,6 +42,8 @@ export interface SessionState {
 export interface Session {
   getState(): SessionState;
   subscribe(listener: () => void): () => void;
+  /** Live terminal output. Kept out of state: it's a stream, and xterm holds the screen. */
+  onTerminal(listener: (msg: TerminalPush) => void): () => void;
   close(): void;
   request: DaemonClient["request"];
   /** Runs a request and shows its failure as the session's request error. */
@@ -100,6 +103,7 @@ export function createSession({ url, storage, connect = connectDaemon }: Session
     newThreadModes: {},
   };
   const listeners = new Set<() => void>();
+  const terminalListeners = new Set<(msg: TerminalPush) => void>();
   const set = (patch: Partial<SessionState>) => {
     state = { ...state, ...patch };
     for (const listener of listeners) listener();
@@ -119,6 +123,9 @@ export function createSession({ url, storage, connect = connectDaemon }: Session
       else setThreads((t) => applyPush(t, msg, state.activeThreadId));
     },
     onSpaces: (spaces) => set({ spaces }),
+    onTerminal: (msg) => {
+      for (const listener of terminalListeners) listener(msg);
+    },
     onConnect: (c) => {
       buffer = [];
       c.request("threads.snapshot", {}).then(
@@ -190,6 +197,10 @@ export function createSession({ url, storage, connect = connectDaemon }: Session
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    onTerminal(listener) {
+      terminalListeners.add(listener);
+      return () => terminalListeners.delete(listener);
     },
     close: () => client.close(),
     request,
