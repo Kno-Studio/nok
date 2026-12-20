@@ -5,10 +5,11 @@ import { Toggle } from "@nok/ui/components/toggle";
 import { Bot, Keyboard, SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { AgentRow } from "@/components/setup/AgentRow";
+import { EDITOR_NAMES, useEditors } from "@/components/workbench/files/OpenInEditor";
 import { SOUND_KEY, soundOn } from "@/hooks/useAttention";
 import { keyLabels, SHORTCUTS } from "@/shortcuts/registry";
 import { useNok } from "@/state/session";
-import { type SettingsSection, setTheme, type Theme, ui, useUi } from "@/state/ui";
+import { type SettingsSection, setEditor, setTheme, type Theme, ui, useUi } from "@/state/ui";
 
 const SECTIONS: { id: SettingsSection; label: string; icon: ReactNode }[] = [
   { id: "general", label: "General", icon: <SlidersHorizontal /> },
@@ -59,7 +60,29 @@ function General() {
           {sound ? "On" : "Off"}
         </Toggle>
       </Field>
+      <Editor />
     </>
+  );
+}
+
+function Editor() {
+  const editors = useEditors();
+  const chosen = useUi((s) => s.editor);
+  if (editors === null) return null;
+  const current = chosen && editors.includes(chosen) ? chosen : editors[0];
+  return (
+    <Field
+      label="Open files in"
+      hint={
+        editors.length === 0 ? "No VS Code, Cursor or Zed command found on your PATH." : undefined
+      }
+    >
+      {editors.map((id) => (
+        <Toggle key={id} pressed={current === id} onPressedChange={() => setEditor(id)}>
+          {EDITOR_NAMES[id]}
+        </Toggle>
+      ))}
+    </Field>
   );
 }
 

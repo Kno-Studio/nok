@@ -1,9 +1,17 @@
-import type { AgentSession, Space } from "@nok/contracts";
+import type { AgentSession, EditorId, Space } from "@nok/contracts";
 import { createStore, useStore } from "@/lib/store";
 
 export type Theme = "system" | "light" | "dark";
 export type View = "thread" | "setup" | "settings";
 export type SettingsSection = "general" | "agents" | "shortcuts";
+export type WorkbenchTab = "changes" | "terminal" | "files";
+
+/** A file to show in the Files tab; `line` scrolls to and marks it. */
+export interface FileTarget {
+  repo: string;
+  path: string;
+  line?: number;
+}
 
 export interface ConfirmCopy {
   title: string;
@@ -24,10 +32,16 @@ export interface UiState {
   resume: AgentSession | null;
   theme: Theme;
   collapsed: Record<string, boolean>;
+  workbenchTab: WorkbenchTab;
+  openFile: FileTarget | null;
+  /** Bumped to move focus into the Files filter (⌘P). */
+  findFile: number;
+  editor: EditorId | null;
 }
 
 const THEME_KEY = "nok.theme";
 const COLLAPSED_KEY = "nok.collapsedSpaces";
+const EDITOR_KEY = "nok.editor";
 export const SETUP_KEY = "nok.setup";
 
 function readJson<T>(key: string, fallback: T): T {
@@ -51,6 +65,10 @@ export const ui = createStore<UiState>({
   resume: null,
   theme: (localStorage.getItem(THEME_KEY) as Theme | null) ?? "system",
   collapsed: readJson(COLLAPSED_KEY, {}),
+  workbenchTab: "changes",
+  openFile: null,
+  findFile: 0,
+  editor: (localStorage.getItem(EDITOR_KEY) as EditorId | null) ?? null,
 });
 
 export const useUi = <S>(select: (s: UiState) => S) => useStore(ui, select);
@@ -64,6 +82,28 @@ export function toggleSpaceCollapsed(spaceId: string) {
   const collapsed = { ...ui.get().collapsed, [spaceId]: !ui.get().collapsed[spaceId] };
   localStorage.setItem(COLLAPSED_KEY, JSON.stringify(collapsed));
   ui.set({ collapsed });
+}
+
+export function showWorkbench(workbenchTab: WorkbenchTab) {
+  ui.set({ workbenchOpen: true, workbenchTab });
+}
+
+export function showFile(openFile: FileTarget) {
+  ui.set({ workbenchOpen: true, workbenchTab: "files", openFile });
+}
+
+export function findFile() {
+  ui.set({
+    workbenchOpen: true,
+    workbenchTab: "files",
+    openFile: null,
+    findFile: ui.get().findFile + 1,
+  });
+}
+
+export function setEditor(editor: EditorId) {
+  localStorage.setItem(EDITOR_KEY, editor);
+  ui.set({ editor });
 }
 
 export function finishSetup() {

@@ -5,6 +5,8 @@ export type ShortcutId =
   | "new-thread"
   | "sidebar"
   | "workbench"
+  | "terminal"
+  | "find-file"
   | "stop"
   | "allow"
   | "deny";
@@ -31,6 +33,8 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "deny", keys: ["mod", "backspace"], label: "Deny the approval", group: "Thread" },
   { id: "sidebar", keys: ["mod", "b"], label: "Toggle sidebar", group: "Panes" },
   { id: "workbench", keys: ["mod", "j"], label: "Toggle workbench", group: "Panes" },
+  { id: "terminal", keys: ["mod", "'"], label: "Terminal", group: "Panes" },
+  { id: "find-file", keys: ["mod", "p"], label: "Go to file", group: "Panes" },
 ];
 
 export const shortcut = (id: ShortcutId) => SHORTCUTS.find((s) => s.id === id) as Shortcut;

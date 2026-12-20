@@ -11,7 +11,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useThreadToasts } from "@/hooks/useThreadToasts";
 import { useShortcuts } from "@/shortcuts/useShortcuts";
 import { getSession, useNok } from "@/state/session";
-import { openSettings, ui, useUi } from "@/state/ui";
+import { findFile, openSettings, showWorkbench, ui, useUi } from "@/state/ui";
 import { Dialogs } from "./Dialogs";
 import { MainPane } from "./MainPane";
 import { ShortcutSheet } from "./ShortcutSheet";
@@ -46,6 +46,8 @@ export function Shell() {
     },
     sidebar: () => ui.set({ sidebarOpen: !ui.get().sidebarOpen }),
     workbench: () => ui.set({ workbenchOpen: !ui.get().workbenchOpen }),
+    terminal: () => showWorkbench("terminal"),
+    "find-file": () => findFile(),
     stop: () => {
       if (!running || anyDialogOpen()) return false;
       session.interrupt();
