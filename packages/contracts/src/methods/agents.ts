@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { AgentSession, AgentStatus } from "../agent.ts";
+import { AgentSession, AgentStatuses } from "../agent.ts";
 import { SpaceId } from "../common.ts";
 
 export const agentMethods = {
-  "agent.status": {
+  "agents.status": {
     params: z.object({}),
-    result: AgentStatus,
+    result: AgentStatuses,
   },
   "history.summary": {
     params: z.object({}),
