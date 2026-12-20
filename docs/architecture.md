@@ -440,4 +440,11 @@ Checked on 20 December 2026 against [Claude Code legal and compliance](https://c
 - **Personal use is allowed.** The legal page doesn't stop "an end user from signing in to the unmodified Claude Code binary with their own Claude subscription". The support page says `claude -p` and the Agent SDK still draw from the plan's limits (the planned split into a separate pool was paused on 15 June 2026).
 - **Nok's design fits the product conditions.** It runs the binary as published, never collects, stores or intermediates credentials (sign-in goes through Claude Code's own flow), and each user signs in with their own plan. Nok doesn't pay for, resell or route usage on anyone's behalf.
 - **Before distributing Nok to others (V1 and later):** the legal page says running Claude Code in your products "requires agreeing to our Commercial Terms of Service", and third-party apps may not "route requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users". Whether a local app that spawns each user's own CLI counts as either isn't spelled out. Accept the Commercial Terms, or ask Anthropic, before shipping to other people. Keep the "API key" sign-in path the CLI offers, and never name Nok after Claude Code or Anthropic.
-- **Codex:** not checked; it isn't needed until V1.
+
+### Codex terms check (V1)
+
+Checked on 20 December 2026 against OpenAI's [App Server](https://developers.openai.com/codex/app-server) and [Authentication](https://developers.openai.com/codex/auth) pages and [Unlocking the Codex harness](https://openai.com/index/unlocking-the-codex-harness) (4 February 2026). This is a reading of the pages, not legal advice.
+
+- The App Server page says app-server authentication "has never been permitted for commercial or hosted services". Local or open-source apps that use it may continue, but OpenAI recommends moving to Sign in with ChatGPT (a client ID from `developers.openai.com/siwc`, with a partner waitlist for commercial use).
+- Nok in V1 is local, open source and used on the user's own plan, which fits. Nok never reads `~/.codex/auth.json` or any token; sign-in stays inside Codex.
+- **Before Nok Pro, credits or any commercial release:** get a Sign in with ChatGPT client ID or ask OpenAI. Keep the API-key sign-in path.

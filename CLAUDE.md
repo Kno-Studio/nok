@@ -4,17 +4,22 @@ Nok is a local-first desktop coding agent that runs on the user's own Claude Cod
 
 Read `docs/architecture.md` before any structural change. It is the source of truth for decisions, scope and phases.
 
-## Current phase: V0 (thin slice)
-Build only this:
-- pnpm + Turborepo monorepo: `apps/daemon`, `apps/web`, `packages/contracts`
-- Daemon: Node WebSocket server, Claude Code adapter (`claude -p --output-format stream-json`)
-- Web UI: thread view, streaming transcript, tool-call cards, Allow/Deny approval bar
-- Git worktree per thread, diff view, commit
-- Workspace = list of repo paths, passed with `--add-dir`
-- `~/.nok/memory/GLOBAL.md` added via `--append-system-prompt`
-- Tiny Nok MCP server: `nok_search` (ripgrep), `nok_repo_map` (file tree)
+## Current phase: V1 (real app)
+Plan and order: `docs/plans/v1.md`. Build only this:
+- Web UI redo on `@nok/tokens` + `@nok/ui`; shared `@nok/client-runtime`
+- Electron desktop app (`apps/desktop`) that starts the daemon itself
+- Codex adapter via `codex app-server`; switching agents mid-thread
+- Profiles and the Arc-style sidebar
+- Permission modes (Plan, Supervised, Auto-edit, Full access) and always-allow rules
+- Workbench panels: terminal (xterm.js + node-pty), file viewer (CodeMirror 6 + Shiki), image viewer, open in editor
+- First-run onboarding: detect `claude` / `codex`, import CLAUDE.md / AGENTS.md, skills, recent sessions
+- `nok export` / `nok import`; notifications; ⌘K palette and ⌘/ shortcut sheet
 
-Not in V0: Electron, Codex, profiles, mobile, design system, cloud. Don't add them.
+Not in V1: mobile, relay, cloud, code signing, auto-update, ACP agents. Don't add them.
+
+## Styling
+- The app never styles ad hoc: a new look is a token in `packages/tokens` or a component in `packages/ui`.
+- Primitives come from the shadcn CLI (run in `packages/ui`), then get restyled with tokens.
 
 ## Stack
 - TypeScript strict everywhere, Node 22+
@@ -43,4 +48,4 @@ Not in V0: Electron, Codex, profiles, mobile, design system, cloud. Don't add th
 Full conventions in `CONTRIBUTING.md`.
 - Branch from `staging` as `feat/<scope>-<topic>`, `fix/…`, `chore/…` etc. PRs go into `staging`; `staging` merges into `main` for releases. `hotfix/*` branches from `main` and merges into both.
 - Never commit or push directly to `main` or `staging`; never force-push them.
-- Commit messages: `type(scope): summary`. Types: feat, fix, refactor, perf, test, docs, style, build, ci, chore, revert. Scopes: daemon, web, contracts, adapter-claude, orchestrator, mcp, memory, design, deps, repo.
+- Commit messages: `type(scope): summary`. Types: feat, fix, refactor, perf, test, docs, style, build, ci, chore, revert. Scopes: daemon, web, desktop, contracts, client-runtime, ui, tokens, adapter-claude, adapter-codex, orchestrator, mcp, memory, design, deps, repo.
