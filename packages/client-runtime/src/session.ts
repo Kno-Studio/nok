@@ -113,10 +113,15 @@ export function activeProfile(state: SessionState): Profile | null {
   return state.profiles?.find((p) => p.id === state.activeProfileId) ?? state.profiles?.[0] ?? null;
 }
 
+export const activeProfileId = (state: SessionState): string =>
+  activeProfile(state)?.id ?? state.activeProfileId;
+
+export const spacesOf = (spaces: Space[] | null, profileId: string): Space[] =>
+  spaces?.filter((s) => s.profileId === profileId) ?? [];
+
 /** The spaces of the active profile, which is all the sidebar shows. */
 export function profileSpaces(state: SessionState): Space[] {
-  const profileId = activeProfile(state)?.id ?? state.activeProfileId;
-  return state.spaces?.filter((s) => s.profileId === profileId) ?? [];
+  return spacesOf(state.spaces, activeProfileId(state));
 }
 
 /** A remembered space outside the active profile falls back to the profile's first. */
@@ -235,7 +240,13 @@ export function createSession({
 
   const selectSpace = (spaceId: string) => {
     storage.setItem(ACTIVE_SPACE_KEY, spaceId);
-    set({ activeSpaceId: spaceId, activeThreadId: null });
+    const profileId = state.spaces?.find((s) => s.id === spaceId)?.profileId;
+    if (profileId && profileId !== state.activeProfileId) storage.setItem(PROFILE_KEY, profileId);
+    set({
+      activeSpaceId: spaceId,
+      activeThreadId: null,
+      activeProfileId: profileId ?? state.activeProfileId,
+    });
   };
 
   const selectProfile = (profileId: string) => {
