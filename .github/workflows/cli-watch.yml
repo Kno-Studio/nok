@@ -1,0 +1,31 @@
+name: CLI watch
+
+# Weekly: install the latest claude and codex, then run the replay tests and a flag check
+# against them, so a CLI change shows up here before it breaks a real session. No model calls.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: npm install -g @anthropic-ai/claude-code@latest @openai/codex@latest
+      - name: Versions
+        run: |
+          claude --version
+          codex --version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+        env:
+          NOK_CLI_WATCH: "1"
