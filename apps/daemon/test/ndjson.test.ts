@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createLineSplitter } from "../../src/adapters/claude/ndjson.ts";
+import { createLineSplitter } from "../src/lib/ndjson.ts";
 
 function split(chunks: (string | Uint8Array)[]): string[] {
   const lines: string[] = [];

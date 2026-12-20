@@ -1,6 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn as nodeSpawn } from "node:child_process";
 import type { AgentEvent } from "@nok/contracts";
 import { createAsyncQueue } from "../../lib/async-queue.ts";
+import { createLineSplitter } from "../../lib/ndjson.ts";
 import type { McpHost } from "../../mcp/host.ts";
 import type { RepoRef } from "../../mcp/types.ts";
 import type { RunTurn, TurnInput } from "../types.ts";
@@ -8,7 +9,6 @@ import { registerApproveTool } from "./approval-tool.ts";
 import { APPROVAL_ENV, buildClaudeArgs } from "./args.ts";
 import { claudeCopy } from "./copy.ts";
 import { writeMcpConfig } from "./mcp-config.ts";
-import { createLineSplitter } from "./ndjson.ts";
 import { createClaudeNormalizer } from "./normalize.ts";
 
 export type ClaudeProcess = Pick<
