@@ -1,4 +1,4 @@
-import { CircleDot, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { Kbd } from "@/components/ui/kbd";
 import { ComposerChip } from "./ComposerChip";
@@ -8,7 +8,8 @@ interface ComposerOptionsProps {
   repoChip?: ReactNode;
   /** The Worktree toggle. */
   threadModeChip?: ReactNode;
-  agentLabel: string;
+  /** The agent and model picker. */
+  agentChip?: ReactNode;
   modeLabel: string;
   /** The "↵ to send" hint, shown on the start screen. */
   sendHint?: boolean;
@@ -18,7 +19,7 @@ interface ComposerOptionsProps {
 export function ComposerOptions({
   repoChip,
   threadModeChip,
-  agentLabel,
+  agentChip,
   modeLabel,
   sendHint = false,
 }: ComposerOptionsProps) {
@@ -27,7 +28,7 @@ export function ComposerOptions({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {repoChip}
         {threadModeChip}
-        <ComposerChip icon={<CircleDot strokeWidth={1.75} />} label={agentLabel} />
+        {agentChip}
         <ComposerChip icon={<ShieldCheck strokeWidth={1.75} />} label={modeLabel} />
       </div>
       {sendHint && (

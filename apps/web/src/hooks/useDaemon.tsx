@@ -31,6 +31,9 @@ import {
 
 const ACTIVE_SPACE_KEY = "nok.activeSpace";
 const modeKey = (spaceId: string) => `nok.threadMode.${spaceId}`;
+const MODEL_KEY = "nok.model";
+/** New threads start on Sonnet: Opus burns through a plan's limits fast. */
+const FIRST_MODEL = "sonnet";
 
 interface DaemonContextValue {
   status: DaemonStatus;
@@ -53,6 +56,10 @@ interface DaemonContextValue {
   /** The mode a new thread in the active space starts in; remembered per space. */
   newThreadMode: ThreadMode;
   setNewThreadMode: (mode: ThreadMode) => void;
+  /** The model new threads start on; remembered across threads. */
+  newThreadModel: string;
+  /** Picks the model for new threads, or switches the open thread's next turn. */
+  setModel: (model: string) => void;
   startThread: (prompt: string) => void;
   /** Rejects with the daemon's message, for the commit field to show inline. */
   commit: (message: string) => Promise<Commit[]>;
@@ -176,6 +183,10 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const [newThreadModel, setNewThreadModel] = useState(
+    () => localStorage.getItem(MODEL_KEY) ?? FIRST_MODEL,
+  );
+
   const newThreadMode: ThreadMode = activeSpace
     ? (modes[activeSpace.id] ??
       (localStorage.getItem(modeKey(activeSpace.id)) as ThreadMode | null) ??
@@ -210,6 +221,14 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(modeKey(activeSpace.id), mode);
         setModes((m) => ({ ...m, [activeSpace.id]: mode }));
       },
+      newThreadModel,
+      setModel: (model) => {
+        localStorage.setItem(MODEL_KEY, model);
+        setNewThreadModel(model);
+        if (activeThreadId) {
+          call(client()?.request("thread.model", { threadId: activeThreadId, model }));
+        }
+      },
       startThread: (prompt) => {
         if (!activeSpace) return;
         call(
@@ -217,6 +236,7 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
             spaceId: activeSpace.id,
             prompt,
             mode: newThreadMode,
+            model: newThreadModel,
           }),
           (r) => openThread(r.threadId),
         );
@@ -267,6 +287,7 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
     openThread,
     call,
     newThreadMode,
+    newThreadModel,
   ]);
 
   return <DaemonContext.Provider value={value}>{children}</DaemonContext.Provider>;

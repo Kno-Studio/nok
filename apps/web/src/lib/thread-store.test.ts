@@ -45,6 +45,17 @@ describe("thread store", () => {
     expect(run([{ type: "done", reason: "completed" }]).byId.t1?.spaceId).toBeNull();
   });
 
+  it("tracks the thread's model", () => {
+    const stamp = sequencer();
+    let state = applyPush(
+      emptyThreads,
+      stamp({ kind: "thread_space", threadId: "t1", spaceId: "s" }),
+    );
+    expect(state.byId.t1?.model).toBe("default");
+    state = applyPush(state, stamp({ kind: "thread_model", threadId: "t1", model: "haiku" }));
+    expect(state.byId.t1?.model).toBe("haiku");
+  });
+
   it("tracks the thread's mode, repos, changes and last commit", () => {
     const stamp = sequencer();
     const pushes = [

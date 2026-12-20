@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/sidebar/Sidebar";
 import { ThreadList } from "@/components/sidebar/ThreadList";
 import { RemoveSpaceDialog } from "@/components/spaces/RemoveSpaceDialog";
 import { SpaceDialog } from "@/components/spaces/SpaceDialog";
+import { ModelChip } from "@/components/thread/ModelChip";
 import { NewThread } from "@/components/thread/NewThread";
 import { RepoChip } from "@/components/thread/RepoChip";
 import { ShortcutHints } from "@/components/thread/ShortcutHints";
@@ -73,6 +74,14 @@ function Shell() {
   const editRepos = (s: Space) => setSpaceDialog({ open: true, space: s });
   const repoChip = (s: Space | null | undefined) =>
     s ? <RepoChip space={s} onEditRepos={() => editRepos(s)} /> : undefined;
+  const modelChip = (model: string) => (
+    <ModelChip
+      agent="Claude"
+      models={daemon.agent?.models ?? []}
+      model={model}
+      onChange={daemon.setModel}
+    />
+  );
 
   return (
     <ResizablePanelGroup
@@ -131,6 +140,7 @@ function Shell() {
                   thread={thread}
                   repos={scope}
                   repoChip={repoChip(threadSpace)}
+                  agentChip={modelChip(thread.model)}
                   notice={blocker ?? daemon.requestError}
                   canSend={canSend}
                   onSend={daemon.sendMessage}
@@ -143,6 +153,7 @@ function Shell() {
                   needsSpace={daemon.spaces !== null && daemon.spaces.length === 0}
                   onAddSpace={() => setSpaceDialog({ open: true })}
                   repoChip={repoChip(space)}
+                  agentChip={modelChip(daemon.newThreadModel)}
                   threadModeChip={
                     <WorktreeToggle
                       on={daemon.newThreadMode === "worktree"}

@@ -12,6 +12,7 @@ interface ThreadViewProps {
   thread: ThreadState;
   repos: RepoScope;
   repoChip?: ReactNode;
+  agentChip?: ReactNode;
   notice: string | null;
   canSend: boolean;
   onSend: (text: string) => void;
@@ -24,6 +25,7 @@ export function ThreadView({
   thread,
   repos,
   repoChip,
+  agentChip,
   notice,
   canSend,
   onSend,
@@ -51,7 +53,7 @@ export function ThreadView({
           <ComposerOptions
             repoChip={repoChip}
             threadModeChip={<WorktreeToggle on={thread.mode === "worktree"} />}
-            agentLabel="Claude"
+            agentChip={agentChip}
             modeLabel="Supervised"
           />
         </div>
