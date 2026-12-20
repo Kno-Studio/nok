@@ -1,5 +1,6 @@
 import type {
-  AgentStatus,
+  AgentId,
+  AgentStatuses,
   ApprovalDecision,
   Commit,
   RepoChanges,
@@ -29,13 +30,14 @@ export interface KeyValueStorage {
 
 export interface SessionState {
   status: DaemonStatus;
-  agent: AgentStatus | null;
+  agents: AgentStatuses | null;
   spaces: Space[] | null;
   threads: ThreadsState;
   activeSpaceId: string | null;
   activeThreadId: string | null;
   requestError: string | null;
   newThreadModel: string;
+  newThreadAgent: AgentId;
   newThreadModes: Record<string, ThreadMode>;
 }
 
@@ -57,7 +59,8 @@ export interface Session {
   suggestRepos(): Promise<RepoInfo[]>;
   openThread(threadId: string | null): void;
   setNewThreadMode(mode: ThreadMode): void;
-  setModel(model: string): void;
+  /** Picks the model (and agent) for new threads and the open one; another agent takes over. */
+  setModel(model: string, agent?: AgentId): void;
   startThread(prompt: string, resume?: Resume): void;
   sendMessage(prompt: string): void;
   interrupt(): void;
@@ -75,6 +78,7 @@ export interface SessionOptions {
 
 const ACTIVE_SPACE_KEY = "nok.activeSpace";
 const MODEL_KEY = "nok.model";
+const AGENT_KEY = "nok.agent";
 const FIRST_MODEL = "sonnet";
 const modeKey = (spaceId: string) => `nok.threadMode.${spaceId}`;
 
@@ -93,13 +97,14 @@ export function newThreadMode(state: SessionState): ThreadMode {
 export function createSession({ url, storage, connect = connectDaemon }: SessionOptions): Session {
   let state: SessionState = {
     status: "connecting",
-    agent: null,
+    agents: null,
     spaces: null,
     threads: emptyThreads,
     activeSpaceId: storage.getItem(ACTIVE_SPACE_KEY),
     activeThreadId: null,
     requestError: null,
     newThreadModel: storage.getItem(MODEL_KEY) ?? FIRST_MODEL,
+    newThreadAgent: storage.getItem(AGENT_KEY) === "codex" ? "codex" : "claude",
     newThreadModes: {},
   };
   const listeners = new Set<() => void>();
@@ -148,8 +153,8 @@ export function createSession({ url, storage, connect = connectDaemon }: Session
         (r) => set({ spaces: r.spaces }),
         () => {},
       );
-      c.request("agent.status", {}).then(
-        (agent) => set({ agent }),
+      c.request("agents.status", {}).then(
+        (agents) => set({ agents }),
         () => {},
       );
     },
@@ -223,10 +228,11 @@ export function createSession({ url, storage, connect = connectDaemon }: Session
       storage.setItem(modeKey(space.id), mode);
       set({ newThreadModes: { ...state.newThreadModes, [space.id]: mode } });
     },
-    setModel(model) {
+    setModel(model, agent = state.newThreadAgent) {
       storage.setItem(MODEL_KEY, model);
-      set({ newThreadModel: model });
-      withThread((threadId) => run(request("thread.model", { threadId, model })));
+      storage.setItem(AGENT_KEY, agent);
+      set({ newThreadModel: model, newThreadAgent: agent });
+      withThread((threadId) => run(request("thread.model", { threadId, model, agent })));
     },
     startThread(prompt, resume) {
       const space = activeSpace(state);
@@ -237,6 +243,7 @@ export function createSession({ url, storage, connect = connectDaemon }: Session
           prompt,
           mode: newThreadMode(state),
           model: state.newThreadModel,
+          agent: state.newThreadAgent,
           resume,
         }),
         (r) => openThread(r.threadId),

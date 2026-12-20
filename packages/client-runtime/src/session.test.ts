@@ -101,6 +101,7 @@ describe("createSession", () => {
       prompt: "Fix the bug",
       mode: "local",
       model: "opus",
+      agent: "claude",
       resume: undefined,
     });
     expect(session.getState().activeThreadId).toBe("t9");

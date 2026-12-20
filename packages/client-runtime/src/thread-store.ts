@@ -1,5 +1,6 @@
 import type {
   AgentEvent,
+  AgentId,
   Approval,
   Commit,
   PlanStep,
@@ -34,6 +35,7 @@ export type TranscriptItem =
   | { kind: "approval"; id: string; approval: Approval }
   | { kind: "error"; id: string; message: string }
   | { kind: "resumed"; id: string; updatedAt: number }
+  | { kind: "switched"; id: string; agent: AgentId; from: AgentId }
   | { kind: "plan"; id: string };
 
 export interface ThreadState {
@@ -46,6 +48,7 @@ export interface ThreadState {
   items: TranscriptItem[];
   mode: ThreadMode;
   model: string;
+  agent: AgentId;
   repos: ThreadRepo[];
   changes: RepoChanges[] | null;
   lastCommit: Commit[] | null;
@@ -75,6 +78,7 @@ function newThread(id: string): ThreadState {
     items: [],
     mode: "local",
     model: "default",
+    agent: "claude",
     repos: [],
     changes: null,
     lastCommit: null,
@@ -235,6 +239,16 @@ function applyToThread(
       return { ...thread, mode: msg.mode, repos: msg.repos };
     case "thread_model":
       return { ...thread, model: msg.model };
+    case "thread_agent":
+      if (msg.from === null || msg.from === msg.agent) return { ...thread, agent: msg.agent };
+      return {
+        ...thread,
+        agent: msg.agent,
+        items: [
+          ...thread.items,
+          { kind: "switched", id: `switched-${msg.seq}`, agent: msg.agent, from: msg.from },
+        ],
+      };
     case "thread_resumed":
       return {
         ...thread,
