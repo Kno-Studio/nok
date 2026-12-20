@@ -1,3 +1,4 @@
+import type { RepoFile } from "@nok/contracts";
 import { FolderPlus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,10 @@ interface NewThreadProps {
   threadModeChip?: ReactNode;
   agentChip?: ReactNode;
   onSubmit?: (text: string) => void;
+  composerAbove?: ReactNode;
+  below?: ReactNode;
+  files?: () => Promise<RepoFile[]>;
+  multiRepo?: boolean;
 }
 
 export function NewThread({
@@ -24,6 +29,10 @@ export function NewThread({
   threadModeChip,
   agentChip,
   onSubmit,
+  composerAbove,
+  below,
+  files,
+  multiRepo,
 }: NewThreadProps) {
   return (
     <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center px-8">
@@ -51,8 +60,13 @@ export function NewThread({
           </div>
         ) : (
           <>
-            <Composer onSubmit={onSubmit} />
-            <div className="absolute inset-x-0 top-full">
+            <Composer
+              onSubmit={onSubmit}
+              above={composerAbove}
+              files={files}
+              multiRepo={multiRepo}
+            />
+            <div className="absolute inset-x-0 top-full flex flex-col gap-6">
               <ComposerOptions
                 repoChip={repoChip}
                 threadModeChip={threadModeChip}
@@ -60,6 +74,7 @@ export function NewThread({
                 modeLabel="Supervised"
                 sendHint
               />
+              {below}
             </div>
           </>
         )}

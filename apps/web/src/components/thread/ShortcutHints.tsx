@@ -1,7 +1,7 @@
 import { Kbd } from "@/components/ui/kbd";
 
 const hints = [
-  { keys: "⌘K", label: "Jump" },
+  { keys: "⌘N", label: "New thread" },
   { keys: "⌘J", label: "Workbench" },
   { keys: "⌘B", label: "Sidebar" },
 ] as const;

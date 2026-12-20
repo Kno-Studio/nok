@@ -3,6 +3,7 @@ import type {
   ApprovalDecision,
   Commit,
   RepoInfo,
+  Resume,
   RpcParams,
   Space,
   ThreadMode,
@@ -53,7 +54,9 @@ interface DaemonContextValue {
   setNewThreadMode: (mode: ThreadMode) => void;
   newThreadModel: string;
   setModel: (model: string) => void;
-  startThread: (prompt: string) => void;
+  startThread: (prompt: string, resume?: Resume) => void;
+  request: DaemonClient["request"];
+  run: (promise: Promise<unknown>) => void;
   commit: (message: string) => Promise<Commit[]>;
   discard: () => void;
   sendMessage: (prompt: string) => void;
@@ -174,6 +177,11 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const request = useCallback<DaemonClient["request"]>(
+    (method, params) => clientRef.current?.request(method, params) ?? offline(),
+    [],
+  );
+
   const [newThreadModel, setNewThreadModel] = useState(
     () => localStorage.getItem(MODEL_KEY) ?? FIRST_MODEL,
   );
@@ -220,7 +228,9 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
           call(client()?.request("thread.model", { threadId: activeThreadId, model }));
         }
       },
-      startThread: (prompt) => {
+      request,
+      run: (promise) => call(promise),
+      startThread: (prompt, resume) => {
         if (!activeSpace) return;
         call(
           client()?.request("thread.start", {
@@ -228,6 +238,7 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
             prompt,
             mode: newThreadMode,
             model: newThreadModel,
+            resume,
           }),
           (r) => openThread(r.threadId),
         );
@@ -276,6 +287,7 @@ export function DaemonProvider({ children }: { children: ReactNode }) {
     requestError,
     selectSpace,
     openThread,
+    request,
     call,
     newThreadMode,
     newThreadModel,

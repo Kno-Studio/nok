@@ -24,7 +24,11 @@ export function ComposerOptions({
         {repoChip}
         {threadModeChip}
         {agentChip}
-        <ComposerChip icon={<ShieldCheck strokeWidth={1.75} />} label={modeLabel} />
+        <ComposerChip
+          icon={<ShieldCheck strokeWidth={1.75} />}
+          label={modeLabel}
+          hint="Asks before edits and commands. More modes come in V1."
+        />
       </div>
       {sendHint && (
         <span className="inline-flex items-center gap-1.5 text-xs text-fg-subtle">

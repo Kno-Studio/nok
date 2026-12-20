@@ -1,9 +1,8 @@
 import type { Space } from "@nok/contracts";
-import { Plus, Search, SlidersVertical } from "lucide-react";
+import { Plus, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { NokMark } from "@/components/NokMark";
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SidebarRow } from "./SidebarRow";
 import { SpaceRow } from "./SpaceRow";
@@ -17,6 +16,7 @@ interface SidebarProps {
   onEditRepos: (space: Space) => void;
   onRemoveSpace: (space: Space) => void;
   onNewThread: () => void;
+  onSetup: () => void;
   threads?: ReactNode;
 }
 
@@ -29,6 +29,7 @@ export function Sidebar({
   onEditRepos,
   onRemoveSpace,
   onNewThread,
+  onSetup,
   threads,
 }: SidebarProps) {
   return (
@@ -84,13 +85,7 @@ export function Sidebar({
       </div>
 
       <div className="flex flex-col gap-px pt-2">
-        <SidebarRow icon={<Search />} label="Search" tone="nav" trailing={<Kbd>⌘K</Kbd>} />
-        <SidebarRow
-          icon={<SlidersVertical />}
-          label="Settings"
-          tone="nav"
-          trailing={<Kbd>⌘,</Kbd>}
-        />
+        <SidebarRow icon={<Wrench />} label="Setup" tone="nav" onClick={onSetup} />
       </div>
     </aside>
   );

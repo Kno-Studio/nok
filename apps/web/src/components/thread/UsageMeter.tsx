@@ -9,7 +9,7 @@ export function UsageMeter({ plan, percentLeft }: UsageMeterProps) {
     <div
       role="img"
       aria-label={`${plan} usage: ${pct} percent left in this window`}
-      className="flex items-center gap-2"
+      className="flex items-center gap-2 whitespace-nowrap max-lg:hidden"
     >
       <span className="font-mono text-meta text-fg-subtle">{plan}</span>
       <span className="flex h-1 w-16 overflow-hidden rounded-full bg-track">
