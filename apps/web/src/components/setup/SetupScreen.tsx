@@ -1,65 +1,47 @@
-import type { AgentStatus } from "@nok/contracts";
-import { Check, CircleAlert } from "lucide-react";
-import { useState } from "react";
+import { Button } from "@nok/ui/components/button";
+import { useEffect, useState } from "react";
 import { NokMark } from "@/components/NokMark";
-import { Button } from "@/components/ui/button";
-import { SOUND_KEY, soundOn } from "@/hooks/useAttention";
+import { getSession, useNok } from "@/state/session";
+import { finishSetup, ui } from "@/state/ui";
+import { AgentRow } from "./AgentRow";
 
-interface SetupScreenProps {
-  agent: AgentStatus | null;
-  history: { sessions: number; projects: number } | null;
-  hasSpaces: boolean;
-  onContinue: () => void;
-  onSkip: () => void;
-}
+export function SetupScreen() {
+  const agent = useNok((s) => s.agent);
+  const spaces = useNok((s) => s.spaces);
+  const connected = useNok((s) => s.status === "connected");
+  const [history, setHistory] = useState<{ sessions: number; projects: number } | null>(null);
+  const hasSpaces = (spaces?.length ?? 0) > 0;
 
-export function SetupScreen({ agent, history, hasSpaces, onContinue, onSkip }: SetupScreenProps) {
-  const ready = agent?.installed && agent.signedIn;
-  const [sound, setSound] = useState(soundOn);
+  useEffect(() => {
+    if (!connected) return;
+    getSession()
+      .request("history.summary", {})
+      .then(setHistory, () => setHistory({ sessions: 0, projects: 0 }));
+  }, [connected]);
+
   return (
-    <div className="flex h-full items-center justify-center px-8">
-      <div className="flex w-full max-w-lg flex-col gap-7">
-        <div className="flex flex-col gap-3">
+    <div className="flex h-full items-center justify-center overflow-y-auto px-8">
+      <div className="flex w-full max-w-lg flex-col gap-8">
+        <div className="flex flex-col gap-2">
           <NokMark size={24} />
-          <h1 className="text-display font-semibold tracking-display">Set up Nok</h1>
+          <h1 className="pt-2 text-xl font-semibold">Set up Nok</h1>
           <p className="text-base text-fg-2">
             Nok drives the agent CLIs you already use, on your own subscription. Nothing leaves this
             machine.
           </p>
         </div>
 
-        <section aria-label="Agents" className="flex flex-col gap-2">
-          <h2 className="text-meta font-medium text-fg-subtle">Agents</h2>
-          <div className="flex items-start gap-2.5 text-sm">
-            {ready ? (
-              <Check aria-hidden="true" className="mt-0.5 size-3.5 text-ink" strokeWidth={2} />
-            ) : (
-              <CircleAlert
-                aria-hidden="true"
-                className="mt-0.5 size-3.5 text-ink"
-                strokeWidth={2}
-              />
-            )}
-            <div className="flex flex-col gap-0.5">
-              <span className="text-ink">
-                Claude Code
-                {agent?.version && (
-                  <span className="ml-1.5 font-mono text-meta text-fg-subtle">{agent.version}</span>
-                )}
-              </span>
-              <span className="text-note text-fg-muted">
-                {agent === null
-                  ? "Checking…"
-                  : ready
-                    ? `Signed in${agent.plan ? ` · ${agent.plan}` : ""}`
-                    : agent.message}
-              </span>
-            </div>
-          </div>
+        <section aria-labelledby="setup-agents" className="flex flex-col gap-2">
+          <h2 id="setup-agents" className="text-xs text-fg-3">
+            Agents
+          </h2>
+          <AgentRow name="Claude Code" agent={agent} />
         </section>
 
-        <section aria-label="History" className="flex flex-col gap-2">
-          <h2 className="text-meta font-medium text-fg-subtle">History</h2>
+        <section aria-labelledby="setup-history" className="flex flex-col gap-2">
+          <h2 id="setup-history" className="text-xs text-fg-3">
+            History
+          </h2>
           <p className="text-sm text-fg-2">
             {history === null
               ? "Looking for Claude Code sessions…"
@@ -69,25 +51,16 @@ export function SetupScreen({ agent, history, hasSpaces, onContinue, onSkip }: S
           </p>
         </section>
 
-        <section aria-label="Notifications" className="flex flex-col gap-2">
-          <h2 className="text-meta font-medium text-fg-subtle">Notifications</h2>
-          <label className="flex items-center gap-2.5 text-sm text-fg-2">
-            <input
-              type="checkbox"
-              checked={sound}
-              onChange={(e) => {
-                setSound(e.target.checked);
-                localStorage.setItem(SOUND_KEY, e.target.checked ? "on" : "off");
-              }}
-              className="size-3.5 accent-ink"
-            />
-            Play a sound when a thread needs approval and Nok is in the background
-          </label>
-        </section>
-
         <div className="flex items-center gap-2">
-          <Button onClick={onContinue}>{hasSpaces ? "Continue" : "Continue: add a space"}</Button>
-          <Button variant="ghost" onClick={onSkip}>
+          <Button
+            onClick={() => {
+              finishSetup();
+              if (!hasSpaces) ui.set({ spaceDialog: { open: true } });
+            }}
+          >
+            {hasSpaces ? "Continue" : "Continue: add a space"}
+          </Button>
+          <Button variant="ghost" onClick={finishSetup}>
             Skip for now
           </Button>
         </div>

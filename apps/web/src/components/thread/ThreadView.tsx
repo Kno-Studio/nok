@@ -1,68 +1,78 @@
-import type { ApprovalDecision, RepoFile } from "@nok/contracts";
-import type { ReactNode } from "react";
-import type { ThreadState } from "@/lib/thread-store";
-import type { RepoScope } from "@/lib/tool-summary";
+import type { ThreadState } from "@nok/client-runtime";
+import type { Space } from "@nok/contracts";
+import { NoticeRow } from "@nok/ui/components/notice-row";
+import { getSession, useNok } from "@/state/session";
 import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
-import { Notice } from "./Notice";
-import { Transcript } from "./Transcript";
-import { WorktreeToggle } from "./WorktreeToggle";
+import { LimitNotice } from "./LimitNotice";
+import { StatusLine } from "./StatusLine";
+import { COLUMN, Transcript } from "./Transcript";
+
+const RESUME_PROMPT = "Continue.";
 
 interface ThreadViewProps {
   thread: ThreadState;
-  repos: RepoScope;
-  repoChip?: ReactNode;
-  agentChip?: ReactNode;
+  space: Space;
   notice: string | null;
   canSend: boolean;
-  onSend: (text: string) => void;
-  onStop: () => void;
-  onAnswer: (approvalId: string, decision: ApprovalDecision) => void;
-  limitNotice?: ReactNode;
-  files?: () => Promise<RepoFile[]>;
-  multiRepo?: boolean;
 }
 
-export function ThreadView({
-  thread,
-  repos,
-  repoChip,
-  agentChip,
-  notice,
-  canSend,
-  onSend,
-  onStop,
-  onAnswer,
-  limitNotice,
-  files,
-  multiRepo,
-}: ThreadViewProps) {
+export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) {
+  const session = getSession();
+  const plan = useNok((s) => s.agent?.plan ?? "Claude");
+  // Paths in tool rows are shown relative to where the thread works (its worktrees, if any).
+  const repos = thread.repos.length
+    ? thread.repos.map((r) => ({ name: r.name, path: r.path }))
+    : space.repos;
+  const running = thread.status === "running" || thread.status === "waiting";
+
   return (
     <div className="flex h-full flex-col">
-      <Transcript items={thread.items} plan={thread.plan} repos={repos} onAnswer={onAnswer} />
-      <div className="flex justify-center px-10 pt-3 pb-5.5">
-        <div className="flex w-full max-w-3xl flex-col">
-          {limitNotice && <div className="mb-3">{limitNotice}</div>}
-          {notice && (
-            <div className="mb-3">
-              <Notice tone="danger">{notice}</Notice>
-            </div>
+      <Transcript
+        items={thread.items}
+        plan={thread.plan}
+        repos={repos}
+        onAnswer={session.answerApproval}
+      />
+      <div className="px-8 pt-2 pb-4">
+        <div className={`${COLUMN} mx-auto flex flex-col gap-2`}>
+          {thread.status === "paused" && (
+            <LimitNotice
+              plan={plan}
+              limit={thread.limit}
+              scheduled={thread.scheduled}
+              onResumeAt={(at) =>
+                session.run(
+                  session.request("thread.schedule", {
+                    threadId: thread.id,
+                    prompt: RESUME_PROMPT,
+                    at,
+                  }),
+                )
+              }
+              onStop={() =>
+                session.run(session.request("thread.unschedule", { threadId: thread.id }))
+              }
+            />
           )}
+          {notice && <NoticeRow tone="danger">{notice}</NoticeRow>}
+          <StatusLine thread={thread} />
           <Composer
-            variant="reply"
+            size="reply"
             label="Reply"
             placeholder="Reply, or steer the agent"
-            running={thread.status === "running" || thread.status === "waiting"}
-            onStop={onStop}
-            onSubmit={canSend ? onSend : undefined}
-            files={files}
-            multiRepo={multiRepo}
-          />
-          <ComposerOptions
-            repoChip={repoChip}
-            threadModeChip={<WorktreeToggle on={thread.mode === "worktree"} />}
-            agentChip={agentChip}
-            modeLabel="Supervised"
+            running={running}
+            onStop={session.interrupt}
+            onSubmit={canSend ? session.sendMessage : undefined}
+            files={() => session.request("repo.files", { spaceId: space.id }).then((r) => r.files)}
+            multiRepo={space.repos.length > 1}
+            options={
+              <ComposerOptions
+                space={space}
+                model={thread.model}
+                worktree={thread.mode === "worktree" ? { on: true } : null}
+              />
+            }
           />
         </div>
       </div>

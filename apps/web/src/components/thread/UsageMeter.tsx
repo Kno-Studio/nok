@@ -1,21 +1,16 @@
-interface UsageMeterProps {
-  plan: string;
-  percentLeft: number;
-}
-
-export function UsageMeter({ plan, percentLeft }: UsageMeterProps) {
+export function UsageMeter({ plan, percentLeft }: { plan: string; percentLeft: number }) {
   const pct = Math.max(0, Math.min(100, Math.round(percentLeft)));
   return (
-    <div
+    <span
       role="img"
       aria-label={`${plan} usage: ${pct} percent left in this window`}
-      className="flex items-center gap-2 whitespace-nowrap max-lg:hidden"
+      className="flex shrink-0 items-center gap-2 font-mono text-xs whitespace-nowrap text-fg-3"
     >
-      <span className="font-mono text-meta text-fg-subtle">{plan}</span>
-      <span className="flex h-1 w-16 overflow-hidden rounded-full bg-track">
-        <span className="bg-ink" style={{ width: `${pct}%` }} />
+      {plan}
+      <span className="flex h-1 w-12 overflow-hidden rounded-full bg-selected">
+        <span className="bg-fg-3" style={{ width: `${pct}%` }} />
       </span>
-      <span className="font-mono text-meta text-fg-muted">{pct}% left</span>
-    </div>
+      {pct}% left
+    </span>
   );
 }

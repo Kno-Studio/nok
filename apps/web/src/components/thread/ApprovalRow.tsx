@@ -1,9 +1,9 @@
 import type { Approval, ApprovalDecision } from "@nok/contracts";
+import { Button } from "@nok/ui/components/button";
 import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
 import { describeAction, type RepoScope, repoOf } from "@/lib/tool-summary";
+import { Keys } from "@/shortcuts/Keys";
 import { toolIcons } from "./toolIcons";
 
 interface ApprovalRowProps {
@@ -14,7 +14,6 @@ interface ApprovalRowProps {
 
 /**
  * The agent is paused until you answer. A solid ink bar, the action as code, Allow / Deny.
- * "Always" waits for V1: Claude's prompt tool can't save a rule.
  */
 export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
   const action = describeAction(approval.toolName, approval.input, repos);
@@ -48,21 +47,21 @@ export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
   }, [answered]);
 
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 border-l-2 border-ink p-0 pl-3.5">
+    <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 border-l-2 border-ink p-0 pl-3">
       <legend className="sr-only">Approval needed</legend>
-      <div className="flex min-h-7.5 flex-wrap items-center gap-2.5">
-        <Icon aria-hidden="true" className="size-3.5 shrink-0 text-ink" strokeWidth={1.75} />
+      <div className="flex min-h-row flex-wrap items-center gap-2">
+        <Icon aria-hidden="true" className="size-4 shrink-0 text-ink" strokeWidth={1.75} />
         <span className="text-sm text-fg-2">{action.verb}</span>
-        <code className="min-w-0 truncate font-mono text-note text-ink">{action.target}</code>
-        {repoName && <span className="text-xs text-fg-subtle">{repoName}</span>}
-        <span className="ml-auto inline-flex items-center gap-0.5">
+        <code className="min-w-0 truncate font-mono text-sm text-ink">{action.target}</code>
+        {repoName && <span className="text-xs text-fg-3">{repoName}</span>}
+        <span className="ml-auto inline-flex items-center gap-1">
           <Button
             size="xs"
             disabled={answered}
             aria-keyshortcuts="Meta+Enter"
             onClick={() => answer("allow")}
           >
-            Allow <Kbd className="border-0 bg-transparent px-0 text-on-ink/60">⌘↵</Kbd>
+            Allow <Keys id="allow" className="bg-transparent px-0 text-on-ink" />
           </Button>
           <Button
             size="xs"
@@ -71,24 +70,24 @@ export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
             aria-keyshortcuts="Meta+Backspace"
             onClick={() => answer("deny")}
           >
-            Deny <Kbd className="border-0 bg-transparent px-0 text-fg-subtle">⌘⌫</Kbd>
+            Deny <Keys id="deny" className="bg-transparent px-0" />
           </Button>
         </span>
       </div>
       {action.preview && (
-        <pre className="max-h-60 overflow-auto rounded-control bg-panel py-2 font-mono text-xs leading-relaxed">
+        <pre className="max-h-60 overflow-auto rounded-row bg-raised py-2 font-mono text-xs">
           {action.preview.map(([sign, line], i) => (
             <div
               // biome-ignore lint/suspicious/noArrayIndexKey: preview lines are positional.
               key={i}
               className={cn(
                 "px-3 whitespace-pre-wrap",
-                sign === "+" && "bg-add-bg text-(--nok-add-fg-strong)",
-                sign === "-" && "bg-del-bg text-(--nok-del-fg-strong)",
-                sign === " " && "text-fg-muted",
+                sign === "+" && "bg-add-bg text-add-fg",
+                sign === "-" && "bg-del-bg text-del-fg",
+                sign === " " && "text-fg-3",
               )}
             >
-              <span aria-hidden="true" className="mr-2 inline-block w-2 select-none text-fg-subtle">
+              <span aria-hidden="true" className="mr-2 inline-block w-2 select-none text-fg-3">
                 {sign === " " ? "" : sign === "-" ? "−" : "+"}
               </span>
               <span className="sr-only">

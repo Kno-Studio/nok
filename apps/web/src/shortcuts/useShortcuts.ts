@@ -1,0 +1,22 @@
+import { useEffect, useRef } from "react";
+import { matches, SHORTCUTS, type ShortcutId } from "./registry";
+
+/** One window listener for the given handlers. A handler returning false lets the key through. */
+export function useShortcuts(handlers: Partial<Record<ShortcutId, () => unknown>>) {
+  const ref = useRef(handlers);
+  ref.current = handlers;
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      for (const s of SHORTCUTS) {
+        const handler = ref.current[s.id];
+        if (!handler || !matches(s, e)) continue;
+        if (handler() === false) return;
+        e.preventDefault();
+        return;
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+}

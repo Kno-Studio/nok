@@ -10,7 +10,7 @@ const STYLE = {
   "--diffs-addition-color-override": "var(--nok-add-fg)",
   "--diffs-deletion-color-override": "var(--nok-del-fg)",
   "--diffs-bg-context-override": "transparent",
-  "--diffs-bg-separator-override": "var(--nok-code-bg)",
+  "--diffs-bg-separator-override": "var(--nok-inset)",
 } as CSSProperties;
 
 export function FilePatch({ patch }: { patch: string }) {

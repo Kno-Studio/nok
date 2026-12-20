@@ -1,15 +1,15 @@
+import type { TranscriptItem } from "@nok/client-runtime";
 import type { ApprovalDecision, PlanStep } from "@nok/contracts";
+import { Button } from "@nok/ui/components/button";
+import { NoticeRow } from "@nok/ui/components/notice-row";
 import { ArrowDown } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import type { TranscriptItem } from "@/lib/thread-store";
 import { age } from "@/lib/time";
 import type { RepoScope } from "@/lib/tool-summary";
 import { ApprovalRow } from "./ApprovalRow";
 import { Markdown } from "./Markdown";
-import { Notice } from "./Notice";
 import { PlanBlock } from "./PlanBlock";
-import { ToolRow } from "./ToolRow";
+import { ToolCall } from "./ToolCall";
 
 interface TranscriptProps {
   items: TranscriptItem[];
@@ -17,6 +17,9 @@ interface TranscriptProps {
   repos?: RepoScope;
   onAnswer: (approvalId: string, decision: ApprovalDecision) => void;
 }
+
+/** The thread column: fixed max width, left-aligned so it never jumps when panes open. */
+export const COLUMN = "w-full max-w-3xl";
 
 export function Transcript({ items, plan = null, repos, onAnswer }: TranscriptProps) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -48,9 +51,9 @@ export function Transcript({ items, plan = null, repos, onAnswer }: TranscriptPr
           pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
           if (pinned.current) setBehind(false);
         }}
-        className="flex min-h-0 flex-1 justify-center overflow-y-auto px-10 pt-5 pb-4"
+        className="min-h-0 flex-1 overflow-y-auto px-8 pt-4 pb-4"
       >
-        <div className="flex w-full max-w-3xl flex-col gap-5.5" aria-live="polite">
+        <div className={`${COLUMN} mx-auto flex flex-col gap-4`} aria-live="polite">
           {items.map((item, index) => {
             // Position + id: unique even if a provider reuses ids across turns. Items only append
             // (approvals leave from the end), so keys stay stable.
@@ -60,31 +63,28 @@ export function Transcript({ items, plan = null, repos, onAnswer }: TranscriptPr
                 return (
                   <div
                     key={key}
-                    className="max-w-[80%] self-end rounded-panel bg-bubble px-3.5 py-2.5 text-base whitespace-pre-wrap"
+                    className="max-w-[85%] self-end rounded-row bg-raised px-3 py-2 text-base whitespace-pre-wrap text-fg"
                   >
                     {item.text}
                   </div>
                 );
               case "assistant":
                 return (
-                  <div
-                    key={key}
-                    className="flex flex-col gap-3 text-base leading-relaxed text-fg-strong"
-                  >
+                  <div key={key} className="flex flex-col gap-3 text-base text-fg">
                     <Markdown text={item.text} />
                     {item.streaming && (
                       <span
                         aria-hidden="true"
-                        className="-mt-3 inline-block h-4 w-1.5 animate-nok-pulse bg-ink"
+                        className="inline-block h-4 w-1.5 animate-pulse bg-ink"
                       />
                     )}
                   </div>
                 );
               case "tools":
                 return (
-                  <div key={key} className="flex flex-col border-l-2 border-panel-line py-1 pl-3.5">
+                  <div key={key} className="flex flex-col">
                     {item.calls.map((call) => (
-                      <ToolRow key={call.id} call={call} repos={repos} />
+                      <ToolCall key={call.id} call={call} repos={repos} />
                     ))}
                   </div>
                 );
@@ -99,16 +99,16 @@ export function Transcript({ items, plan = null, repos, onAnswer }: TranscriptPr
                 );
               case "error":
                 return (
-                  <Notice key={key} tone="danger">
+                  <NoticeRow key={key} tone="danger">
                     {item.message}
-                  </Notice>
+                  </NoticeRow>
                 );
               case "resumed":
                 return (
-                  <Notice key={key}>
+                  <NoticeRow key={key}>
                     Resumed from Claude Code · {age(item.updatedAt)} ago. Earlier messages stay in
                     Claude Code.
-                  </Notice>
+                  </NoticeRow>
                 );
               case "plan":
                 return plan ? <PlanBlock key={key} steps={plan} /> : null;
@@ -120,11 +120,10 @@ export function Transcript({ items, plan = null, repos, onAnswer }: TranscriptPr
       </div>
       {behind && (
         <Button
-          size="sm"
           onClick={jump}
-          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full"
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full shadow-float"
         >
-          <ArrowDown strokeWidth={1.75} />
+          <ArrowDown className="size-3.5" strokeWidth={1.75} />
           Jump to latest
         </Button>
       )}

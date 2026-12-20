@@ -1,16 +1,16 @@
 import type { RepoInfo, Space } from "@nok/contracts";
-import { Plus, X } from "lucide-react";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { Notice } from "@/components/thread/Notice";
-import { Button } from "@/components/ui/button";
+import { Button } from "@nok/ui/components/button";
 import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+} from "@nok/ui/components/dialog";
+import { Input } from "@nok/ui/components/input";
+import { NoticeRow } from "@nok/ui/components/notice-row";
+import { Plus, X } from "lucide-react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { RepoLine } from "./RepoLine";
 
 export interface SpaceDialogProps {
@@ -114,7 +114,7 @@ export function SpaceDialog({
           <DialogTitle>{space ? "Edit space" : "New space"}</DialogTitle>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={nameId} className="text-xs font-medium text-fg-2">
+            <label htmlFor={nameId} className="text-xs font-semibold text-fg-2">
               Name
             </label>
             <Input
@@ -130,9 +130,9 @@ export function SpaceDialog({
           </div>
 
           <section aria-label="Repos in this space" className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-fg-2">Repos</span>
+            <span className="text-xs font-semibold text-fg-2">Repos</span>
             {repos.length === 0 ? (
-              <p className="text-note text-fg-muted">
+              <p className="text-sm text-fg-3">
                 Add at least one. The first is where the agent works; the others it can read and
                 edit too.
               </p>
@@ -188,14 +188,14 @@ export function SpaceDialog({
                 {checking ? "Checking…" : "Add"}
               </Button>
             </div>
-            {pathError && <p className="text-note text-danger">{pathError}</p>}
+            {pathError && <p className="text-sm text-danger">{pathError}</p>}
           </section>
 
           {(suggestions === null || unused.length > 0) && (
             <section aria-label="Suggested repos" className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-fg-2">Recent in Claude Code</span>
+              <span className="text-xs font-semibold text-fg-2">Recent in Claude Code</span>
               {suggestions === null ? (
-                <p className="text-note text-fg-subtle">Looking for repos…</p>
+                <p className="text-sm text-fg-3">Looking for repos…</p>
               ) : (
                 <div className="-mx-2 flex max-h-48 flex-col overflow-y-auto">
                   {unused.map((repo) => (
@@ -208,7 +208,7 @@ export function SpaceDialog({
                     >
                       <RepoLine
                         repo={repo}
-                        action={<Plus aria-hidden="true" className="size-3.5 text-fg-muted" />}
+                        action={<Plus aria-hidden="true" className="size-3.5 text-fg-3" />}
                       />
                     </button>
                   ))}
@@ -217,7 +217,7 @@ export function SpaceDialog({
             </section>
           )}
 
-          {saveError && <Notice tone="danger">{saveError}</Notice>}
+          {saveError && <NoticeRow tone="danger">{saveError}</NoticeRow>}
 
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="ghost" />}>Cancel</DialogClose>

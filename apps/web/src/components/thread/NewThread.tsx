@@ -1,51 +1,66 @@
-import type { RepoFile } from "@nok/contracts";
+import type { AgentSession, Space } from "@nok/contracts";
+import { Button } from "@nok/ui/components/button";
+import { NoticeRow } from "@nok/ui/components/notice-row";
 import { FolderPlus } from "lucide-react";
-import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import { greeting } from "@/lib/greeting";
+import { useEffect, useState } from "react";
+import { getSession, useNok } from "@/state/session";
+import { ui, useUi } from "@/state/ui";
 import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
-import { Notice } from "./Notice";
+import { PickUp, ResumeChip } from "./PickUp";
+import { StatusLine } from "./StatusLine";
+import { COLUMN } from "./Transcript";
 
 interface NewThreadProps {
+  space: Space | null;
   notice: string | null;
-  needsSpace: boolean;
-  onAddSpace: () => void;
-  repoChip?: ReactNode;
-  threadModeChip?: ReactNode;
-  agentChip?: ReactNode;
-  onSubmit?: (text: string) => void;
-  composerAbove?: ReactNode;
-  below?: ReactNode;
-  files?: () => Promise<RepoFile[]>;
-  multiRepo?: boolean;
+  canSend: boolean;
 }
 
-export function NewThread({
-  notice,
-  needsSpace,
-  onAddSpace,
-  repoChip,
-  threadModeChip,
-  agentChip,
-  onSubmit,
-  composerAbove,
-  below,
-  files,
-  multiRepo,
-}: NewThreadProps) {
+/** The start screen: one question, the composer, and recent sessions to pick up. */
+export function NewThread({ space, notice, canSend }: NewThreadProps) {
+  const session = getSession();
+  const spaces = useNok((s) => s.spaces);
+  const connected = useNok((s) => s.status === "connected");
+  const model = useNok((s) => s.newThreadModel);
+  const worktree = useNok((s) => (space ? s.newThreadModes[space.id] === "worktree" : false));
+  const resume = useUi((s) => s.resume);
+  const [sessions, setSessions] = useState<AgentSession[]>([]);
+  const needsSpace = spaces !== null && spaces.length === 0;
+
+  const spaceId = space?.id;
+  useEffect(() => {
+    setSessions([]);
+    ui.set({ resume: null });
+    if (!connected || !spaceId) return;
+    session.request("history.sessions", { spaceId }).then(
+      (r) => setSessions(r.sessions),
+      () => {},
+    );
+  }, [connected, spaceId, session]);
+
+  const start = (text: string) => {
+    session.startThread(
+      text,
+      resume
+        ? {
+            sessionId: resume.id,
+            cwd: resume.cwd,
+            title: resume.title,
+            updatedAt: resume.updatedAt,
+          }
+        : undefined,
+    );
+    ui.set({ resume: null });
+  };
+
   return (
-    <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center px-8">
-      <div className="relative w-full max-w-3xl">
-        <div className="absolute inset-x-0 bottom-full flex flex-col gap-5.5 pb-5.5">
-          {notice && <Notice>{notice}</Notice>}
-          <div>
-            <p className="mb-1.5 text-base text-fg-muted">{greeting()}</p>
-            <h1 className="text-display font-semibold tracking-display">
-              {needsSpace ? "Add a repo to start" : "What should we work on?"}
-            </h1>
-          </div>
-        </div>
+    <div className="h-full overflow-y-auto px-8">
+      <div className={`${COLUMN} mx-auto flex flex-col gap-6 pt-[18vh] pb-8`}>
+        {notice && <NoticeRow tone="danger">{notice}</NoticeRow>}
+        <h1 className="text-xl font-semibold text-fg">
+          {needsSpace ? "Add a repo to start" : "What should we work on?"}
+        </h1>
 
         {needsSpace ? (
           <div className="flex flex-col items-start gap-4">
@@ -53,30 +68,43 @@ export function NewThread({
               A space is one or more repos that make up a system, like an API and its web app.
               Threads in it can read, search and edit all of them.
             </p>
-            <Button onClick={onAddSpace}>
+            <Button onClick={() => ui.set({ spaceDialog: { open: true } })}>
               <FolderPlus className="size-3.5" strokeWidth={1.75} />
               Add space
             </Button>
           </div>
         ) : (
-          <>
+          <div className="flex flex-col gap-2">
+            {resume && <ResumeChip session={resume} onClear={() => ui.set({ resume: null })} />}
+            <StatusLine />
             <Composer
-              onSubmit={onSubmit}
-              above={composerAbove}
-              files={files}
-              multiRepo={multiRepo}
+              onSubmit={canSend && space ? start : undefined}
+              files={
+                space
+                  ? () => session.request("repo.files", { spaceId: space.id }).then((r) => r.files)
+                  : undefined
+              }
+              multiRepo={(space?.repos.length ?? 0) > 1}
+              options={
+                <ComposerOptions
+                  space={space}
+                  model={model}
+                  worktree={
+                    resume
+                      ? null
+                      : {
+                          on: worktree,
+                          onChange: (on) => session.setNewThreadMode(on ? "worktree" : "local"),
+                        }
+                  }
+                />
+              }
             />
-            <div className="absolute inset-x-0 top-full flex flex-col gap-6">
-              <ComposerOptions
-                repoChip={repoChip}
-                threadModeChip={threadModeChip}
-                agentChip={agentChip}
-                modeLabel="Supervised"
-                sendHint
-              />
-              {below}
-            </div>
-          </>
+          </div>
+        )}
+
+        {space && !resume && (
+          <PickUp sessions={sessions} space={space} onPick={(s) => ui.set({ resume: s })} />
         )}
       </div>
     </div>

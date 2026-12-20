@@ -1,85 +1,59 @@
-import { PanelRight, Slash } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useElapsed } from "@/hooks/useElapsed";
-import { UsageMeter } from "./UsageMeter";
+import { Button } from "@nok/ui/components/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@nok/ui/components/tooltip";
+import { PanelLeft, PanelRight } from "lucide-react";
+import { Keys } from "@/shortcuts/Keys";
+import { ui, useUi } from "@/state/ui";
 
-interface ThreadHeaderProps {
-  spaceName: string;
-  threadTitle: string;
-  usage?: { plan: string; percentLeft: number };
-  step?: string | null;
-  workingSince?: number | null;
-  waiting?: boolean;
-  committed?: string[] | null;
-  workbenchOpen: boolean;
-  onToggleWorkbench: () => void;
-}
-
-export function ThreadHeader({
-  spaceName,
-  threadTitle,
-  usage,
-  step = null,
-  workingSince = null,
-  waiting = false,
-  committed = null,
-  workbenchOpen,
-  onToggleWorkbench,
-}: ThreadHeaderProps) {
-  const elapsed = useElapsed(workingSince);
+/** 44px: where you are, and the two pane toggles. Status lives above the composer. */
+export function ThreadHeader({ place, title }: { place: string; title: string }) {
+  const sidebarOpen = useUi((s) => s.sidebarOpen);
+  const workbenchOpen = useUi((s) => s.workbenchOpen);
   return (
-    <header className="flex h-13 items-center justify-between gap-4 pr-3.5 pl-5.5">
-      <div className="flex min-w-0 items-center gap-1.5 text-sm">
-        <span className="truncate text-fg-muted">{spaceName}</span>
-        <Slash aria-hidden="true" className="size-3.25 shrink-0 text-fg-faint" strokeWidth={1.75} />
-        <span className="truncate font-medium">{threadTitle}</span>
-      </div>
-      <div className="flex shrink-0 items-center gap-3.5">
-        {elapsed && (
-          <span
-            role="status"
-            className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-fg-muted"
-          >
-            {waiting ? (
-              <span aria-hidden="true" className="size-2 rounded-full border-[1.5px] border-ink" />
-            ) : (
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-ink" />
-            )}
-            {waiting ? (
-              <span className="font-medium text-ink">Needs your approval</span>
-            ) : (
-              "Claude is working"
-            )}
-            {step && !waiting && <> · {step}</>} · <span className="font-mono">{elapsed}</span>
-          </span>
-        )}
-        {!elapsed && committed && committed.length > 0 && (
-          <span className="text-xs text-fg-muted">
-            Committed <span className="font-mono text-fg-2">{committed.join(", ")}</span>
-          </span>
-        )}
-        {usage && <UsageMeter {...usage} />}
+    <header className="flex h-header shrink-0 items-center gap-2 px-3">
+      {!sidebarOpen && (
         <Tooltip>
           <TooltipTrigger
             render={
               <Button
                 variant="ghost"
-                size="icon"
-                aria-label={workbenchOpen ? "Close workbench" : "Open workbench"}
-                aria-expanded={workbenchOpen}
-                onClick={onToggleWorkbench}
+                size="icon-sm"
+                aria-label="Open sidebar"
+                onClick={() => ui.set({ sidebarOpen: true })}
               >
-                <PanelRight className="size-4" strokeWidth={1.75} />
+                <PanelLeft className="size-4" strokeWidth={1.75} />
               </Button>
             }
           />
           <TooltipContent side="bottom">
-            Workbench <Kbd>⌘J</Kbd>
+            Sidebar <Keys id="sidebar" />
           </TooltipContent>
         </Tooltip>
+      )}
+      <div className="flex min-w-0 flex-1 items-center gap-2 px-2 text-sm">
+        <span className="shrink-0 text-fg-3">{place}</span>
+        <span aria-hidden="true" className="text-fg-4">
+          /
+        </span>
+        <span className="truncate font-semibold text-fg">{title}</span>
       </div>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={workbenchOpen ? "Close workbench" : "Open workbench"}
+              aria-expanded={workbenchOpen}
+              onClick={() => ui.set({ workbenchOpen: !workbenchOpen })}
+            >
+              <PanelRight className="size-4" strokeWidth={1.75} />
+            </Button>
+          }
+        />
+        <TooltipContent side="bottom">
+          Workbench <Keys id="workbench" />
+        </TooltipContent>
+      </Tooltip>
     </header>
   );
 }
