@@ -4,15 +4,10 @@ import { shortPath } from "@/lib/paths";
 
 export function RepoLine({ repo, action }: { repo: RepoInfo; action?: ReactNode }) {
   return (
-    <div className="flex min-h-7.5 min-w-0 items-center gap-2.5 rounded-row px-2 py-1">
-      <span className="shrink-0 text-sm font-medium text-fg-strong">{repo.name}</span>
-      <span className="shrink-0 font-mono text-meta text-fg-subtle">
-        {repo.branch ?? "detached"}
-      </span>
-      <span
-        className="min-w-0 flex-1 truncate font-mono text-meta text-fg-subtle"
-        title={repo.path}
-      >
+    <div className="flex min-h-row min-w-0 items-center gap-2.5 rounded-row px-2 py-1">
+      <span className="shrink-0 text-sm font-semibold text-fg">{repo.name}</span>
+      <span className="shrink-0 font-mono text-xs text-fg-3">{repo.branch ?? "detached"}</span>
+      <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-3" title={repo.path}>
         {shortPath(repo.path)}
       </span>
       {action}

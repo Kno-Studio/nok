@@ -1,0 +1,70 @@
+import { z } from "zod";
+import { ModelId, Resume } from "./agent.ts";
+import { Commit, RepoChanges, ThreadMode, ThreadRepo } from "./changes.ts";
+import { Seq, SpaceId, ThreadId } from "./common.ts";
+import { AgentEvent } from "./events.ts";
+import { Approval, ApprovalDecision, ThreadStatus } from "./thread.ts";
+
+export const ThreadPush = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("event"), seq: Seq, threadId: ThreadId, event: AgentEvent }),
+  z.object({
+    kind: z.literal("thread_status"),
+    seq: Seq,
+    threadId: ThreadId,
+    status: ThreadStatus,
+    turnStartedAt: z.number().nullable(),
+    at: z.number().optional(),
+  }),
+  z.object({ kind: z.literal("thread_space"), seq: Seq, threadId: ThreadId, spaceId: SpaceId }),
+  z.object({
+    kind: z.literal("thread_workspace"),
+    seq: Seq,
+    threadId: ThreadId,
+    mode: ThreadMode,
+    repos: z.array(ThreadRepo),
+  }),
+  z.object({ kind: z.literal("thread_model"), seq: Seq, threadId: ThreadId, model: ModelId }),
+  z.object({ kind: z.literal("thread_resumed"), seq: Seq, threadId: ThreadId, ...Resume.shape }),
+  z.object({ kind: z.literal("thread_renamed"), seq: Seq, threadId: ThreadId, title: z.string() }),
+  z.object({ kind: z.literal("thread_deleted"), seq: Seq, threadId: ThreadId }),
+  z.object({
+    kind: z.literal("thread_scheduled"),
+    seq: Seq,
+    threadId: ThreadId,
+    at: z.number().nullable(),
+    prompt: z.string().nullable(),
+  }),
+  /** Uncommitted changes, after edits and when a turn ends. Not saved; ask thread.changes. */
+  z.object({
+    kind: z.literal("thread_changes"),
+    seq: Seq,
+    threadId: ThreadId,
+    repos: z.array(RepoChanges),
+  }),
+  z.object({
+    kind: z.literal("thread_committed"),
+    seq: Seq,
+    threadId: ThreadId,
+    commits: z.array(Commit),
+  }),
+  z.object({
+    kind: z.literal("approval_requested"),
+    seq: Seq,
+    threadId: ThreadId,
+    approval: Approval,
+  }),
+  z.object({
+    kind: z.literal("approval_resolved"),
+    seq: Seq,
+    threadId: ThreadId,
+    approvalId: z.string().min(1),
+    decision: ApprovalDecision,
+    by: z.enum(["user", "stopped", "ended"]),
+  }),
+]);
+export type ThreadPush = z.infer<typeof ThreadPush>;
+export type UnsequencedPush = ThreadPush extends infer P
+  ? P extends unknown
+    ? Omit<P, "seq">
+    : never
+  : never;

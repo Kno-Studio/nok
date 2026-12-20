@@ -16,15 +16,28 @@ Live canvas (newest version): https://claude.ai/artifact/GX3VtTAT8pAXtxpX4bChmS
 | screens/Settings.html | Settings > Agents, default mode | V1 |
 
 ## Rules taken from the designs
-- Monochrome only. Ink #0A0A0A for emphasis; greys #52525B, #6B6B70, #76767C (lowest allowed for text); lines #E4E4E7.
+- Monochrome only. Ink for emphasis, four text greys (`fg` to `fg-4`), lines only where a control needs an edge.
 - Red and green only in diffs (and red for a failed thread).
-- No dividers and no outlined cards. Separate with space. Approvals and notices are flat rows with a 2px ink bar on the left.
-- Sidebar: plain background, no gradient wash and no film grain (both removed from the UI on request).
+- No dividers and no outlined cards. Separate with space. Approvals and notices are flat rows with a 2px ink bar on the left (`NoticeRow`).
+- Sidebar: plain background, no gradient wash and no film grain.
 - System UI font for text, Geist Mono for code, paths and numbers.
-- Small controls: buttons 26px tall, 12px text, radius 7. Main send button 34px.
-- Keyboard first: show kbd chips (⌘N, ⌘J, ⌘B, ↵), and only for shortcuts that work.
-- Composer: the text sits on top; attach (paperclip, which opens the `@` file picker) and send sit on a row below it. Chips under the composer: repos, worktree toggle, model picker, and the mode as a plain label.
+- Controls are 26px (`h-control`), rows 28px (`h-row`), the send button 34px, the header 44px.
+- Keyboard first: every shortcut lives in `apps/web/src/shortcuts/registry.ts`; chips, the ⌘/ sheet and Settings read from it, so none can show a shortcut that doesn't work.
+- Composer: the text sits on top; attach and send sit on a row below it, with repo, model, mode and worktree chips.
 - Respect prefers-reduced-motion for every animation.
+
+## Tokens (`@nok/tokens`)
+Values live in TypeScript (`packages/tokens/src`) and `pnpm --filter @nok/tokens build:css` writes `css/tokens.css` (`--nok-*` variables) and `css/theme.css` (the Tailwind theme). A test fails if the CSS is stale, if any text colour misses WCAG AA on its surfaces, or if a colour name clashes with a text size.
+
+- Surfaces: `canvas`, `raised`, `hover`, `selected`, `inset`. Lines: `line`, `line-strong`.
+- Text: `fg`, `fg-2`, `fg-3`, `fg-4` (placeholder and disabled only). Emphasis: `ink` and `on-ink`.
+- Diffs: `add-fg`, `add-bg`, `del-fg`, `del-bg`. Failure: `danger`.
+- Type: `text-xs` 12, `text-sm` 13, `text-base` 14, `text-lg` 16, `text-xl` 20. Two weights: normal and semibold.
+- Radius: `rounded-control` 6, `rounded-row` 8, `rounded-panel` 10.
+- Tailwind's own palette, sizes and radii are reset, so only these names exist. `pnpm lint` also runs `scripts/check-styles.mjs`, which rejects raw colours, raw lengths and off-grid spacing.
+
+## Components (`@nok/ui`)
+shadcn primitives (added with the shadcn CLI, restyled with tokens) plus Nok's own: `NoticeRow`, `SidebarRow`, `StatusMark`, `ToolRow`, `EmptyState`, `Skeleton`. The app adds no new look of its own: a new look is a token or a component here.
 
 ## Logo
 logo/nok-mark.svg (black) and logo/nok-mark-white.svg. Use it at 16px in the sidebar.

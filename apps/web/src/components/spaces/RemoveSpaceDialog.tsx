@@ -1,5 +1,5 @@
 import type { Space } from "@nok/contracts";
-import { Button } from "@/components/ui/button";
+import { Button } from "@nok/ui/components/button";
 import {
   Dialog,
   DialogClose,
@@ -7,7 +7,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@nok/ui/components/dialog";
 
 export function RemoveSpaceDialog({
   space,

@@ -1,0 +1,36 @@
+import { z } from "zod";
+
+export const AgentModel = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  description: z.string().nullable(),
+  more: z.boolean(),
+});
+export type AgentModel = z.infer<typeof AgentModel>;
+export const ModelId = z.string().min(1).max(100);
+
+export const AgentStatus = z.object({
+  installed: z.boolean(),
+  version: z.string().nullable(),
+  signedIn: z.boolean(),
+  message: z.string().nullable(),
+  models: z.array(AgentModel),
+  plan: z.string().nullable(),
+});
+export type AgentStatus = z.infer<typeof AgentStatus>;
+
+export const AgentSession = z.object({
+  id: z.string().min(1),
+  cwd: z.string(),
+  title: z.string(),
+  updatedAt: z.number(),
+});
+export type AgentSession = z.infer<typeof AgentSession>;
+
+export const Resume = z.object({
+  sessionId: z.string().min(1),
+  cwd: z.string(),
+  title: z.string(),
+  updatedAt: z.number(),
+});
+export type Resume = z.infer<typeof Resume>;

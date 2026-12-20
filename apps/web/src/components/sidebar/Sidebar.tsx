@@ -1,91 +1,100 @@
-import type { Space } from "@nok/contracts";
-import { Plus, Wrench } from "lucide-react";
-import type { ReactNode } from "react";
+import { activeSpace, type ThreadState } from "@nok/client-runtime";
+import { Button } from "@nok/ui/components/button";
+import { SidebarRow } from "@nok/ui/components/sidebar-row";
+import { Skeleton } from "@nok/ui/components/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@nok/ui/components/tooltip";
+import { FolderPlus, Search, Settings, SquarePen } from "lucide-react";
+import { useMemo } from "react";
 import { NokMark } from "@/components/NokMark";
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { SidebarRow } from "./SidebarRow";
-import { SpaceRow } from "./SpaceRow";
+import { Keys } from "@/shortcuts/Keys";
+import { getSession, useNok } from "@/state/session";
+import { openSettings, ui } from "@/state/ui";
+import { SpaceGroup } from "./SpaceGroup";
 
-interface SidebarProps {
-  spaces: Space[] | null;
-  activeSpaceId: string | undefined;
-  onSelectSpace: (spaceId: string) => void;
-  onNewSpace: () => void;
-  onRenameSpace: (space: Space, name: string) => void;
-  onEditRepos: (space: Space) => void;
-  onRemoveSpace: (space: Space) => void;
-  onNewThread: () => void;
-  onSetup: () => void;
-  threads?: ReactNode;
-}
+export function Sidebar() {
+  const spaces = useNok((s) => s.spaces);
+  const threads = useNok((s) => s.threads);
+  const activeSpaceId = useNok((s) => activeSpace(s)?.id ?? null);
+  const activeThreadId = useNok((s) => s.activeThreadId);
 
-export function Sidebar({
-  spaces,
-  activeSpaceId,
-  onSelectSpace,
-  onNewSpace,
-  onRenameSpace,
-  onEditRepos,
-  onRemoveSpace,
-  onNewThread,
-  onSetup,
-  threads,
-}: SidebarProps) {
+  const bySpace = useMemo(() => {
+    const map = new Map<string, ThreadState[]>();
+    for (const id of threads.order) {
+      const thread = threads.byId[id];
+      if (!thread?.spaceId) continue;
+      map.set(thread.spaceId, [...(map.get(thread.spaceId) ?? []), thread]);
+    }
+    return map;
+  }, [threads]);
+
+  const newThread = () => {
+    getSession().openThread(null);
+    ui.set({ view: "thread", resume: null });
+  };
+
   return (
-    <aside className="relative isolate flex h-full min-w-0 flex-col px-3 pt-2.5 pb-3.5">
-      <div className="flex h-8 items-center justify-between pr-1 pl-2.5">
+    <aside aria-label="Sidebar" className="flex h-full min-w-0 flex-col bg-raised px-2 pb-2">
+      <div className="flex h-header shrink-0 items-center justify-between pr-1 pl-2">
         <div className="flex items-center gap-2">
           <NokMark />
-          <span className="text-base font-semibold tracking-brand">nok</span>
+          <span className="text-base font-semibold">nok</span>
         </div>
         {spaces && spaces.length > 0 && (
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="New thread"
-                  onClick={onNewThread}
-                >
-                  <Plus className="size-3.75" strokeWidth={1.75} />
+                <Button variant="ghost" size="icon-sm" aria-label="New thread" onClick={newThread}>
+                  <SquarePen className="size-4" strokeWidth={1.75} />
                 </Button>
               }
             />
-            <TooltipContent side="right">New thread</TooltipContent>
+            <TooltipContent side="right">
+              New thread <Keys id="new-thread" />
+            </TooltipContent>
           </Tooltip>
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex items-baseline justify-between px-2.5 pt-5.5 pb-2">
-          <span className="text-xs font-semibold text-ink">Spaces</span>
-        </div>
-        <nav aria-label="Spaces" className="flex flex-col gap-px">
-          {spaces?.map((space) => (
-            <SpaceRow
+      <nav aria-label="Spaces" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pt-2">
+        {spaces === null ? (
+          <div className="flex flex-col gap-2 px-2">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-4 w-32" />
+          </div>
+        ) : (
+          spaces.map((space) => (
+            <SpaceGroup
               key={space.id}
               space={space}
+              threads={bySpace.get(space.id) ?? []}
               active={space.id === activeSpaceId}
-              onSelect={() => onSelectSpace(space.id)}
-              onRename={(name) => onRenameSpace(space, name)}
-              onEditRepos={() => onEditRepos(space)}
-              onRemove={() => onRemoveSpace(space)}
+              activeThreadId={activeThreadId}
             />
-          ))}
-          <SidebarRow icon={<Plus />} label="New space" tone="muted" onClick={onNewSpace} />
-        </nav>
-        {spaces && spaces.length > 0 && (
-          <div className="flex flex-col gap-1.5 px-2.5 pt-6">
-            <span className="text-meta text-fg-subtle">Threads</span>
-            {threads ?? <p className="text-note text-fg-muted">No threads in this space yet.</p>}
-          </div>
+          ))
         )}
-      </div>
+        {spaces !== null && (
+          <SidebarRow
+            icon={<FolderPlus />}
+            label="New space"
+            onClick={() => ui.set({ spaceDialog: { open: true } })}
+          />
+        )}
+      </nav>
 
-      <div className="flex flex-col gap-px pt-2">
-        <SidebarRow icon={<Wrench />} label="Setup" tone="nav" onClick={onSetup} />
+      <div className="flex shrink-0 flex-col gap-px pt-2">
+        <SidebarRow
+          icon={<Search />}
+          label="Search"
+          trailing={<Keys id="palette" />}
+          onClick={() => ui.set({ paletteOpen: true })}
+        />
+        <SidebarRow
+          icon={<Settings />}
+          label="Settings"
+          trailing={<Keys id="settings" />}
+          onClick={() => openSettings()}
+        />
       </div>
     </aside>
   );

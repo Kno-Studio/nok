@@ -1,6 +1,5 @@
 import type { AgentModel } from "@nok/contracts";
-import { Check, ChevronDown, CircleDot } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@nok/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,7 +10,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@nok/ui/components/dropdown-menu";
+import { Check, ChevronDown, CircleDot } from "lucide-react";
 
 interface ModelChipProps {
   agent: string;
@@ -30,7 +30,7 @@ export function ModelChip({ agent, models, model, onChange }: ModelChipProps) {
     <DropdownMenuItem key={m.id} className="h-auto py-1.5" onClick={() => onChange(m.id)}>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm text-ink">{m.label}</span>
-        {m.description && <span className="text-note text-fg-muted">{m.description}</span>}
+        {m.description && <span className="text-sm text-fg-3">{m.description}</span>}
       </span>
       {m.id === model && <Check aria-label="Selected" strokeWidth={2} />}
     </DropdownMenuItem>
@@ -39,11 +39,9 @@ export function ModelChip({ agent, models, model, onChange }: ModelChipProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="quiet" size="chip" />}>
-        <span className="flex [&_svg]:size-3.25">
-          <CircleDot strokeWidth={1.75} />
-        </span>
+        <CircleDot className="size-3.5" strokeWidth={1.75} />
         {name ? `${agent} · ${name}` : agent}
-        <ChevronDown aria-hidden="true" className="size-2.75 opacity-70" strokeWidth={2} />
+        <ChevronDown aria-hidden="true" className="size-3 text-fg-4" strokeWidth={2} />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={6} className="w-72">
         <DropdownMenuGroup>

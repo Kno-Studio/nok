@@ -1,0 +1,40 @@
+import { z } from "zod";
+import { Ok, SpaceId } from "../common.ts";
+import { RepoInfo, RepoPaths, Space, SpaceName } from "../spaces.ts";
+import { RepoFile } from "../thread.ts";
+
+export const spaceMethods = {
+  "repo.files": {
+    params: z.object({ spaceId: SpaceId }),
+    result: z.object({ files: z.array(RepoFile), truncated: z.boolean() }),
+  },
+  "spaces.list": {
+    params: z.object({}),
+    result: z.object({ spaces: z.array(Space) }),
+  },
+  "space.create": {
+    params: z.object({ name: SpaceName, repoPaths: RepoPaths }),
+    result: Space,
+  },
+  "space.update": {
+    params: z.object({
+      spaceId: SpaceId,
+      name: SpaceName.optional(),
+      repoPaths: RepoPaths.optional(),
+    }),
+    result: Space,
+  },
+  /** Hides the space and its threads. Never touches the repos on disk. */
+  "space.remove": {
+    params: z.object({ spaceId: SpaceId }),
+    result: Ok,
+  },
+  "repos.suggest": {
+    params: z.object({}),
+    result: z.object({ repos: z.array(RepoInfo) }),
+  },
+  "repo.inspect": {
+    params: z.object({ path: z.string().trim().min(1) }),
+    result: RepoInfo,
+  },
+} as const;

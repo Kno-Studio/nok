@@ -1,62 +1,59 @@
-import type { ThreadState } from "@/lib/thread-store";
-import { changeCount } from "@/lib/thread-store";
+import type { ThreadState } from "@nok/client-runtime";
+import { changeCount } from "@nok/client-runtime";
+import { EmptyState } from "@nok/ui/components/empty-state";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@nok/ui/components/tabs";
 import { ChangeList } from "./ChangeList";
 import { CommitBar } from "./CommitBar";
 
-interface WorkbenchProps {
-  thread?: ThreadState;
-  onCommit: (message: string) => Promise<unknown>;
-  onDiscard: () => void;
-}
-
-export function Workbench({ thread, onCommit, onDiscard }: WorkbenchProps) {
+/** Tabs beside the thread. Changes for now; Terminal and Files join in the workbench track. */
+export function Workbench({ thread }: { thread?: ThreadState }) {
   const count = thread ? changeCount(thread) : 0;
   const committable =
     thread?.changes?.reduce((n, r) => n + r.files.filter((f) => f.byThread).length, 0) ?? 0;
   const others = count - committable;
   const branches = [...new Set(thread?.repos.map((r) => r.branch ?? "detached HEAD"))];
   return (
-    <section aria-label="Workbench" className="flex h-full min-w-0 flex-col">
-      <div role="tablist" className="flex h-13 shrink-0 items-center gap-0.5 px-3">
-        <button
-          type="button"
-          role="tab"
-          aria-selected="true"
-          className="inline-flex min-h-7.5 items-center gap-1.5 rounded-row bg-hover px-2.5 text-note font-semibold"
-        >
+    <Tabs
+      defaultValue="changes"
+      aria-label="Workbench"
+      className="h-full min-w-0 bg-raised"
+      render={<section />}
+    >
+      <TabsList className="h-header shrink-0 px-3">
+        <TabsTrigger value="changes">
           Changes
-          {count > 0 && <span className="font-mono text-xs text-fg-muted">{count}</span>}
-        </button>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {thread?.changes && count > 0 ? (
-          <ChangeList repos={thread.changes} mode={thread.mode} />
-        ) : (
-          <div className="flex h-full items-center justify-center px-6 text-center text-note text-fg-muted">
-            {thread
-              ? "No uncommitted changes. Edits this thread makes show up here."
-              : "Changes show up here once a thread edits files."}
-          </div>
-        )}
-      </div>
-      {thread && thread.repos.length > 0 && (
-        <>
-          {thread.mode === "local" && others > 0 && (
-            <p className="px-5 pt-2 text-note text-fg-muted">
-              Files marked yours weren’t edited by this thread and stay out of the commit.
-            </p>
+          {count > 0 && <span className="font-mono text-xs font-normal text-fg-3">{count}</span>}
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="changes" className="flex flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {thread?.changes && count > 0 ? (
+            <ChangeList repos={thread.changes} mode={thread.mode} />
+          ) : (
+            <EmptyState title="No changes">
+              {thread
+                ? "Edits this thread makes show up here."
+                : "Changes show up here once a thread edits files."}
+            </EmptyState>
           )}
-          <CommitBar
-            mode={thread.mode}
-            branch={branches.length > 1 ? `${branches.length} branches` : (branches[0] ?? null)}
-            committable={committable}
-            busy={thread.status === "running" || thread.status === "waiting"}
-            defaultMessage={thread.title}
-            onCommit={onCommit}
-            onDiscard={onDiscard}
-          />
-        </>
-      )}
-    </section>
+        </div>
+        {thread && thread.repos.length > 0 && (
+          <>
+            {thread.mode === "local" && others > 0 && (
+              <p className="px-4 pt-2 text-sm text-fg-3">
+                Files marked yours weren’t edited by this thread and stay out of the commit.
+              </p>
+            )}
+            <CommitBar
+              mode={thread.mode}
+              branch={branches.length > 1 ? `${branches.length} branches` : (branches[0] ?? null)}
+              committable={committable}
+              busy={thread.status === "running" || thread.status === "waiting"}
+              defaultMessage={thread.title}
+            />
+          </>
+        )}
+      </TabsContent>
+    </Tabs>
   );
 }
