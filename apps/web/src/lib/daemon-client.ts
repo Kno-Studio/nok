@@ -19,11 +19,8 @@ export interface DaemonClient {
 
 export interface DaemonClientOptions {
   onStatus: (status: DaemonStatus) => void;
-  /** Daemon pushes about threads: agent events, status, approvals. */
   onPush: (msg: ThreadPush) => void;
-  /** The full space list, whenever any space changes. */
   onSpaces?: (spaces: Space[]) => void;
-  /** Called after each (re)connect, once the socket is open. */
   onConnect?: (client: DaemonClient) => void;
   url?: string;
 }
@@ -39,10 +36,6 @@ function requestError(code: string, message: string): DaemonRequestError {
   return Object.assign(new Error(message), { code });
 }
 
-/**
- * One socket to the daemon, reconnecting with backoff. Requests return promises typed by
- * @nok/contracts; results are validated against the method's schema.
- */
 export function connectDaemon({
   onStatus,
   onPush,

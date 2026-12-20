@@ -1,7 +1,6 @@
 import { basename } from "node:path";
 import type { RepoRef } from "../mcp/types.ts";
 
-/** Names repos by folder, adding -2, -3… when two folders share a name, so labels stay unique. */
 export function labelRepos(paths: string[]): RepoRef[] {
   const used = new Map<string, number>();
   return paths.map((path) => {

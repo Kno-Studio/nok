@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-/** Agents Nok can drive. V0 ships Claude Code only. */
 export const Provider = z.enum(["claude"]);
 export type Provider = z.infer<typeof Provider>;
 
@@ -28,7 +27,6 @@ const ToolCall = z.object({
   toolCallId: z.string(),
   name: z.string(),
   input: z.unknown(),
-  /** Set when a subagent made the call: the tool call that started that subagent. */
   parentToolUseId: z.string().nullable(),
 });
 
@@ -37,7 +35,6 @@ const ToolResult = z.object({
   toolCallId: z.string(),
   output: z.string(),
   isError: z.boolean(),
-  /** True when the call never ran because permission was refused. */
   denied: z.boolean(),
 });
 
@@ -49,7 +46,6 @@ const ApprovalRequest = z.object({
   input: z.unknown(),
 });
 
-/** A tool call that changed a file finished. `path` is absolute, as the agent wrote it. */
 const FileEdit = z.object({
   type: z.literal("file_edit"),
   toolCallId: z.string(),
@@ -62,6 +58,26 @@ const Usage = z.object({
   outputTokens: z.number().int().nonnegative(),
 });
 
+const RateLimit = z.object({
+  type: z.literal("rate_limit"),
+  status: z.enum(["allowed", "warning", "limited"]),
+  window: z.string().nullable(),
+  usedPercent: z.number().min(0).max(100).nullable(),
+  resetsAt: z.number().nullable(),
+});
+
+export const PlanStep = z.object({
+  text: z.string(),
+  status: z.enum(["pending", "in_progress", "completed"]),
+});
+export type PlanStep = z.infer<typeof PlanStep>;
+
+const Plan = z.object({
+  type: z.literal("plan"),
+  toolCallId: z.string(),
+  steps: z.array(PlanStep),
+});
+
 const AgentError = z.object({
   type: z.literal("error"),
   message: z.string(),
@@ -72,10 +88,6 @@ const Done = z.object({
   reason: z.enum(["completed", "interrupted", "failed"]),
 });
 
-/**
- * The one normalised event type the orchestrator sees.
- * Each adapter turns its provider's stream into these; nothing provider-specific leaks past it.
- */
 export const AgentEvent = z.discriminatedUnion("type", [
   SessionStarted,
   MessageDelta,
@@ -85,6 +97,8 @@ export const AgentEvent = z.discriminatedUnion("type", [
   ApprovalRequest,
   FileEdit,
   Usage,
+  RateLimit,
+  Plan,
   AgentError,
   Done,
 ]);

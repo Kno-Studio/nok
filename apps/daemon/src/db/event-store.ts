@@ -3,13 +3,11 @@ import { asc } from "drizzle-orm";
 import type { Db } from "./open.ts";
 import { threadEvents, threads } from "./schema.ts";
 
-/** Where the push log keeps its pushes between daemon runs. */
 export interface EventStore {
   load(): ThreadPush[];
   append(push: ThreadPush): void;
 }
 
-/** Thread pushes in SQLite: one row per push, plus a `threads` row the first time a thread appears. */
 export function createEventStore(db: Db, now: () => number = Date.now): EventStore {
   const known = new Set<string>();
   return {

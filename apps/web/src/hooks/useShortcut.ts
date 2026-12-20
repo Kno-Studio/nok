@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 
-/** Calls `handler` on ⌘+key (Ctrl+key off macOS). */
 export function useShortcut(key: string, handler: () => void): void {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

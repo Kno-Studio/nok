@@ -4,18 +4,13 @@ import { Kbd } from "@/components/ui/kbd";
 import { ComposerChip } from "./ComposerChip";
 
 interface ComposerOptionsProps {
-  /** The space's repo chip. */
   repoChip?: ReactNode;
-  /** The Worktree toggle. */
   threadModeChip?: ReactNode;
-  /** The agent and model picker. */
   agentChip?: ReactNode;
   modeLabel: string;
-  /** The "↵ to send" hint, shown on the start screen. */
   sendHint?: boolean;
 }
 
-/** The line under the composer: repo, agent and mode chips, and the send hint. */
 export function ComposerOptions({
   repoChip,
   threadModeChip,
@@ -29,7 +24,11 @@ export function ComposerOptions({
         {repoChip}
         {threadModeChip}
         {agentChip}
-        <ComposerChip icon={<ShieldCheck strokeWidth={1.75} />} label={modeLabel} />
+        <ComposerChip
+          icon={<ShieldCheck strokeWidth={1.75} />}
+          label={modeLabel}
+          hint="Asks before edits and commands. More modes come in V1."
+        />
       </div>
       {sendHint && (
         <span className="inline-flex items-center gap-1.5 text-xs text-fg-subtle">

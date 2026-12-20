@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { MCP_SERVER_NAME } from "../../mcp/host.ts";
 import { nokHome } from "../../paths.ts";
 
-/** A whole day: approvals wait on a person, and Stop ends the turn anyway. */
 const TOOL_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
 /**

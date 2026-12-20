@@ -9,7 +9,6 @@ interface WorkbenchProps {
   onDiscard: () => void;
 }
 
-/** Right pane, flat like the sidebar. Opens on a thread's first change, or with ⌘J. */
 export function Workbench({ thread, onCommit, onDiscard }: WorkbenchProps) {
   const count = thread ? changeCount(thread) : 0;
   const committable =

@@ -18,7 +18,11 @@ describe("detectClaude", () => {
     const status = await detectClaude(
       exec({
         "--version": "2.1.347 (Claude Code)\n",
-        "auth status --json": JSON.stringify({ loggedIn: true, email: "someone@example.com" }),
+        "auth status --json": JSON.stringify({
+          loggedIn: true,
+          email: "someone@example.com",
+          subscriptionType: "max",
+        }),
       }),
       "claude",
       async () => [SONNET],
@@ -29,6 +33,7 @@ describe("detectClaude", () => {
       signedIn: true,
       message: null,
       models: [SONNET],
+      plan: "Claude Max",
     });
   });
 
@@ -56,6 +61,7 @@ describe("detectClaude", () => {
       signedIn: false,
       message: claudeCopy.notInstalled,
       models: DEFAULT_ONLY,
+      plan: null,
     });
   });
 });

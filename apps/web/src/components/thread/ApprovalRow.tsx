@@ -1,7 +1,8 @@
 import type { Approval, ApprovalDecision } from "@nok/contracts";
 import { cn } from "cn";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
 import { describeAction, type RepoScope, repoOf } from "@/lib/tool-summary";
 import { toolIcons } from "./toolIcons";
 
@@ -27,6 +28,24 @@ export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
     setAnswered(true);
     onAnswer(approval.id, decision);
   };
+  const answerRef = useRef(answer);
+  answerRef.current = answer;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const decision = e.key === "Enter" ? "allow" : e.key === "Backspace" ? "deny" : null;
+      if (!decision) return;
+      // ⌘⌫ still edits text where there is text to edit.
+      const field = e.target as HTMLInputElement | HTMLTextAreaElement | null;
+      if (field && "value" in field && field.value) return;
+      e.preventDefault();
+      answerRef.current(decision);
+    };
+    if (answered) return;
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [answered]);
 
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 border-l-2 border-ink p-0 pl-3.5">
@@ -37,11 +56,22 @@ export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
         <code className="min-w-0 truncate font-mono text-note text-ink">{action.target}</code>
         {repoName && <span className="text-xs text-fg-subtle">{repoName}</span>}
         <span className="ml-auto inline-flex items-center gap-0.5">
-          <Button size="xs" disabled={answered} onClick={() => answer("allow")}>
-            Allow
+          <Button
+            size="xs"
+            disabled={answered}
+            aria-keyshortcuts="Meta+Enter"
+            onClick={() => answer("allow")}
+          >
+            Allow <Kbd className="border-0 bg-transparent px-0 text-on-ink/60">⌘↵</Kbd>
           </Button>
-          <Button size="xs" variant="ghost" disabled={answered} onClick={() => answer("deny")}>
-            Deny
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={answered}
+            aria-keyshortcuts="Meta+Backspace"
+            onClick={() => answer("deny")}
+          >
+            Deny <Kbd className="border-0 bg-transparent px-0 text-fg-subtle">⌘⌫</Kbd>
           </Button>
         </span>
       </div>

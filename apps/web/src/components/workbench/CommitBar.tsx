@@ -1,15 +1,7 @@
 import type { ThreadMode } from "@nok/contracts";
 import { GitBranch } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog, DISCARD_COPY } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,16 +9,13 @@ import { Textarea } from "@/components/ui/textarea";
 interface CommitBarProps {
   mode: ThreadMode;
   branch: string | null;
-  /** Files the commit would include. */
   committable: number;
-  /** The thread is mid-turn: commit and discard wait. */
   busy: boolean;
   defaultMessage: string;
   onCommit: (message: string) => Promise<unknown>;
   onDiscard: () => void;
 }
 
-/** The workbench footer: branch, then Commit (and Discard for worktrees). */
 export function CommitBar({
   mode,
   branch,
@@ -117,26 +106,11 @@ export function CommitBar({
           </Button>
         )}
       </div>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogTitle>Discard this thread’s changes?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Uncommitted changes in the thread’s worktree are thrown away. Commits stay, and your own
-            checkout isn’t touched.
-          </AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setConfirming(false);
-                onDiscard();
-              }}
-            >
-              Discard changes
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        copy={confirming ? DISCARD_COPY : null}
+        onConfirm={onDiscard}
+        onClose={() => setConfirming(false)}
+      />
     </div>
   );
 }

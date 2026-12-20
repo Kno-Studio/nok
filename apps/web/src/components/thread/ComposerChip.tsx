@@ -1,14 +1,29 @@
-import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-/** A composer setting under the input: repo, agent or permission mode. */
-export function ComposerChip({ icon, label }: { icon: ReactNode; label: string }) {
+export function ComposerChip({
+  icon,
+  label,
+  hint,
+}: {
+  icon: ReactNode;
+  label: string;
+  hint: string;
+}) {
   return (
-    <Button variant="quiet" size="chip">
-      <span className="flex [&_svg]:size-3.25">{icon}</span>
-      {label}
-      <ChevronDown aria-hidden="true" className="size-2.75 opacity-70" strokeWidth={2} />
-    </Button>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            className="inline-flex min-h-7 cursor-default items-center gap-1.5 rounded-control text-note text-fg-muted outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+          />
+        }
+      >
+        <span className="flex [&_svg]:size-3.25">{icon}</span>
+        {label}
+      </TooltipTrigger>
+      <TooltipContent side="top">{hint}</TooltipContent>
+    </Tooltip>
   );
 }

@@ -16,7 +16,6 @@ export function createPushLog(store?: EventStore) {
   let seq = pushes.at(-1)?.seq ?? 0;
 
   return {
-    /** Numbers the push, keeps it, and returns it ready to broadcast. */
     append(push: UnsequencedPush): ThreadPush {
       const stamped = { ...push, seq: ++seq } as ThreadPush;
       if (stamped.kind === "event" && stamped.event.type === "message") {

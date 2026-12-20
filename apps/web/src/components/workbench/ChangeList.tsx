@@ -27,7 +27,6 @@ interface ChangeListProps {
   mode: ThreadMode;
 }
 
-/** Changed files grouped by repo, then each file's diff. Clicking a file scrolls to it. */
 export function ChangeList({ repos, mode }: ChangeListProps) {
   const withFiles = repos.filter((r) => r.files.length > 0);
   const label = (repo: string, path: string) => (repos.length > 1 ? `${repo}/${path}` : path);

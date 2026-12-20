@@ -15,13 +15,11 @@ import {
 
 interface ModelChipProps {
   agent: string;
-  /** As the agent reports them; empty until it has. */
   models: AgentModel[];
   model: string;
   onChange: (model: string) => void;
 }
 
-/** The agent and the model it runs, e.g. "Claude · Sonnet 5.5". Switching applies to the next turn. */
 export function ModelChip({ agent, models, model, onChange }: ModelChipProps) {
   const current = models.find((m) => m.id === model);
   const name = model === "default" ? null : (current?.label ?? model);

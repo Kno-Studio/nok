@@ -51,7 +51,6 @@ function render(dir: Dir, depth: number, indent: string, out: string[]): void {
   for (const file of dir.files.sort((a, b) => a.localeCompare(b))) out.push(`${indent}${file}`);
 }
 
-/** nok_repo_map: the file tree of each repo, skipping ignored files, deep folders folded into counts. */
 export async function repoMap(
   repos: RepoRef[],
   { path = ".", depth = 3, repo }: z.infer<z.ZodObject<typeof repoMapInput>>,

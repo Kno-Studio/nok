@@ -10,7 +10,6 @@ import type { TurnContext } from "./types.ts";
 
 export const MCP_PATH = "/mcp";
 export const MCP_SERVER_NAME = "nok";
-/** Read-only tools the agent may call without asking. */
 export const NOK_READ_TOOLS = ["nok_search", "nok_repo_map"] as const;
 
 export interface TurnRegistration {
@@ -21,7 +20,6 @@ export interface TurnRegistration {
 export interface McpHost {
   /** Gives a turn its own token; tools called with it see only that turn's context. */
   register: (ctx: TurnContext) => TurnRegistration;
-  /** Serves POST/GET/DELETE on MCP_PATH. Anything without a valid token gets 401. */
   handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 }
 

@@ -9,41 +9,51 @@ const ThreadId = z.string().min(1);
 const SpaceId = z.string().min(1);
 const Prompt = z.string().trim().min(1).max(100_000);
 
-/** A model the agent can run, as the agent itself reports it. `default` means its own setting. */
 export const AgentModel = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
   description: z.string().nullable(),
-  /** Older models, listed under "More models". */
   more: z.boolean(),
 });
 export type AgentModel = z.infer<typeof AgentModel>;
 export const ModelId = z.string().min(1).max(100);
 
-/** Whether the agent CLI is installed and signed in. `message` is one line of plain copy when not. */
 export const AgentStatus = z.object({
   installed: z.boolean(),
   version: z.string().nullable(),
   signedIn: z.boolean(),
   message: z.string().nullable(),
-  /** Models to offer, in menu order. */
   models: z.array(AgentModel),
+  plan: z.string().nullable(),
 });
 export type AgentStatus = z.infer<typeof AgentStatus>;
 
-/**
- * running: a turn is in progress. waiting: the turn is paused on an approval.
- * idle: the turn ended; your move. failed: the last turn errored.
- */
-export const ThreadStatus = z.enum(["running", "waiting", "idle", "failed"]);
+export const ThreadStatus = z.enum(["running", "waiting", "idle", "failed", "paused"]);
+
+export const AgentSession = z.object({
+  id: z.string().min(1),
+  cwd: z.string(),
+  title: z.string(),
+  updatedAt: z.number(),
+});
+export type AgentSession = z.infer<typeof AgentSession>;
+
+const Resume = z.object({
+  sessionId: z.string().min(1),
+  cwd: z.string(),
+  title: z.string(),
+  updatedAt: z.number(),
+});
+export type Resume = z.infer<typeof Resume>;
+
+export const RepoFile = z.object({ repo: z.string(), path: z.string() });
+export type RepoFile = z.infer<typeof RepoFile>;
 export type ThreadStatus = z.infer<typeof ThreadStatus>;
 
-/** The agent asking to do something that needs the user's OK. */
 export const Approval = z.object({
   id: z.string().min(1),
   toolName: z.string(),
   input: z.unknown(),
-  /** The tool call this approves, when the agent says which. */
   toolCallId: z.string().nullable(),
   requestedAt: z.number(),
 });
@@ -52,10 +62,8 @@ export type Approval = z.infer<typeof Approval>;
 export const ApprovalDecision = z.enum(["allow", "deny"]);
 export type ApprovalDecision = z.infer<typeof ApprovalDecision>;
 
-/** Position in the daemon's push log; lets a reconnecting client skip what its snapshot covers. */
 const Seq = z.number().int().nonnegative();
 
-/** Daemon → client pushes about threads. A thread's pushes, replayed in order, rebuild it. */
 export const ThreadPush = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("event"), seq: Seq, threadId: ThreadId, event: AgentEvent }),
   z.object({
@@ -63,12 +71,10 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     seq: Seq,
     threadId: ThreadId,
     status: ThreadStatus,
-    /** When the current turn started (ms since epoch); null when idle or failed. */
     turnStartedAt: z.number().nullable(),
+    at: z.number().optional(),
   }),
-  /** Which space the thread belongs to. Sent when it starts (or when an older thread is adopted). */
   z.object({ kind: z.literal("thread_space"), seq: Seq, threadId: ThreadId, spaceId: SpaceId }),
-  /** Where the thread works: its mode and repos. Sent before each turn that changes them. */
   z.object({
     kind: z.literal("thread_workspace"),
     seq: Seq,
@@ -76,8 +82,17 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     mode: ThreadMode,
     repos: z.array(ThreadRepo),
   }),
-  /** The model the thread's next turns use. Sent at start and when the user switches. */
   z.object({ kind: z.literal("thread_model"), seq: Seq, threadId: ThreadId, model: ModelId }),
+  z.object({ kind: z.literal("thread_resumed"), seq: Seq, threadId: ThreadId, ...Resume.shape }),
+  z.object({ kind: z.literal("thread_renamed"), seq: Seq, threadId: ThreadId, title: z.string() }),
+  z.object({ kind: z.literal("thread_deleted"), seq: Seq, threadId: ThreadId }),
+  z.object({
+    kind: z.literal("thread_scheduled"),
+    seq: Seq,
+    threadId: ThreadId,
+    at: z.number().nullable(),
+    prompt: z.string().nullable(),
+  }),
   /** Uncommitted changes, after edits and when a turn ends. Not saved; ask thread.changes. */
   z.object({
     kind: z.literal("thread_changes"),
@@ -103,19 +118,16 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     threadId: ThreadId,
     approvalId: z.string().min(1),
     decision: ApprovalDecision,
-    /** user: answered in Nok. stopped: the user pressed Stop. ended: the turn ended first. */
     by: z.enum(["user", "stopped", "ended"]),
   }),
 ]);
 export type ThreadPush = z.infer<typeof ThreadPush>;
-/** A push before the log numbers it. */
 export type UnsequencedPush = ThreadPush extends infer P
   ? P extends unknown
     ? Omit<P, "seq">
     : never
   : never;
 
-/** Every RPC method: its params and its result. Add a method here first, then handle it in the daemon. */
 export const rpcMethods = {
   ping: {
     params: z.object({}),
@@ -138,6 +150,7 @@ export const rpcMethods = {
       prompt: Prompt,
       mode: ThreadMode.default("local"),
       model: ModelId.default("default"),
+      resume: Resume.optional(),
     }),
     result: z.object({ threadId: ThreadId }),
   },
@@ -157,33 +170,52 @@ export const rpcMethods = {
     }),
     result: Ok,
   },
-  /** Switches the model for the thread's next turns. */
   "thread.model": {
     params: z.object({ threadId: ThreadId, model: ModelId }),
     result: Ok,
   },
-  /** The thread's uncommitted changes, read from disk now. */
   "thread.changes": {
     params: z.object({ threadId: ThreadId }),
     result: z.object({ repos: z.array(RepoChanges) }),
   },
-  /**
-   * Commits the thread's changes in each repo. Local mode commits only files the thread
-   * edited; worktree mode commits everything in the worktree.
-   */
   "thread.commit": {
     params: z.object({ threadId: ThreadId, message: z.string().trim().min(1).max(10_000) }),
     result: z.object({ commits: z.array(Commit) }),
   },
-  /** Worktree mode only: throws away the worktrees' uncommitted changes. */
   "thread.discard": {
     params: z.object({ threadId: ThreadId }),
     result: Ok,
   },
-  /** Every thread's pushes so far, oldest first, so a client that (re)connects can catch up. */
+  "thread.schedule": {
+    params: z.object({ threadId: ThreadId, prompt: Prompt, at: z.number() }),
+    result: Ok,
+  },
+  "thread.unschedule": {
+    params: z.object({ threadId: ThreadId }),
+    result: Ok,
+  },
+  "thread.rename": {
+    params: z.object({ threadId: ThreadId, title: z.string().trim().min(1).max(200) }),
+    result: Ok,
+  },
+  "thread.delete": {
+    params: z.object({ threadId: ThreadId }),
+    result: Ok,
+  },
+  "history.summary": {
+    params: z.object({}),
+    result: z.object({ sessions: z.number(), projects: z.number() }),
+  },
+  "history.sessions": {
+    params: z.object({ spaceId: SpaceId }),
+    result: z.object({ sessions: z.array(AgentSession) }),
+  },
+  "repo.files": {
+    params: z.object({ spaceId: SpaceId }),
+    result: z.object({ files: z.array(RepoFile), truncated: z.boolean() }),
+  },
   "threads.snapshot": {
     params: z.object({}),
-    /** `seq`: the last push the snapshot includes (0 when empty). */
     result: z.object({ pushes: z.array(ThreadPush), seq: Seq }),
   },
   "spaces.list": {
@@ -207,12 +239,10 @@ export const rpcMethods = {
     params: z.object({ spaceId: SpaceId }),
     result: Ok,
   },
-  /** Git repos from recent Claude Code sessions, most recent first. */
   "repos.suggest": {
     params: z.object({}),
     result: z.object({ repos: z.array(RepoInfo) }),
   },
-  /** Checks a path is (inside) a git repo and returns the repo. bad_request when it isn't. */
   "repo.inspect": {
     params: z.object({ path: z.string().trim().min(1) }),
     result: RepoInfo,
@@ -227,7 +257,6 @@ const RequestId = z.string().min(1);
 
 const m = rpcMethods;
 
-/** Client → daemon. One entry per method, so TypeScript narrows params by `method`. */
 export const ClientRequest = z.discriminatedUnion("method", [
   z.object({ id: RequestId, method: z.literal("ping"), params: m.ping.params }),
   z.object({ id: RequestId, method: z.literal("hello"), params: m.hello.params }),
@@ -279,13 +308,43 @@ export const ClientRequest = z.discriminatedUnion("method", [
     params: m["repos.suggest"].params,
   }),
   z.object({ id: RequestId, method: z.literal("repo.inspect"), params: m["repo.inspect"].params }),
+  z.object({
+    id: RequestId,
+    method: z.literal("thread.schedule"),
+    params: m["thread.schedule"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("thread.unschedule"),
+    params: m["thread.unschedule"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("thread.rename"),
+    params: m["thread.rename"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("thread.delete"),
+    params: m["thread.delete"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("history.summary"),
+    params: m["history.summary"].params,
+  }),
+  z.object({
+    id: RequestId,
+    method: z.literal("history.sessions"),
+    params: m["history.sessions"].params,
+  }),
+  z.object({ id: RequestId, method: z.literal("repo.files"), params: m["repo.files"].params }),
 ]);
 export type ClientRequest = z.infer<typeof ClientRequest>;
 
 export const RpcErrorCode = z.enum(["bad_request", "not_found", "busy", "internal"]);
 export type RpcErrorCode = z.infer<typeof RpcErrorCode>;
 
-/** Daemon → client: a reply to a request, or a push. */
 export const ServerMessage = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("result"), id: RequestId, result: z.unknown() }),
   z.object({
@@ -294,7 +353,6 @@ export const ServerMessage = z.discriminatedUnion("kind", [
     error: z.object({ code: RpcErrorCode, message: z.string() }),
   }),
   ...ThreadPush.options,
-  /** Every space, after any change; not part of the thread log. */
   z.object({ kind: z.literal("spaces_changed"), spaces: z.array(Space) }),
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;

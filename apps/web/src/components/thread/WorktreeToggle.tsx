@@ -7,11 +7,9 @@ const HINT_OFF = "Off: edits your checkout, on its current branch";
 
 interface WorktreeToggleProps {
   on: boolean;
-  /** Unset once the thread has started: then it only shows when the thread uses a worktree. */
   onChange?: (on: boolean) => void;
 }
 
-/** Whether the thread works in a worktree of its own. Off (the default) edits your checkout. */
 export function WorktreeToggle({ on, onChange }: WorktreeToggleProps) {
   if (!onChange) {
     if (!on) return null;

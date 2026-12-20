@@ -8,9 +8,7 @@ const HEAD_BYTES = 64 * 1024;
 const CWD = /"cwd":"((?:[^"\\]|\\.)*)"/;
 
 export interface SuggestOptions {
-  /** Claude Code's session folders. */
   projectsDir?: string;
-  /** How many recent session folders to look at. */
   limit?: number;
   inspect?: (path: string) => Promise<RepoInfo>;
 }
@@ -46,10 +44,6 @@ const isTemp = (path: string) =>
     path.startsWith(p),
   );
 
-/**
- * Git repos the user worked in recently with Claude Code, most recent first. Looks at the newest
- * session file of each recent project folder; skips temp folders and anything no longer a repo.
- */
 export async function suggestRepos({
   projectsDir = join(homedir(), ".claude", "projects"),
   limit = 12,

@@ -1,5 +1,5 @@
 import type { AgentEvent, UnsequencedPush as ServerMessage, ThreadPush } from "@nok/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createFakeAdapter } from "../src/adapters/fake.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
 
@@ -88,6 +88,94 @@ describe("thread manager", () => {
     second.threads.send(threadId, "again");
     await second.settled();
     expect(second.adapter.inputs[0]?.model).toBe("opus");
+  });
+
+  it("continues a Claude Code session in the folder it ran in", async () => {
+    const adapter = createFakeAdapter(turn);
+    const published: ServerMessage[] = [];
+    const threads = createThreadManager({
+      runTurn: adapter,
+      publish: (msg) => published.push(msg),
+      reposFor: () => [
+        { name: "shop-api", path: "/dev/shop-api" },
+        { name: "shop-web", path: "/dev/shop-web" },
+      ],
+      newId: () => "r1",
+    });
+    const resume = {
+      sessionId: "old-1",
+      cwd: "/dev/shop-web/app",
+      title: "Checkout",
+      updatedAt: 5,
+    };
+    const threadId = threads.start("go on", "sp_1", "worktree", "default", resume);
+    await vi.waitFor(() => expect(adapter.inputs).toHaveLength(1));
+    expect(adapter.inputs[0]).toMatchObject({ resumeSessionId: "old-1" });
+    expect(adapter.inputs[0]?.repos.map((r) => r.name)).toEqual(["shop-web", "shop-api"]);
+    expect(published).toContainEqual({ kind: "thread_resumed", threadId, ...resume });
+    expect(published).toContainEqual(
+      expect.objectContaining({ kind: "thread_workspace", mode: "local" }),
+    );
+  });
+
+  it("pauses at a usage limit, then resumes on schedule", async () => {
+    const limited = createFakeAdapter([
+      { type: "rate_limit", status: "limited", window: "5-hour", usedPercent: 100, resetsAt: 50 },
+      { type: "error", message: "Claude usage limit reached." },
+      { type: "done", reason: "failed" },
+    ]);
+    const { threads, published, settled } = setup(limited);
+    const threadId = threads.start("big job", "sp_1");
+    await settled();
+    expect(published.at(-1)).toMatchObject({ kind: "thread_status", status: "paused" });
+    expect(published.some((m) => m.kind === "event" && m.event.type === "error")).toBe(false);
+
+    vi.useFakeTimers();
+    try {
+      threads.schedule(threadId, "Continue.", Date.now() + 1_000);
+      expect(published.at(-1)).toMatchObject({ kind: "thread_scheduled", prompt: "Continue." });
+      await vi.advanceTimersByTimeAsync(1_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(limited.inputs.map((i) => i.prompt)).toEqual(["big job", "Continue."]);
+  });
+
+  it("stops a paused thread when its schedule is cancelled", async () => {
+    const limited = createFakeAdapter([
+      { type: "rate_limit", status: "limited", window: null, usedPercent: null, resetsAt: null },
+      { type: "done", reason: "failed" },
+    ]);
+    const { threads, published, settled } = setup(limited);
+    const threadId = threads.start("big job", "sp_1");
+    await settled();
+    threads.schedule(threadId, "Continue.", Date.now() + 60_000);
+    threads.unschedule(threadId);
+    expect(published.slice(-2)).toMatchObject([
+      { kind: "thread_scheduled", at: null },
+      { kind: "thread_status", status: "idle" },
+    ]);
+  });
+
+  it("renames and deletes threads, and a restart remembers both", async () => {
+    const { threads, published } = setup();
+    const kept = threads.start("keep me", "sp_1");
+    const dropped = threads.start("drop me", "sp_1");
+    await vi.waitFor(() =>
+      expect(
+        published.filter((m) => m.kind === "thread_status" && m.status === "idle"),
+      ).toHaveLength(2),
+    );
+    threads.rename(kept, "Renamed");
+    threads.delete(dropped);
+    expect(() => threads.send(dropped, "x")).toThrow(/No thread/);
+
+    const restarted = setup();
+    restarted.threads.restore(published.map((m, i) => ({ ...m, seq: i + 1 })) as ThreadPush[]);
+    expect(() => restarted.threads.send(dropped, "x")).toThrow(/No thread/);
+    restarted.threads.send(kept, "again");
+    await restarted.settled();
+    expect(restarted.adapter.inputs[0]?.prompt).toBe("again");
   });
 
   it("refuses a second message while a turn runs, and interrupts on request", async () => {

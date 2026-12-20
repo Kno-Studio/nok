@@ -17,7 +17,6 @@ async function git(cwd: string, args: string[]): Promise<string | undefined> {
   }
 }
 
-/** `~/x` → home/x, then absolute. */
 export function expandPath(path: string, home: string = homedir()): string {
   const trimmed = path.trim();
   if (trimmed === "~") return home;
@@ -25,10 +24,6 @@ export function expandPath(path: string, home: string = homedir()): string {
   return resolve(trimmed);
 }
 
-/**
- * The git repo at (or containing) `path`: its top folder, name and branch. Throws bad_request
- * with one line of copy when the path isn't a folder or isn't in a git repo.
- */
 export async function inspectRepo(path: string): Promise<RepoInfo> {
   const abs = expandPath(path);
   const info = await stat(abs).catch(() => undefined);
@@ -39,7 +34,6 @@ export async function inspectRepo(path: string): Promise<RepoInfo> {
   return { path: top, name: basename(top), branch: branch || null };
 }
 
-/** Like inspectRepo, but never throws: a repo that's gone keeps its path and name. */
 export async function describeRepo(path: string): Promise<RepoInfo> {
   try {
     return await inspectRepo(path);

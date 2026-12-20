@@ -4,7 +4,6 @@ import type { ToolCallView } from "@/lib/thread-store";
 import { type RepoScope, summarizeTool } from "@/lib/tool-summary";
 import { toolIcons } from "./toolIcons";
 
-/** One tool call as a flat row. Collapsed by default; click to see its output. */
 export function ToolRow({ call, repos }: { call: ToolCallView; repos?: RepoScope }) {
   const [open, setOpen] = useState(false);
   const summary = summarizeTool(call.name, call.input, call.result, repos);

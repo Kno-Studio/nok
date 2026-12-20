@@ -1,4 +1,4 @@
-import type { ApprovalDecision } from "@nok/contracts";
+import type { ApprovalDecision, RepoFile } from "@nok/contracts";
 import type { ReactNode } from "react";
 import type { ThreadState } from "@/lib/thread-store";
 import type { RepoScope } from "@/lib/tool-summary";
@@ -18,9 +18,11 @@ interface ThreadViewProps {
   onSend: (text: string) => void;
   onStop: () => void;
   onAnswer: (approvalId: string, decision: ApprovalDecision) => void;
+  limitNotice?: ReactNode;
+  files?: () => Promise<RepoFile[]>;
+  multiRepo?: boolean;
 }
 
-/** A thread in progress: transcript above, reply composer and its settings below. */
 export function ThreadView({
   thread,
   repos,
@@ -31,12 +33,16 @@ export function ThreadView({
   onSend,
   onStop,
   onAnswer,
+  limitNotice,
+  files,
+  multiRepo,
 }: ThreadViewProps) {
   return (
     <div className="flex h-full flex-col">
-      <Transcript items={thread.items} repos={repos} onAnswer={onAnswer} />
+      <Transcript items={thread.items} plan={thread.plan} repos={repos} onAnswer={onAnswer} />
       <div className="flex justify-center px-10 pt-3 pb-5.5">
         <div className="flex w-full max-w-3xl flex-col">
+          {limitNotice && <div className="mb-3">{limitNotice}</div>}
           {notice && (
             <div className="mb-3">
               <Notice tone="danger">{notice}</Notice>
@@ -49,6 +55,8 @@ export function ThreadView({
             running={thread.status === "running" || thread.status === "waiting"}
             onStop={onStop}
             onSubmit={canSend ? onSend : undefined}
+            files={files}
+            multiRepo={multiRepo}
           />
           <ComposerOptions
             repoChip={repoChip}

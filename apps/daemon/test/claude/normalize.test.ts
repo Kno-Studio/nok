@@ -158,3 +158,73 @@ describe("Claude normaliser edge cases", () => {
     ]);
   });
 });
+
+describe("Claude normaliser: limits and plans", () => {
+  const line = (o: unknown) => JSON.stringify(o);
+
+  it("turns rate limit events into provider-neutral limits", () => {
+    const n = createClaudeNormalizer();
+    expect(
+      n.push(
+        line({
+          type: "rate_limit_event",
+          rate_limit_info: {
+            status: "rejected",
+            resetsAt: 1_800_000_000,
+            rateLimitType: "five_hour",
+            utilization: 1,
+          },
+        }),
+      ),
+    ).toEqual([
+      {
+        type: "rate_limit",
+        status: "limited",
+        window: "5-hour",
+        usedPercent: 100,
+        resetsAt: 1_800_000_000_000,
+      },
+    ]);
+    expect(
+      n.push(line({ type: "rate_limit_event", rate_limit_info: { status: "allowed" } })),
+    ).toEqual([
+      { type: "rate_limit", status: "allowed", window: null, usedPercent: null, resetsAt: null },
+    ]);
+  });
+
+  it("shows TodoWrite as a plan, not a tool row", () => {
+    const n = createClaudeNormalizer();
+    const todos = [
+      { content: "Read the code", status: "completed", activeForm: "Reading" },
+      { content: "Fix it", status: "in_progress", activeForm: "Fixing" },
+    ];
+    expect(
+      n.push(
+        line({
+          type: "assistant",
+          message: {
+            id: "m1",
+            content: [{ type: "tool_use", id: "t1", name: "TodoWrite", input: { todos } }],
+          },
+        }),
+      ),
+    ).toEqual([
+      {
+        type: "plan",
+        toolCallId: "t1",
+        steps: [
+          { text: "Read the code", status: "completed" },
+          { text: "Fix it", status: "in_progress" },
+        ],
+      },
+    ]);
+    expect(
+      n.push(
+        line({
+          type: "user",
+          message: { content: [{ type: "tool_result", tool_use_id: "t1", content: "ok" }] },
+        }),
+      ),
+    ).toEqual([]);
+  });
+});

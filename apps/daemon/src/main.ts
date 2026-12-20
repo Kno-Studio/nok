@@ -1,5 +1,6 @@
 import { DAEMON_DEFAULT_PORT, PRODUCT_NAME } from "@nok/contracts";
 import { detectClaude } from "./adapters/claude/detect.ts";
+import { claudeHistorySummary, listClaudeSessions } from "./adapters/claude/history.ts";
 import { cachedModels, listClaudeModels } from "./adapters/claude/models.ts";
 import { createClaudeAdapter } from "./adapters/claude/run-turn.ts";
 import { createEventStore } from "./db/event-store.ts";
@@ -46,6 +47,7 @@ const handle = createHandler({
   log,
   agentStatus: () => detectClaude(undefined, process.env.NOK_CLAUDE_COMMAND, claudeModels),
   suggestRepos: () => suggestRepos(),
+  history: { summary: () => claudeHistorySummary(), sessions: () => listClaudeSessions() },
   broadcast: hub.broadcast,
 });
 

@@ -2,6 +2,7 @@ import type {
   AgentEvent,
   Approval,
   Commit,
+  PlanStep,
   RepoChanges,
   ThreadMode,
   ThreadPush,
@@ -9,11 +10,12 @@ import type {
   ThreadStatus,
 } from "@nok/contracts";
 
+export type RateLimitView = Omit<Extract<AgentEvent, { type: "rate_limit" }>, "type">;
+
 export interface ToolResultView {
   output: string;
   isError: boolean;
   denied: boolean;
-  /** The turn ended before the tool reported back. */
   stopped?: boolean;
 }
 
@@ -30,37 +32,37 @@ export type TranscriptItem =
   | { kind: "assistant"; id: string; text: string; streaming: boolean }
   | { kind: "tools"; id: string; calls: ToolCallView[] }
   | { kind: "approval"; id: string; approval: Approval }
-  | { kind: "error"; id: string; message: string };
+  | { kind: "error"; id: string; message: string }
+  | { kind: "resumed"; id: string; updatedAt: number }
+  | { kind: "plan"; id: string };
 
 export interface ThreadState {
   id: string;
-  /** The space it runs in; null for a thread from before spaces, until one adopts it. */
   spaceId: string | null;
   title: string;
   status: ThreadStatus;
   turnStartedAt: number | null;
-  /** Set when a turn ends; cleared when the user opens the thread. */
   unread: boolean;
   items: TranscriptItem[];
   mode: ThreadMode;
-  /** The model the next turn uses; `default` leaves it to the agent. */
   model: string;
-  /** Where the thread works; empty until its first turn sets up. */
   repos: ThreadRepo[];
-  /** Uncommitted changes per repo; null until the daemon reports them. */
   changes: RepoChanges[] | null;
-  /** The thread's latest commit, one sha per repo. */
   lastCommit: Commit[] | null;
+  plan: PlanStep[] | null;
+  limit: RateLimitView | null;
+  scheduled: { at: number; prompt: string } | null;
+  statusAt: number | null;
 }
 
 export interface ThreadsState {
   order: string[];
   byId: Record<string, ThreadState>;
-  /** The last daemon push applied; older or repeated pushes are skipped. */
   seq: number;
+  usage: RateLimitView | null;
 }
 
-export const emptyThreads: ThreadsState = { order: [], byId: {}, seq: 0 };
+export const emptyThreads: ThreadsState = { order: [], byId: {}, seq: 0, usage: null };
 
 function newThread(id: string): ThreadState {
   return {
@@ -76,10 +78,13 @@ function newThread(id: string): ThreadState {
     repos: [],
     changes: null,
     lastCommit: null,
+    plan: null,
+    limit: null,
+    scheduled: null,
+    statusAt: null,
   };
 }
 
-/** Index of the assistant message with this id in the current turn (after the last user message). */
 function findInTurn(items: TranscriptItem[], messageId: string): number {
   let start = 0;
   for (let i = items.length - 1; i >= 0; i--) {
@@ -174,6 +179,18 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
         ),
       };
     }
+    case "plan":
+      return {
+        ...thread,
+        plan: event.steps,
+        items: items.some((it) => it.kind === "plan")
+          ? items
+          : [...items, { kind: "plan", id: `plan-${items.length}` }],
+      };
+    case "rate_limit": {
+      const { type: _, ...limit } = event;
+      return { ...thread, limit };
+    }
     case "error":
       return {
         ...thread,
@@ -218,6 +235,24 @@ function applyToThread(
       return { ...thread, mode: msg.mode, repos: msg.repos };
     case "thread_model":
       return { ...thread, model: msg.model };
+    case "thread_resumed":
+      return {
+        ...thread,
+        title: msg.title,
+        items: [
+          ...thread.items,
+          { kind: "resumed", id: `resumed-${msg.sessionId}`, updatedAt: msg.updatedAt },
+        ],
+      };
+    case "thread_renamed":
+      return { ...thread, title: msg.title };
+    case "thread_scheduled":
+      return {
+        ...thread,
+        scheduled: msg.at && msg.prompt ? { at: msg.at, prompt: msg.prompt } : null,
+      };
+    case "thread_deleted":
+      return thread;
     case "thread_changes":
       return { ...thread, changes: msg.repos };
     case "thread_committed":
@@ -227,8 +262,10 @@ function applyToThread(
         ...thread,
         status: msg.status,
         turnStartedAt: msg.turnStartedAt,
+        statusAt: msg.at ?? thread.statusAt,
         unread:
-          (msg.status === "idle" || msg.status === "failed") && msg.threadId !== activeThreadId,
+          (msg.status === "idle" || msg.status === "failed" || msg.status === "paused") &&
+          msg.threadId !== activeThreadId,
       };
     case "approval_requested":
       return {
@@ -244,19 +281,24 @@ function applyToThread(
   }
 }
 
-/** Folds one daemon push into the client's thread state. Pure, so it's easy to test. */
 export function applyPush(
   state: ThreadsState,
   msg: ThreadPush,
   activeThreadId?: string | null,
 ): ThreadsState {
   if (msg.seq <= state.seq) return state;
+  if (msg.kind === "thread_deleted") {
+    const { [msg.threadId]: _, ...byId } = state.byId;
+    return { ...state, byId, order: state.order.filter((id) => id !== msg.threadId), seq: msg.seq };
+  }
   const existing = state.byId[msg.threadId];
   const next = applyToThread(existing ?? newThread(msg.threadId), msg, activeThreadId);
+  const usage = msg.kind === "event" && msg.event.type === "rate_limit" ? next.limit : state.usage;
   return {
     order: existing ? state.order : [msg.threadId, ...state.order],
     byId: { ...state.byId, [msg.threadId]: next },
     seq: msg.seq,
+    usage,
   };
 }
 
@@ -270,13 +312,11 @@ export function fromSnapshot(pushes: ThreadPush[], seq: number): ThreadsState {
   return { ...state, seq };
 }
 
-/** The approval a thread is waiting on, if any (oldest first). */
 export function pendingApproval(thread: ThreadState): Approval | undefined {
   const item = thread.items.find((it) => it.kind === "approval");
   return item?.kind === "approval" ? item.approval : undefined;
 }
 
-/** Puts a change list read on demand (thread.changes) onto the thread. */
 export function setChanges(
   state: ThreadsState,
   threadId: string,
@@ -287,7 +327,6 @@ export function setChanges(
   return { ...state, byId: { ...state.byId, [threadId]: { ...thread, changes: repos } } };
 }
 
-/** Number of changed files across the thread's repos. */
 export function changeCount(thread: ThreadState): number {
   return thread.changes?.reduce((n, r) => n + r.files.length, 0) ?? 0;
 }

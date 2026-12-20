@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { formatElapsed } from "@/lib/elapsed";
 
-/** Live "1m 12s" since `startedAt`, ticking once a second. Null when not running. */
 export function useElapsed(startedAt: number | null): string | null {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

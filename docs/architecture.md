@@ -426,6 +426,12 @@ The biggest open risk is provider terms: wrapping users’ subscriptions is the 
 | Code signing | Unsigned apps get blocked or scary warnings | Apple Developer Program (US$99/year) for notarisation; a Windows signing certificate or Azure Trusted Signing |
 | Windows support | Worktrees, PTYs and path handling break differently on Windows | Pick: macOS + Linux first, Windows in v1, and say so |
 | Usage visibility | Users on subscriptions hit rate limits without warning | Show per-provider usage and limits from each CLI’s own reporting |
+
+### Provider terms check (V0 gate)
+
+Not done yet. Fill this in before going past V0:
+- **Claude Code:** terms read on (date), result:
+- **Codex:** not needed until V1.
 | Testing without burning quota | Agent tests are slow and costly | Recorded event streams + a fake adapter (in the tooling table) |
 | Name and domain | “Nok” overlaps with NOK (Norwegian krone, Nokia’s ticker) and Nok Air; no dev tool found by that name so far | Check trademark, npm scope `@nok`, GitHub org, domain before branding work |
 | Business model | Decides open-source scope and what the cloud charges for | Likely: free local app, paid relay/sync/teams; decide before the licence |

@@ -9,7 +9,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-/** Removing hides the space and its threads; repos on disk are never touched. */
 export function RemoveSpaceDialog({
   space,
   onOpenChange,

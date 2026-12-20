@@ -1,14 +1,9 @@
 import { execFile } from "node:child_process";
 
 export interface GitOptions {
-  /** Exit codes that still count as success (e.g. 1 from `git diff --no-index`). */
   okCodes?: number[];
 }
 
-/**
- * Runs git in `cwd` and returns stdout untrimmed. Throws an Error whose message is git's own
- * first line of stderr, so callers can show it.
- */
 export function git(cwd: string, args: string[], { okCodes = [0] }: GitOptions = {}) {
   return new Promise<string>((resolve, reject) => {
     execFile(
@@ -25,7 +20,6 @@ export function git(cwd: string, args: string[], { okCodes = [0] }: GitOptions =
   });
 }
 
-/** The current branch, or null when HEAD is detached. Never throws. */
 export async function currentBranch(cwd: string): Promise<string | null> {
   const out = await git(cwd, ["symbolic-ref", "--short", "-q", "HEAD"]).catch(() => "");
   return out.trim() || null;

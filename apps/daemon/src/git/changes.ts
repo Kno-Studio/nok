@@ -3,7 +3,6 @@ import { join } from "node:path";
 import type { ChangedFile, FileStatus } from "@nok/contracts";
 import { git } from "./exec.ts";
 
-/** Git's empty tree, to diff against in a repo with no commits yet. */
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const MAX_FILES = 300;
 const MAX_PATCH = 200_000;
@@ -20,7 +19,6 @@ async function base(cwd: string): Promise<string> {
   return head.trim() ? "HEAD" : EMPTY_TREE;
 }
 
-/** `git diff --name-status -z` → path → status (renames keyed by their new path). */
 function parseNameStatus(out: string): Map<string, FileStatus> {
   const parts = out.split("\0");
   const map = new Map<string, FileStatus>();
@@ -37,7 +35,6 @@ function parseNameStatus(out: string): Map<string, FileStatus> {
   return map;
 }
 
-/** `git diff --numstat -z` → path → [additions, deletions], null counts for binary files. */
 function parseNumstat(out: string): Map<string, [number | null, number | null]> {
   const parts = out.split("\0");
   const map = new Map<string, [number | null, number | null]>();
@@ -55,7 +52,6 @@ function parseNumstat(out: string): Map<string, [number | null, number | null]> 
   return map;
 }
 
-/** Splits a multi-file unified diff into one patch per (new) path. */
 function splitPatch(out: string): Map<string, string> {
   const map = new Map<string, string>();
   for (const chunk of out.split(/^(?=diff --git )/m)) {
@@ -69,7 +65,6 @@ function splitPatch(out: string): Map<string, string> {
   return map;
 }
 
-/** A new, untracked file as a diff against nothing. */
 async function untrackedFile(cwd: string, path: string): Promise<Omit<ChangedFile, "byThread">> {
   const full = join(cwd, path);
   const info = await stat(full);
@@ -91,10 +86,6 @@ async function untrackedFile(cwd: string, path: string): Promise<Omit<ChangedFil
   return { path, status: "added", additions: lines.length, deletions: 0, patch };
 }
 
-/**
- * The uncommitted changes in a checkout, against its HEAD, untracked files included.
- * `byThread` says which repo-relative paths the thread edited.
- */
 export async function readChanges(
   cwd: string,
   byThread: (path: string) => boolean,

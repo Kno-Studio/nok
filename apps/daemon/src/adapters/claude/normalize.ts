@@ -3,8 +3,11 @@ import {
   AssistantMessage,
   InitMessage,
   PermissionDeniedMessage,
+  type RateLimitMessage as RateLimitLine,
+  RateLimitMessage,
   ResultMessage,
   TextDeltaEvent,
+  TodoWriteInput,
   UserMessage,
 } from "./stream-schema.ts";
 
@@ -12,9 +15,7 @@ import {
 const MAX_TOOL_OUTPUT = 20_000;
 
 export interface NormalizerStats {
-  /** Lines that were valid JSON but not a message Nok reads (hooks, status, rate limits...). */
   ignored: number;
-  /** Lines that were not JSON at all. */
   invalid: number;
 }
 
@@ -35,17 +36,32 @@ function truncate(text: string): string {
   return text.length > MAX_TOOL_OUTPUT ? `${text.slice(0, MAX_TOOL_OUTPUT)}\n…` : text;
 }
 
-/**
- * Turns Claude Code stream-json lines into Nok's normalised events. One normaliser per turn.
- * Claude-specific shapes end here; the orchestrator only ever sees AgentEvent.
- */
-/** Claude's file-editing tools and where each names its file. */
 const EDIT_TOOLS: Record<string, string> = {
   Edit: "file_path",
   MultiEdit: "file_path",
   Write: "file_path",
   NotebookEdit: "notebook_path",
 };
+
+const WINDOWS: Record<string, string> = {
+  five_hour: "5-hour",
+  seven_day: "weekly",
+  seven_day_opus: "weekly Opus",
+  seven_day_sonnet: "weekly Sonnet",
+};
+
+function rateLimit(info: RateLimitLine["rate_limit_info"]): AgentEvent {
+  const status =
+    info.status === "rejected" ? "limited" : info.status === "allowed" ? "allowed" : "warning";
+  return {
+    type: "rate_limit",
+    status,
+    window: info.rateLimitType ? (WINDOWS[info.rateLimitType] ?? info.rateLimitType) : null,
+    usedPercent:
+      info.utilization === undefined ? null : Math.min(100, Math.max(0, info.utilization * 100)),
+    resetsAt: info.resetsAt ? info.resetsAt * 1000 : null,
+  };
+}
 
 function editedPath(tool: string, input: unknown): string | undefined {
   const key = EDIT_TOOLS[tool];
@@ -57,15 +73,26 @@ function editedPath(tool: string, input: unknown): string | undefined {
 export function createClaudeNormalizer() {
   const stats: NormalizerStats = { ignored: 0, invalid: 0 };
   const denied = new Set<string>();
-  /** Edit tool calls still running → the file they change. */
   const editing = new Map<string, string>();
-  /** Claude emits one assistant message per content block, all with the same message id. */
   const finalText = new Map<string, string>();
+  const planCalls = new Set<string>();
 
   function fromAssistant(msg: AssistantMessage): AgentEvent[] {
     const events: AgentEvent[] = [];
     const parentToolUseId = msg.parent_tool_use_id ?? null;
     for (const block of msg.message.content) {
+      if (block.type === "tool_use" && "id" in block && block.name === "TodoWrite") {
+        const todos = TodoWriteInput.safeParse(block.input);
+        if (todos.success) {
+          planCalls.add(block.id as string);
+          events.push({
+            type: "plan",
+            toolCallId: block.id as string,
+            steps: todos.data.todos.map((t) => ({ text: t.content, status: t.status })),
+          });
+          continue;
+        }
+      }
       if (block.type === "tool_use" && "id" in block) {
         const path = editedPath(block.name as string, block.input);
         if (path) editing.set(block.id as string, path);
@@ -96,6 +123,7 @@ export function createClaudeNormalizer() {
     for (const block of msg.message.content) {
       if (block.type !== "tool_result" || !("tool_use_id" in block)) continue;
       const toolCallId = block.tool_use_id as string;
+      if (planCalls.delete(toolCallId)) continue;
       events.push({
         type: "tool_result",
         toolCallId,
@@ -165,6 +193,8 @@ export function createClaudeNormalizer() {
         },
       ];
     }
+    const limit = RateLimitMessage.safeParse(data);
+    if (limit.success) return [rateLimit(limit.data.rate_limit_info)];
     const assistant = AssistantMessage.safeParse(data);
     if (assistant.success) return fromAssistant(assistant.data);
     const user = UserMessage.safeParse(data);
