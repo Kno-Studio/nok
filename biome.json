@@ -6,7 +6,15 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/*.md", "!docs", "!**/dist", "!**/.turbo", "!**/public"]
+    "includes": [
+      "**",
+      "!**/*.md",
+      "!docs",
+      "!**/dist",
+      "!**/.turbo",
+      "!**/public",
+      "!**/adapters/codex/protocol"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
