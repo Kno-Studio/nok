@@ -1,8 +1,10 @@
+import { newThreadPermission } from "@nok/client-runtime";
 import type { AgentSession, Space } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { NoticeRow } from "@nok/ui/components/notice-row";
 import { FolderPlus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useProfileSpaces } from "@/hooks/useProfileSpaces";
 import { getSession, useNok } from "@/state/session";
 import { ui, useUi } from "@/state/ui";
 import { Composer } from "./Composer";
@@ -20,10 +22,11 @@ interface NewThreadProps {
 /** The start screen: one question, the composer, and recent sessions to pick up. */
 export function NewThread({ space, notice, canSend }: NewThreadProps) {
   const session = getSession();
-  const spaces = useNok((s) => s.spaces);
+  const spaces = useProfileSpaces();
   const connected = useNok((s) => s.status === "connected");
   const model = useNok((s) => s.newThreadModel);
   const agent = useNok((s) => s.newThreadAgent);
+  const permission = useNok(newThreadPermission);
   const worktree = useNok((s) => (space ? s.newThreadModes[space.id] === "worktree" : false));
   const resume = useUi((s) => s.resume);
   const [sessions, setSessions] = useState<AgentSession[]>([]);
@@ -91,6 +94,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
                   space={space}
                   model={model}
                   agent={agent}
+                  permission={permission}
                   worktree={
                     resume
                       ? null

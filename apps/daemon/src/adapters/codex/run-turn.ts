@@ -46,6 +46,7 @@ export function createCodexAdapter({
       model: input.model,
       instructions: input.systemPrompt,
       mcp: registration && mcp ? { url: mcp.url(), token: registration.token } : undefined,
+      permission: input.permission,
     });
     try {
       const reply = input.resumeSessionId
@@ -138,7 +139,13 @@ export function createCodexAdapter({
       try {
         const reply = await server.rpc.request(
           "turn/start",
-          turnParams({ threadId, prompt: input.prompt, repos, model: input.model }),
+          turnParams({
+            threadId,
+            prompt: input.prompt,
+            repos,
+            model: input.model,
+            permission: input.permission,
+          }),
         );
         turnId = TurnStarted.shape.turn.parse((reply as { turn?: unknown })?.turn).id;
         if (input.signal?.aborted) interrupt();

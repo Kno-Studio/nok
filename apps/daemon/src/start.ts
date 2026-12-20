@@ -8,9 +8,11 @@ import { createHub } from "./hub.ts";
 import { type Logger, silentLogger } from "./log.ts";
 import { createMcpHost, MCP_PATH } from "./mcp/host.ts";
 import { useRgBinary } from "./mcp/rg.ts";
-import { readGlobalMemory } from "./memory/global.ts";
+import { readLayeredMemory } from "./memory/layers.ts";
 import { createPushLog } from "./orchestrator/push-log.ts";
 import { createThreadManager } from "./orchestrator/threads.ts";
+import { createRuleStore } from "./permissions/rules.ts";
+import { createProfileStore } from "./profiles/store.ts";
 import { spawnNodePty } from "./pty/node-pty.ts";
 import { createTerminals } from "./pty/terminals.ts";
 import { startServer } from "./server.ts";
@@ -60,6 +62,15 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
   const hub = createHub();
   const pushes = createPushLog(createEventStore(db));
   const spaces = createSpaceStore(db);
+  const profiles = createProfileStore(db);
+  // Threads of a removed space still restore, so a missing space or profile means "none".
+  const profileOf = (spaceId: string | undefined) => {
+    try {
+      return spaceId ? profiles.get(spaces.profileOf(spaceId)) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
   const mcp = createMcpHost();
   let mcpUrl = "";
   const agents = createAgentRegistry({
@@ -74,7 +85,10 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
       hub.broadcast(stored);
     },
     reposFor: (spaceId) => labelRepos(spaces.repoPaths(spaceId)),
-    readMemory: () => readGlobalMemory(),
+    readMemory: (spaceId) => readLayeredMemory({ profileId: profileOf(spaceId)?.id }),
+    gitIdentity: (spaceId) => profileOf(spaceId)?.git ?? null,
+    canFullAccess: (spaceId) => spaces.isTrusted(spaceId),
+    rules: createRuleStore({ isTrusted: (path) => spaces.isRepoTrusted(path) }),
     worktreesDir: options.worktreesDir,
   });
   threads.restore(pushes.snapshot().pushes);
@@ -84,6 +98,7 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
   const handle = createHandler({
     threads,
     spaces,
+    profiles,
     log: pushes,
     terminals,
     agentStatus: agents.status,

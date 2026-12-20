@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import type { RepoInfo, Space } from "@nok/contracts";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { DEFAULT_PROFILE_ID, type RepoInfo, type Space } from "@nok/contracts";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { Db } from "../db/open.ts";
-import { spaceRepos, spaces } from "../db/schema.ts";
+import { spaceRepos, spaces, trustedRepos } from "../db/schema.ts";
 import { rpcError } from "../rpc-error.ts";
 import { describeRepo, inspectRepo } from "./git.ts";
 
@@ -47,8 +47,26 @@ export function createSpaceStore(
     return found;
   }
 
-  async function toSpace(r: { id: string; name: string }): Promise<Space> {
-    return { id: r.id, name: r.name, repos: await Promise.all(repoPaths(r.id).map(describe)) };
+  function trustedAmong(paths: string[]): Set<string> {
+    if (paths.length === 0) return new Set();
+    const rows = db
+      .select({ path: trustedRepos.path })
+      .from(trustedRepos)
+      .where(inArray(trustedRepos.path, paths))
+      .all();
+    return new Set(rows.map((r) => r.path));
+  }
+
+  async function toSpace(r: { id: string; name: string; profileId: string }): Promise<Space> {
+    const paths = repoPaths(r.id);
+    const trusted = trustedAmong(paths);
+    const repos = await Promise.all(paths.map(describe));
+    return {
+      id: r.id,
+      name: r.name,
+      profileId: r.profileId,
+      repos: repos.map((repo, i) => ({ ...repo, trusted: trusted.has(paths[i] as string) })),
+    };
   }
 
   function setRepos(spaceId: string, paths: string[]) {
@@ -80,21 +98,64 @@ export function createSpaceStore(
     isEmpty(): boolean {
       return db.select({ id: spaces.id }).from(spaces).limit(1).all().length === 0;
     },
-    async create(name: string, paths: string[]): Promise<Space> {
+    profileOf(spaceId: string): string {
+      return row(spaceId).profileId;
+    },
+    async create(
+      name: string,
+      paths: string[],
+      profileId: string = DEFAULT_PROFILE_ID,
+    ): Promise<Space> {
       const checked = await checkRepos(paths);
       const id = `sp_${newId()}`;
-      db.insert(spaces).values({ id, name: name.trim(), createdAt: now() }).run();
+      db.insert(spaces).values({ id, name: name.trim(), profileId, createdAt: now() }).run();
       setRepos(id, checked);
-      return toSpace({ id, name: name.trim() });
+      return toSpace(row(id));
     },
-    async update(spaceId: string, changes: { name?: string; repoPaths?: string[] }) {
+    async update(
+      spaceId: string,
+      changes: { name?: string; repoPaths?: string[]; profileId?: string },
+    ) {
       row(spaceId);
       const checked = changes.repoPaths ? await checkRepos(changes.repoPaths) : undefined;
-      if (changes.name) {
-        db.update(spaces).set({ name: changes.name.trim() }).where(eq(spaces.id, spaceId)).run();
+      if (changes.name || changes.profileId) {
+        db.update(spaces)
+          .set({
+            ...(changes.name ? { name: changes.name.trim() } : {}),
+            ...(changes.profileId ? { profileId: changes.profileId } : {}),
+          })
+          .where(eq(spaces.id, spaceId))
+          .run();
       }
       if (checked) setRepos(spaceId, checked);
       return toSpace(row(spaceId));
+    },
+    /** Every repo of the space is trusted (and it has at least one). */
+    isTrusted(spaceId: string): boolean {
+      const paths = repoPaths(spaceId);
+      return paths.length > 0 && trustedAmong(paths).size === paths.length;
+    },
+    isRepoTrusted(path: string): boolean {
+      return trustedAmong([path]).size === 1;
+    },
+    trust(path: string, trusted: boolean): void {
+      if (trusted) {
+        db.insert(trustedRepos).values({ path, trustedAt: now() }).onConflictDoNothing().run();
+      } else {
+        db.delete(trustedRepos).where(eq(trustedRepos.path, path)).run();
+      }
+    },
+    /** A path that belongs to some live space; rules and trust only ever touch those. */
+    isKnownRepo(path: string): boolean {
+      return (
+        db
+          .select({ path: spaceRepos.path })
+          .from(spaceRepos)
+          .innerJoin(spaces, eq(spaces.id, spaceRepos.spaceId))
+          .where(and(eq(spaceRepos.path, path), isNull(spaces.removedAt)))
+          .limit(1)
+          .all().length > 0
+      );
     },
     remove(spaceId: string): void {
       row(spaceId);

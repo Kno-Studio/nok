@@ -3,6 +3,7 @@ import type {
   AgentId,
   Approval,
   Commit,
+  PermissionMode,
   PlanStep,
   RepoChanges,
   ThreadMode,
@@ -47,6 +48,7 @@ export interface ThreadState {
   unread: boolean;
   items: TranscriptItem[];
   mode: ThreadMode;
+  permission: PermissionMode;
   model: string;
   agent: AgentId;
   repos: ThreadRepo[];
@@ -77,6 +79,7 @@ function newThread(id: string): ThreadState {
     unread: false,
     items: [],
     mode: "local",
+    permission: "supervised",
     model: "default",
     agent: "claude",
     repos: [],
@@ -239,6 +242,8 @@ function applyToThread(
       return { ...thread, mode: msg.mode, repos: msg.repos };
     case "thread_model":
       return { ...thread, model: msg.model };
+    case "thread_permission":
+      return { ...thread, permission: msg.mode };
     case "thread_agent":
       if (msg.from === null || msg.from === msg.agent) return { ...thread, agent: msg.agent };
       return {

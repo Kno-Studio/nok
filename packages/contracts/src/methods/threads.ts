@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AgentId, ModelId, Resume } from "../agent.ts";
 import { Commit, RepoChanges, ThreadMode } from "../changes.ts";
 import { Ok, Prompt, Seq, SpaceId, ThreadId } from "../common.ts";
+import { PermissionMode } from "../permissions.ts";
 import { ThreadPush } from "../pushes.ts";
 import { ApprovalDecision } from "../thread.ts";
 
@@ -14,6 +15,7 @@ export const threadMethods = {
       agent: AgentId.default("claude"),
       model: ModelId.default("default"),
       resume: Resume.optional(),
+      permission: PermissionMode.default("supervised"),
     }),
     result: z.object({ threadId: ThreadId }),
   },
@@ -30,7 +32,19 @@ export const threadMethods = {
       threadId: ThreadId,
       approvalId: z.string().min(1),
       decision: ApprovalDecision,
+      /** With allow: saves the command as an always-allow rule in its repo. */
+      always: z.boolean().default(false),
     }),
+    result: Ok,
+  },
+  /** Applies from the next action. Full access needs every repo in the space trusted. */
+  "thread.permission": {
+    params: z.object({ threadId: ThreadId, mode: PermissionMode }),
+    result: Ok,
+  },
+  /** Leaves Plan mode for `mode` and asks the agent to carry the plan out. */
+  "thread.approvePlan": {
+    params: z.object({ threadId: ThreadId, mode: z.enum(["supervised", "auto_edit"]) }),
     result: Ok,
   },
   "thread.model": {

@@ -7,6 +7,7 @@ export type ShortcutId =
   | "workbench"
   | "terminal"
   | "find-file"
+  | "switch-profile"
   | "stop"
   | "allow"
   | "deny";
@@ -16,7 +17,7 @@ export interface Shortcut {
   /** "mod" is ⌘ on macOS and Ctrl elsewhere. */
   keys: string[];
   label: string;
-  group: "General" | "Thread" | "Panes";
+  group: "General" | "Thread" | "Panes" | "Profiles";
 }
 
 /**
@@ -35,6 +36,13 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "workbench", keys: ["mod", "j"], label: "Toggle workbench", group: "Panes" },
   { id: "terminal", keys: ["mod", "'"], label: "Terminal", group: "Panes" },
   { id: "find-file", keys: ["mod", "p"], label: "Go to file", group: "Panes" },
+  // "digit" is any of 1–9; the handler reads which one from the event. Not in the desktop menu.
+  {
+    id: "switch-profile",
+    keys: ["mod", "alt", "digit"],
+    label: "Switch to profile 1–9",
+    group: "Profiles",
+  },
 ];
 
 export const shortcut = (id: ShortcutId) => SHORTCUTS.find((s) => s.id === id) as Shortcut;

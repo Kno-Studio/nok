@@ -5,7 +5,7 @@ import { Kbd } from "@nok/ui/components/kbd";
 import { SidebarRow } from "@nok/ui/components/sidebar-row";
 import { toast } from "@nok/ui/components/sonner";
 import { Toggle } from "@nok/ui/components/toggle";
-import { Bot, Keyboard, SlidersHorizontal } from "lucide-react";
+import { Bot, Keyboard, ShieldCheck, SlidersHorizontal, UserRound } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { AgentRow } from "@/components/setup/AgentRow";
 import { EDITOR_NAMES, useEditors } from "@/components/workbench/files/OpenInEditor";
@@ -19,24 +19,17 @@ import { formatDebugInfo } from "@/lib/debug-info";
 import { keyLabels, SHORTCUTS } from "@/shortcuts/registry";
 import { getSession, useNok } from "@/state/session";
 import { type SettingsSection, setEditor, setTheme, type Theme, ui, useUi } from "@/state/ui";
+import { Field } from "./Field";
+import { PermissionsSettings } from "./PermissionsSettings";
+import { ProfilesSettings } from "./ProfilesSettings";
 
 const SECTIONS: { id: SettingsSection; label: string; icon: ReactNode }[] = [
   { id: "general", label: "General", icon: <SlidersHorizontal /> },
+  { id: "profiles", label: "Profiles", icon: <UserRound /> },
+  { id: "permissions", label: "Permissions", icon: <ShieldCheck /> },
   { id: "agents", label: "Agents", icon: <Bot /> },
   { id: "shortcuts", label: "Shortcuts", icon: <Keyboard /> },
 ];
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-8 py-2">
-      <div className="flex flex-col">
-        <span className="text-sm text-fg">{label}</span>
-        {hint && <span className="text-sm text-fg-3">{hint}</span>}
-      </div>
-      <div className="flex shrink-0 items-center gap-1">{children}</div>
-    </div>
-  );
-}
 
 async function copyDebugInfo() {
   const session = getSession();
@@ -197,6 +190,8 @@ export function SettingsView() {
         <div className="flex w-full max-w-xl flex-col">
           <h2 className="pb-2 text-lg font-semibold">{current?.label}</h2>
           {section === "general" && <General />}
+          {section === "profiles" && <ProfilesSettings />}
+          {section === "permissions" && <PermissionsSettings />}
           {section === "agents" && <Agents />}
           {section === "shortcuts" && <Shortcuts />}
         </div>

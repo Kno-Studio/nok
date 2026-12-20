@@ -7,6 +7,8 @@ import {
   type Approval,
   type ApprovalDecision,
   type Commit,
+  type GitIdentity,
+  type PermissionMode,
   type PlanStep,
   type RepoChanges,
   type Resume,
@@ -29,6 +31,13 @@ import type { RepoRef } from "../mcp/types.ts";
 import { nokHome } from "../paths.ts";
 import { rpcError } from "../rpc-error.ts";
 import { buildHandoff, type HandoffMessage, remember, withHandoff } from "./handoff.ts";
+import {
+  gitEnv,
+  PLAN_APPROVED,
+  preAnswer,
+  type RuleStore,
+  rememberCommand,
+} from "./permissions.ts";
 
 type ResolvedBy = "user" | "stopped" | "ended";
 
@@ -47,6 +56,7 @@ interface Thread {
   controller?: AbortController;
   pending: Map<string, PendingApproval>;
   mode: ThreadMode;
+  permission: PermissionMode;
   model: string;
   title: string;
   repos: ThreadRepo[];
@@ -69,7 +79,12 @@ export interface ThreadManagerOptions {
   adapters?: Partial<Record<AgentId, RunTurn>>;
   publish: (msg: UnsequencedPush) => void;
   reposFor?: (spaceId: string) => RepoRef[];
-  readMemory?: () => string | undefined;
+  /** GLOBAL.md plus the memory of the space's profile. */
+  readMemory?: (spaceId?: string) => string | undefined;
+  gitIdentity?: (spaceId: string) => GitIdentity | null;
+  /** Full access is only for spaces whose repos are all trusted. */
+  canFullAccess?: (spaceId: string) => boolean;
+  rules?: RuleStore;
   worktreesDir?: string;
   newId?: () => string;
   now?: () => number;
@@ -90,6 +105,9 @@ export function createThreadManager({
   adapters = {},
   publish,
   readMemory = () => undefined,
+  gitIdentity = () => null,
+  canFullAccess = () => false,
+  rules,
   reposFor = () => [],
   worktreesDir = join(nokHome(), "worktrees"),
   newId = () => randomUUID().slice(0, 8),
@@ -198,9 +216,19 @@ export function createThreadManager({
     for (const id of [...thread.pending.keys()]) resolveApproval(thread, id, "deny", by);
   };
 
-  function requestApproval(thread: Thread, request: ApprovalRequest): Promise<TurnDecision> {
+  const turnEnded = (thread: Thread) => !thread.controller || thread.controller.signal.aborted;
+
+  async function requestApproval(thread: Thread, request: ApprovalRequest): Promise<TurnDecision> {
+    if (turnEnded(thread)) return { allow: false, message: DENY_MESSAGES.ended };
+    const answer = await preAnswer({
+      permission: thread.permission,
+      request,
+      repos: thread.repos,
+      rules,
+    }).catch(() => null);
+    if (answer) return answer;
     return new Promise((resolve) => {
-      if (!thread.controller || thread.controller.signal.aborted) {
+      if (turnEnded(thread)) {
         resolve({ allow: false, message: DENY_MESSAGES.ended });
         return;
       }
@@ -248,6 +276,8 @@ export function createThreadManager({
         resumeSessionId: thread.sessionId,
         model: thread.model,
         systemPrompt: thread.systemPrompt,
+        permission: thread.permission,
+        env: thread.spaceId ? gitEnv(gitIdentity(thread.spaceId)) : {},
         signal: controller.signal,
         requestApproval: (request) => requestApproval(thread, request),
       })) {
@@ -356,6 +386,15 @@ export function createThreadManager({
     return i > 0 ? [repos[i] as R, ...repos.slice(0, i), ...repos.slice(i + 1)] : repos;
   }
 
+  function checkPermission(spaceId: string, mode: PermissionMode) {
+    if (mode === "full_access" && !canFullAccess(spaceId)) {
+      throw rpcError(
+        "bad_request",
+        "Full access needs every repo in this space marked as trusted. Trust them in Settings.",
+      );
+    }
+  }
+
   function get(threadId: string): Thread {
     const thread = threads.get(threadId);
     if (!thread) throw rpcError("not_found", `No thread ${threadId}.`);
@@ -364,8 +403,6 @@ export function createThreadManager({
 
   function replay(history: ThreadPush[]) {
     const open = new Map<string, Set<string>>();
-    // Restored threads share one fresh snapshot; the old one went with the last run.
-    const memory = history.length > 0 ? readMemory() : undefined;
     for (const push of history) {
       let thread = threads.get(push.threadId);
       if (!thread) {
@@ -373,9 +410,9 @@ export function createThreadManager({
           id: push.threadId,
           status: "idle",
           turnStartedAt: null,
-          systemPrompt: memory,
           pending: new Map(),
           mode: "local",
+          permission: "supervised",
           model: "default",
           title: "",
           repos: [],
@@ -410,6 +447,8 @@ export function createThreadManager({
         open.delete(thread.id);
       } else if (push.kind === "thread_model") {
         thread.model = push.model;
+      } else if (push.kind === "thread_permission") {
+        thread.permission = push.mode;
       } else if (push.kind === "thread_agent") {
         switchAgent(thread, push.agent, push.from);
       } else if (push.kind === "thread_workspace") {
@@ -430,6 +469,14 @@ export function createThreadManager({
       } else if (push.kind === "approval_resolved") {
         ids.delete(push.approvalId);
       }
+    }
+    // A fresh memory snapshot per space: the old one went with the last run.
+    const memory = new Map<string | undefined, string | undefined>();
+    for (const threadId of open.keys()) {
+      const thread = threads.get(threadId);
+      if (!thread) continue;
+      if (!memory.has(thread.spaceId)) memory.set(thread.spaceId, readMemory(thread.spaceId));
+      thread.systemPrompt = memory.get(thread.spaceId);
     }
     return open;
   }
@@ -487,14 +534,17 @@ export function createThreadManager({
       model = "default",
       resume?: Resume,
       agent: AgentId = "claude",
+      permission: PermissionMode = "supervised",
     ): string {
+      checkPermission(spaceId, permission);
       const thread: Thread = {
         id: `th_${newId()}`,
         spaceId,
         status: "idle",
         turnStartedAt: null,
-        systemPrompt: readMemory(),
+        systemPrompt: readMemory(spaceId),
         pending: new Map(),
+        permission,
         // A resumed session continues in the folder it ran in, so it can't move to a worktree.
         mode: resume ? "local" : mode,
         model,
@@ -515,6 +565,7 @@ export function createThreadManager({
       publish({ kind: "thread_workspace", threadId: thread.id, mode: thread.mode, repos: [] });
       publish({ kind: "thread_agent", threadId: thread.id, agent: thread.agent, from: null });
       publish({ kind: "thread_model", threadId: thread.id, model });
+      publish({ kind: "thread_permission", threadId: thread.id, mode: permission });
       void runInThread(thread, prompt);
       return thread.id;
     },
@@ -546,13 +597,15 @@ export function createThreadManager({
         const where = thread.repos.find((r) => r.name === repo.name);
         const files = repo.files.filter((f) => f.byThread);
         if (!where || files.length === 0) continue;
+        const identity = thread.spaceId ? gitIdentity(thread.spaceId) : null;
         const sha =
           thread.mode === "worktree"
-            ? await commitAll(where.path, message)
+            ? await commitAll(where.path, message, identity)
             : await commitPaths(
                 where.path,
                 message,
                 files.map((f) => f.path),
+                identity,
               );
         commits.push({ repo: repo.name, sha });
       }
@@ -606,10 +659,38 @@ export function createThreadManager({
       denyAll(thread, "stopped");
       thread.controller?.abort();
     },
-    approve(threadId: string, approvalId: string, decision: ApprovalDecision): void {
-      if (!resolveApproval(get(threadId), approvalId, decision, "user")) {
+    approve(
+      threadId: string,
+      approvalId: string,
+      decision: ApprovalDecision,
+      always = false,
+    ): void {
+      const thread = get(threadId);
+      const approval = thread.pending.get(approvalId)?.approval;
+      if (!approval || !resolveApproval(thread, approvalId, decision, "user")) {
         throw rpcError("not_found", "That approval was already answered or has expired.");
       }
+      if (always && decision === "allow") {
+        rememberCommand(rules, thread.repos, approval.toolName, approval.input);
+      }
+    },
+    /** Applies from the thread's next turn. */
+    setPermission(threadId: string, mode: PermissionMode): void {
+      const thread = get(threadId);
+      checkPermission(thread.spaceId ?? "", mode);
+      if (thread.permission === mode) return;
+      thread.permission = mode;
+      publish({ kind: "thread_permission", threadId, mode });
+    },
+    approvePlan(threadId: string, mode: "supervised" | "auto_edit"): void {
+      const thread = get(threadId);
+      assertIdle(thread);
+      if (thread.permission !== "plan") {
+        throw rpcError("bad_request", "This thread isn't in Plan mode.");
+      }
+      thread.permission = mode;
+      publish({ kind: "thread_permission", threadId, mode });
+      void runInThread(thread, PLAN_APPROVED);
     },
   };
 }

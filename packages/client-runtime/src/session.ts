@@ -3,10 +3,13 @@ import type {
   AgentStatuses,
   ApprovalDecision,
   Commit,
+  PermissionMode,
+  Profile,
   RepoChanges,
   RepoInfo,
+  RepoRules,
   Resume,
-  RpcParams,
+  RpcInput,
   Space,
   TerminalPush,
   ThreadMode,
@@ -32,6 +35,8 @@ export interface SessionState {
   status: DaemonStatus;
   agents: AgentStatuses | null;
   spaces: Space[] | null;
+  profiles: Profile[] | null;
+  activeProfileId: string;
   threads: ThreadsState;
   activeSpaceId: string | null;
   activeThreadId: string | null;
@@ -39,6 +44,7 @@ export interface SessionState {
   newThreadModel: string;
   newThreadAgent: AgentId;
   newThreadModes: Record<string, ThreadMode>;
+  newThreadPermission: PermissionMode;
 }
 
 export interface Session {
@@ -51,9 +57,14 @@ export interface Session {
   /** Runs a request and shows its failure as the session's request error. */
   run(promise: Promise<unknown>): void;
   clearError(): void;
+  /** Shows that profile's spaces; new threads start on its preferred agent. */
+  selectProfile(profileId: string): void;
+  createProfile(params: RpcInput<"profile.create">): Promise<Profile>;
+  updateProfile(params: RpcInput<"profile.update">): Promise<Profile>;
+  removeProfile(profileId: string): Promise<void>;
   selectSpace(spaceId: string): void;
-  createSpace(params: RpcParams<"space.create">): Promise<Space>;
-  updateSpace(params: RpcParams<"space.update">): Promise<Space>;
+  createSpace(params: RpcInput<"space.create">): Promise<Space>;
+  updateSpace(params: RpcInput<"space.update">): Promise<Space>;
   removeSpace(spaceId: string): void;
   inspectRepo(path: string): Promise<RepoInfo>;
   suggestRepos(): Promise<RepoInfo[]>;
@@ -66,7 +77,14 @@ export interface Session {
   /** Hands the open thread to another agent (on its default model) and carries on. */
   continueWith(agent: AgentId, prompt: string): void;
   interrupt(): void;
-  answerApproval(approvalId: string, decision: ApprovalDecision): void;
+  /** `always` saves an allowed command as a rule in its repo. */
+  answerApproval(approvalId: string, decision: ApprovalDecision, always?: boolean): void;
+  /** For new threads and the open one, from its next turn. */
+  setPermission(mode: PermissionMode): void;
+  approvePlan(mode: "supervised" | "auto_edit"): void;
+  listRules(spaceId: string): Promise<RepoRules[]>;
+  removeRule(params: RpcInput<"rule.remove">): Promise<void>;
+  trustRepo(path: string, trusted: boolean): Promise<void>;
   commit(message: string): Promise<Commit[]>;
   discard(): void;
 }
@@ -82,15 +100,49 @@ export interface SessionOptions {
 const ACTIVE_SPACE_KEY = "nok.activeSpace";
 const MODEL_KEY = "nok.model";
 const AGENT_KEY = "nok.agent";
+const PROFILE_KEY = "nok.activeProfile";
+const PERMISSION_KEY = "nok.permission";
+const DEFAULT_PROFILE = "pr_personal";
 const FIRST_MODEL = "sonnet";
 const modeKey = (spaceId: string) => `nok.threadMode.${spaceId}`;
 
 const offline = () => Promise.reject(new Error("Not connected to the Nok daemon."));
 
-/** A remembered space that no longer exists falls back to the first one. */
-export function activeSpace(state: SessionState): Space | null {
-  return state.spaces?.find((s) => s.id === state.activeSpaceId) ?? state.spaces?.[0] ?? null;
+/** A remembered profile that no longer exists falls back to the first one. */
+export function activeProfile(state: SessionState): Profile | null {
+  return state.profiles?.find((p) => p.id === state.activeProfileId) ?? state.profiles?.[0] ?? null;
 }
+
+export const activeProfileId = (state: SessionState): string =>
+  activeProfile(state)?.id ?? state.activeProfileId;
+
+export const spacesOf = (spaces: Space[] | null, profileId: string): Space[] =>
+  spaces?.filter((s) => s.profileId === profileId) ?? [];
+
+/** The spaces of the active profile, which is all the sidebar shows. */
+export function profileSpaces(state: SessionState): Space[] {
+  return spacesOf(state.spaces, activeProfileId(state));
+}
+
+/** A remembered space outside the active profile falls back to the profile's first. */
+export function activeSpace(state: SessionState): Space | null {
+  const spaces = profileSpaces(state);
+  return spaces.find((s) => s.id === state.activeSpaceId) ?? spaces[0] ?? null;
+}
+
+/** Full access only where every repo is trusted; elsewhere new threads start supervised. */
+export function newThreadPermission(state: SessionState): PermissionMode {
+  const mode = state.newThreadPermission;
+  if (mode !== "full_access") return mode;
+  const space = activeSpace(state);
+  return space && space.repos.length > 0 && space.repos.every((r) => r.trusted)
+    ? mode
+    : "supervised";
+}
+
+const PERMISSIONS: PermissionMode[] = ["plan", "supervised", "auto_edit", "full_access"];
+const storedPermission = (value: string | null): PermissionMode =>
+  PERMISSIONS.find((m) => m === value) ?? "supervised";
 
 export function newThreadMode(state: SessionState): ThreadMode {
   const space = activeSpace(state);
@@ -107,6 +159,8 @@ export function createSession({
     status: "connecting",
     agents: null,
     spaces: null,
+    profiles: null,
+    activeProfileId: storage.getItem(PROFILE_KEY) ?? DEFAULT_PROFILE,
     threads: emptyThreads,
     activeSpaceId: storage.getItem(ACTIVE_SPACE_KEY),
     activeThreadId: null,
@@ -114,6 +168,7 @@ export function createSession({
     newThreadModel: storage.getItem(MODEL_KEY) ?? FIRST_MODEL,
     newThreadAgent: storage.getItem(AGENT_KEY) === "codex" ? "codex" : "claude",
     newThreadModes: {},
+    newThreadPermission: storedPermission(storage.getItem(PERMISSION_KEY)),
   };
   const listeners = new Set<() => void>();
   const terminalListeners = new Set<(msg: TerminalPush) => void>();
@@ -137,6 +192,7 @@ export function createSession({
       else setThreads((t) => applyPush(t, msg, state.activeThreadId));
     },
     onSpaces: (spaces) => set({ spaces }),
+    onProfiles: (profiles) => set({ profiles }),
     onTerminal: (msg) => {
       for (const listener of terminalListeners) listener(msg);
     },
@@ -162,6 +218,10 @@ export function createSession({
         (r) => set({ spaces: r.spaces }),
         () => {},
       );
+      c.request("profiles.list", {}).then(
+        (r) => set({ profiles: r.profiles }),
+        () => {},
+      );
       c.request("agents.status", {}).then(
         (agents) => set({ agents }),
         () => {},
@@ -180,14 +240,38 @@ export function createSession({
 
   const selectSpace = (spaceId: string) => {
     storage.setItem(ACTIVE_SPACE_KEY, spaceId);
-    set({ activeSpaceId: spaceId, activeThreadId: null });
+    const profileId = state.spaces?.find((s) => s.id === spaceId)?.profileId;
+    if (profileId && profileId !== state.activeProfileId) storage.setItem(PROFILE_KEY, profileId);
+    set({
+      activeSpaceId: spaceId,
+      activeThreadId: null,
+      activeProfileId: profileId ?? state.activeProfileId,
+    });
+  };
+
+  const selectProfile = (profileId: string) => {
+    storage.setItem(PROFILE_KEY, profileId);
+    set({ activeProfileId: profileId, activeThreadId: null });
+    const agent = activeProfile(state)?.agent;
+    if (agent && agent !== state.newThreadAgent) {
+      // Models belong to an agent, so the new agent starts on its default one.
+      storage.setItem(AGENT_KEY, agent);
+      storage.setItem(MODEL_KEY, "default");
+      set({ newThreadAgent: agent, newThreadModel: "default" });
+    }
   };
 
   const openThread = (threadId: string | null) => {
-    // The thread's space becomes the active one, so ⌘N starts the next thread beside it.
+    // The thread's space (and its profile) become the active ones, so ⌘N starts beside it.
     const spaceId = threadId ? state.threads.byId[threadId]?.spaceId : null;
     if (spaceId && spaceId !== state.activeSpaceId) storage.setItem(ACTIVE_SPACE_KEY, spaceId);
-    set({ activeThreadId: threadId, activeSpaceId: spaceId ?? state.activeSpaceId });
+    const profileId = state.spaces?.find((s) => s.id === spaceId)?.profileId;
+    if (profileId && profileId !== state.activeProfileId) storage.setItem(PROFILE_KEY, profileId);
+    set({
+      activeThreadId: threadId,
+      activeSpaceId: spaceId ?? state.activeSpaceId,
+      activeProfileId: profileId ?? state.activeProfileId,
+    });
     if (!threadId) return;
     setThreads((t) => markRead(t, threadId));
     // Changes aren't kept across daemon restarts; read them fresh from disk.
@@ -220,9 +304,23 @@ export function createSession({
     request,
     run: (promise) => run(promise),
     clearError: () => set({ requestError: null }),
+    selectProfile,
+    createProfile: (params) =>
+      request("profile.create", params).then((profile) => {
+        selectProfile(profile.id);
+        return profile;
+      }),
+    updateProfile: (params) => request("profile.update", params),
+    removeProfile: (profileId) =>
+      request("profile.remove", { profileId }).then(() => {
+        if (state.activeProfileId === profileId) selectProfile(DEFAULT_PROFILE);
+      }),
     selectSpace,
     createSpace: (params) =>
-      request("space.create", params).then((space) => {
+      request("space.create", {
+        ...params,
+        profileId: params.profileId ?? activeProfile(state)?.id,
+      }).then((space) => {
         selectSpace(space.id);
         return space;
       }),
@@ -253,6 +351,7 @@ export function createSession({
           mode: newThreadMode(state),
           model: state.newThreadModel,
           agent: state.newThreadAgent,
+          permission: newThreadPermission(state),
           resume,
         }),
         (r) => openThread(r.threadId),
@@ -271,8 +370,20 @@ export function createSession({
     sendMessage: (prompt) =>
       withThread((threadId) => run(request("thread.send", { threadId, prompt }))),
     interrupt: () => withThread((threadId) => run(request("thread.interrupt", { threadId }))),
-    answerApproval: (approvalId, decision) =>
-      withThread((threadId) => run(request("thread.approve", { threadId, approvalId, decision }))),
+    answerApproval: (approvalId, decision, always = false) =>
+      withThread((threadId) =>
+        run(request("thread.approve", { threadId, approvalId, decision, always })),
+      ),
+    setPermission(mode) {
+      storage.setItem(PERMISSION_KEY, mode);
+      set({ newThreadPermission: mode });
+      withThread((threadId) => run(request("thread.permission", { threadId, mode })));
+    },
+    approvePlan: (mode) =>
+      withThread((threadId) => run(request("thread.approvePlan", { threadId, mode }))),
+    listRules: (spaceId) => request("rules.list", { spaceId }).then((r) => r.repos),
+    removeRule: (params) => request("rule.remove", params).then(() => {}),
+    trustRepo: (path, trusted) => request("repo.trust", { path, trusted }).then(() => {}),
     commit(message) {
       const threadId = state.activeThreadId;
       if (!threadId) return offline();

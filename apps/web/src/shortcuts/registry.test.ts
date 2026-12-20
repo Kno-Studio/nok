@@ -36,3 +36,16 @@ describe("shortcuts", () => {
     expect(matches(shortcut("allow"), key("Enter", { metaKey: true }), true)).toBe(true);
   });
 });
+
+describe("profile switching", () => {
+  it("matches ⌘⌥1–9 by the physical key, since ⌥ changes e.key on macOS", () => {
+    const s = shortcut("switch-profile");
+    const press = (code: string, mods: Partial<KeyboardEvent>) =>
+      ({ ...key("¡", mods), code }) as KeyboardEvent;
+    expect(matches(s, press("Digit1", { metaKey: true, altKey: true }), true)).toBe(true);
+    expect(matches(s, press("Digit9", { metaKey: true, altKey: true }), true)).toBe(true);
+    expect(matches(s, press("Digit0", { metaKey: true, altKey: true }), true)).toBe(false);
+    expect(matches(s, press("Digit1", { metaKey: true }), true)).toBe(false);
+    expect(keyLabels(s.keys, true)).toEqual(["⌘", "⌥", "1–9"]);
+  });
+});

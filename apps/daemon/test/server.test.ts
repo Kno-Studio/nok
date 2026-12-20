@@ -7,6 +7,7 @@ import { createHandler } from "../src/handlers.ts";
 import { createHub } from "../src/hub.ts";
 import { createPushLog } from "../src/orchestrator/push-log.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
+import { createProfileStore } from "../src/profiles/store.ts";
 import { createTerminals } from "../src/pty/terminals.ts";
 import { type DaemonServer, startServer } from "../src/server.ts";
 import { createSpaceStore } from "../src/spaces/store.ts";
@@ -19,7 +20,9 @@ beforeEach(async () => {
   const hub = createHub();
   const log = createPushLog();
   const repo = (path: string) => ({ path, name: path.split("/").pop() ?? path, branch: "main" });
-  const spaces = createSpaceStore(openDb(":memory:"), {
+  const db = openDb(":memory:");
+  const profiles = createProfileStore(db, { home: "/home/nok" });
+  const spaces = createSpaceStore(db, {
     inspect: async (path) => repo(path),
     describe: async (path) => repo(path),
   });
@@ -34,6 +37,7 @@ beforeEach(async () => {
   const handle = createHandler({
     threads,
     spaces,
+    profiles,
     log,
     terminals: createTerminals({ spawn: fakeSpawner().spawn, broadcast: hub.broadcast }),
     agentStatus: async () => {
@@ -83,7 +87,7 @@ describe("daemon server", () => {
     expect(reply).toMatchObject({
       kind: "result",
       id: "1",
-      result: { protocolVersion: 6 },
+      result: { protocolVersion: 7 },
     });
     ws.close();
   });

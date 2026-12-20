@@ -18,6 +18,7 @@ import {
   Settings,
   SquarePen,
   SquareTerminal,
+  UserRound,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { keyLabels, type ShortcutId, shortcut } from "@/shortcuts/registry";
@@ -57,6 +58,7 @@ export function CommandPalette() {
   const open = useUi((s) => s.paletteOpen);
   const spaces = useNok((s) => s.spaces);
   const threads = useNok((s) => s.threads);
+  const profiles = useNok((s) => s.profiles);
   const session = getSession();
   const spaceName = (id: string | null) => spaces?.find((s) => s.id === id)?.name ?? "";
 
@@ -118,6 +120,22 @@ export function CommandPalette() {
               onSelect={() => ui.set({ shortcutsOpen: true })}
             />
           </CommandGroup>
+          {profiles && profiles.length > 1 && (
+            <CommandGroup heading="Profiles">
+              {profiles.map((profile) => (
+                <Item
+                  key={profile.id}
+                  value={`profile ${profile.id} ${profile.name}`}
+                  icon={<UserRound />}
+                  label={`Switch to ${profile.name}`}
+                  onSelect={() => {
+                    session.selectProfile(profile.id);
+                    ui.set({ view: "thread", paletteOpen: false });
+                  }}
+                />
+              ))}
+            </CommandGroup>
+          )}
           {threads.order.length > 0 && (
             <CommandGroup heading="Threads">
               {threads.order.map((id) => {

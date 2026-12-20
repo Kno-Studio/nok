@@ -9,7 +9,10 @@ import {
 import { workRoots } from "./files/roots.ts";
 import type { PushLog } from "./orchestrator/push-log.ts";
 import type { ThreadManager } from "./orchestrator/threads.ts";
+import { readRules, removeRule } from "./permissions/rules.ts";
+import type { ProfileStore } from "./profiles/store.ts";
 import type { Terminals } from "./pty/terminals.ts";
+import { rpcError } from "./rpc-error.ts";
 import { listRepoFiles } from "./spaces/files.ts";
 import { inspectRepo } from "./spaces/git.ts";
 import type { SpaceStore } from "./spaces/store.ts";
@@ -19,6 +22,7 @@ import { createWorkbench } from "./workbench.ts";
 export interface HandlerDeps {
   threads: ThreadManager;
   spaces: SpaceStore;
+  profiles: ProfileStore;
   agentStatus: () => Promise<AgentStatuses>;
   suggestRepos: () => Promise<RepoInfo[]>;
   history?: {
@@ -33,6 +37,7 @@ export interface HandlerDeps {
 export function createHandler({
   threads,
   spaces,
+  profiles,
   agentStatus,
   suggestRepos,
   history = { summary: async () => ({ sessions: 0, projects: 0 }), sessions: async () => [] },
@@ -43,6 +48,15 @@ export function createHandler({
   const workbench = createWorkbench({ terminals, spaces, threads });
   const spacesChanged = async () =>
     broadcast({ kind: "spaces_changed", spaces: await spaces.list() });
+  const profilesChanged = () => broadcast({ kind: "profiles_changed", profiles: profiles.list() });
+  const knownRepo = (path: string) => {
+    if (!spaces.isKnownRepo(path)) throw rpcError("not_found", "That repo isn't in any space.");
+  };
+  const knownProfile = (profileId: string | undefined) => {
+    if (profileId !== undefined && !profiles.exists(profileId)) {
+      throw rpcError("not_found", "That profile was removed.");
+    }
+  };
 
   return async function handle(req: ClientRequest): Promise<unknown> {
     switch (req.method) {
@@ -63,6 +77,7 @@ export function createHandler({
             req.params.model,
             req.params.resume,
             req.params.agent,
+            req.params.permission,
           ),
         };
       case "thread.changes":
@@ -107,21 +122,75 @@ export function createHandler({
         threads.interrupt(req.params.threadId);
         return { ok: true };
       case "thread.approve":
-        threads.approve(req.params.threadId, req.params.approvalId, req.params.decision);
+        threads.approve(
+          req.params.threadId,
+          req.params.approvalId,
+          req.params.decision,
+          req.params.always,
+        );
+        return { ok: true };
+      case "thread.permission":
+        threads.setPermission(req.params.threadId, req.params.mode);
+        return { ok: true };
+      case "thread.approvePlan":
+        threads.approvePlan(req.params.threadId, req.params.mode);
+        return { ok: true };
+      case "profiles.list":
+        return { profiles: profiles.list() };
+      case "profile.create": {
+        const profile = profiles.create(req.params);
+        profilesChanged();
+        return profile;
+      }
+      case "profile.update": {
+        const { profileId, ...changes } = req.params;
+        const profile = profiles.update(profileId, changes);
+        profilesChanged();
+        return profile;
+      }
+      case "profile.remove":
+        profiles.remove(req.params.profileId);
+        profilesChanged();
+        return { ok: true };
+      case "rules.list": {
+        const space = await spaces.get(req.params.spaceId);
+        return {
+          repos: space.repos.map((r) => ({
+            name: r.name,
+            path: r.path,
+            trusted: r.trusted,
+            rules: readRules(r.path),
+          })),
+        };
+      }
+      case "rule.remove":
+        knownRepo(req.params.repoPath);
+        removeRule(req.params.repoPath, req.params.rule);
+        return { ok: true };
+      case "repo.trust":
+        knownRepo(req.params.path);
+        spaces.trust(req.params.path, req.params.trusted);
+        await spacesChanged();
         return { ok: true };
       case "threads.snapshot":
         return log.snapshot();
       case "spaces.list":
         return { spaces: await spaces.list() };
       case "space.create": {
+        knownProfile(req.params.profileId);
         const first = spaces.isEmpty();
-        const space = await spaces.create(req.params.name, req.params.repoPaths);
+        const space = await spaces.create(
+          req.params.name,
+          req.params.repoPaths,
+          req.params.profileId,
+        );
         if (first) threads.adopt(space.id);
         await spacesChanged();
         return space;
       }
       case "space.update": {
         const { spaceId, ...changes } = req.params;
+        knownProfile(changes.profileId);
         const space = await spaces.update(spaceId, changes);
         await spacesChanged();
         return space;

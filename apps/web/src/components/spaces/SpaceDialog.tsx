@@ -1,4 +1,4 @@
-import type { RepoInfo, Space } from "@nok/contracts";
+import type { Profile, RepoInfo, Space } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import {
   Dialog,
@@ -9,6 +9,7 @@ import {
 } from "@nok/ui/components/dialog";
 import { Input } from "@nok/ui/components/input";
 import { NoticeRow } from "@nok/ui/components/notice-row";
+import { Toggle } from "@nok/ui/components/toggle";
 import { Plus, X } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { RepoLine } from "./RepoLine";
@@ -19,7 +20,11 @@ export interface SpaceDialogProps {
   space?: Space;
   inspectRepo: (path: string) => Promise<RepoInfo>;
   suggestRepos: () => Promise<RepoInfo[]>;
-  onSave: (name: string, repoPaths: string[]) => Promise<unknown>;
+  /** Shown as a choice only when there's more than one. */
+  profiles?: Profile[];
+  /** Where a new space goes. */
+  defaultProfileId?: string;
+  onSave: (name: string, repoPaths: string[], profileId?: string) => Promise<unknown>;
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -30,6 +35,8 @@ export function SpaceDialog({
   space,
   inspectRepo,
   suggestRepos,
+  profiles = [],
+  defaultProfileId,
   onSave,
 }: SpaceDialogProps) {
   const nameId = useId();
@@ -43,6 +50,7 @@ export function SpaceDialog({
   const [suggestions, setSuggestions] = useState<RepoInfo[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [profileId, setProfileId] = useState<string | undefined>(undefined);
 
   // The callback changes identity on every daemon update; only opening should reset the form.
   const suggest = useRef(suggestRepos);
@@ -57,9 +65,10 @@ export function SpaceDialog({
     setPath("");
     setPathError(null);
     setSaveError(null);
+    setProfileId(space?.profileId ?? defaultProfileId);
     setSuggestions(null);
     suggest.current().then(setSuggestions, () => setSuggestions([]));
-  }, [open, space]);
+  }, [open, space, defaultProfileId]);
 
   const add = (repo: RepoInfo) => {
     if (repos.some((r) => r.path === repo.path)) return;
@@ -97,6 +106,7 @@ export function SpaceDialog({
     onSave(
       name.trim(),
       repos.map((r) => r.path),
+      profileId,
     )
       .then(
         () => onOpenChange(false),
@@ -128,6 +138,23 @@ export function SpaceDialog({
               }}
             />
           </div>
+
+          {profiles.length > 1 && (
+            <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+              <legend className="pb-1.5 text-xs font-semibold text-fg-2">Profile</legend>
+              <div className="flex flex-wrap gap-1">
+                {profiles.map((p) => (
+                  <Toggle
+                    key={p.id}
+                    pressed={profileId === p.id}
+                    onPressedChange={() => setProfileId(p.id)}
+                  >
+                    {p.name}
+                  </Toggle>
+                ))}
+              </div>
+            </fieldset>
+          )}
 
           <section aria-label="Repos in this space" className="flex flex-col gap-1.5">
             <span className="text-xs font-semibold text-fg-2">Repos</span>

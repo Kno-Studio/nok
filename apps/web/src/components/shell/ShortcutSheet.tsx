@@ -3,7 +3,7 @@ import { Kbd } from "@nok/ui/components/kbd";
 import { keyLabels, SHORTCUTS } from "@/shortcuts/registry";
 import { ui, useUi } from "@/state/ui";
 
-const GROUPS = ["General", "Thread", "Panes"] as const;
+const GROUPS = ["General", "Thread", "Panes", "Profiles"] as const;
 
 /** ⌘/: every shortcut from the registry, so the sheet can't list one that doesn't work. */
 export function ShortcutSheet() {

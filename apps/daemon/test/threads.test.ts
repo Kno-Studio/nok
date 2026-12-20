@@ -39,6 +39,7 @@ describe("thread manager", () => {
       "thread_workspace",
       "thread_agent",
       "thread_model",
+      "thread_permission",
       "thread_status",
       "message",
       "session_started",
@@ -50,8 +51,9 @@ describe("thread manager", () => {
     expect(published[1]).toMatchObject({ threadId, mode: "local", repos: [] });
     expect(published[2]).toMatchObject({ threadId, agent: "claude", from: null });
     expect(published[3]).toMatchObject({ threadId, model: "default" });
-    expect(published[4]).toMatchObject({ threadId, status: "running" });
-    expect(published[5]).toMatchObject({ event: { role: "user", text: "fix it" } });
+    expect(published[4]).toMatchObject({ threadId, mode: "supervised" });
+    expect(published[5]).toMatchObject({ threadId, status: "running" });
+    expect(published[6]).toMatchObject({ event: { role: "user", text: "fix it" } });
     expect(published.at(-1)).toMatchObject({ status: "idle", turnStartedAt: null });
   });
 

@@ -15,7 +15,7 @@ interface TranscriptProps {
   items: TranscriptItem[];
   plan?: PlanStep[] | null;
   repos?: RepoScope;
-  onAnswer: (approvalId: string, decision: ApprovalDecision) => void;
+  onAnswer: (approvalId: string, decision: ApprovalDecision, always?: boolean) => void;
 }
 
 /** The thread column: fixed max width, left-aligned so it never jumps when panes open. */

@@ -1,10 +1,28 @@
 import type { RpcMethod, Space, TerminalPush, ThreadPush } from "@nok/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { DaemonClientOptions } from "./daemon-client.ts";
-import { activeSpace, createSession, newThreadMode } from "./session.ts";
+import {
+  activeSpace,
+  createSession,
+  newThreadMode,
+  newThreadPermission,
+  profileSpaces,
+} from "./session.ts";
 
-const space = (id: string): Space =>
-  ({ id, name: id, repos: [], createdAt: 0 }) as unknown as Space;
+const space = (id: string, profileId = "pr_personal", trusted = false): Space => ({
+  id,
+  name: id,
+  profileId,
+  repos: [{ path: `/r/${id}`, name: id, branch: "main", trusted }],
+});
+
+const profile = (id: string, agent: "claude" | "codex" = "claude") => ({
+  id,
+  name: id,
+  git: null,
+  agent,
+  memoryPath: `/home/nok/.nok/profiles/${id}/MEMORY.md`,
+});
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const map = new Map(Object.entries(initial));
@@ -102,6 +120,7 @@ describe("createSession", () => {
       mode: "local",
       model: "opus",
       agent: "claude",
+      permission: "supervised",
       resume: undefined,
     });
     expect(session.getState().activeThreadId).toBe("t9");
@@ -184,6 +203,73 @@ describe("continueWith", () => {
     expect(calls).toEqual([
       { method: "thread.model", params: { threadId: "t1", model: "default", agent: "codex" } },
       { method: "thread.send", params: { threadId: "t1", prompt: "Continue." } },
+    ]);
+  });
+
+  it("shows the active profile's spaces and starts on its preferred agent", async () => {
+    const storage = memoryStorage();
+    const daemon = fakeDaemon({
+      "spaces.list": { spaces: [space("a"), space("w", "pr_work")] },
+      "profiles.list": { profiles: [profile("pr_personal"), profile("pr_work", "codex")] },
+    });
+    const session = createSession({ url: "ws://x", storage, connect: daemon.connect });
+    daemon.open();
+    await flush();
+    expect(profileSpaces(session.getState()).map((s) => s.id)).toEqual(["a"]);
+    session.selectProfile("pr_work");
+    const state = session.getState();
+    expect(activeSpace(state)?.id).toBe("w");
+    expect(state.newThreadAgent).toBe("codex");
+    expect(state.newThreadModel).toBe("default");
+    expect(storage.map.get("nok.activeProfile")).toBe("pr_work");
+  });
+
+  it("starts threads in the chosen mode, but Full access only in a trusted space", async () => {
+    const daemon = fakeDaemon({
+      "spaces.list": { spaces: [space("a"), space("t", "pr_personal", true)] },
+      "thread.start": { threadId: "t1" },
+    });
+    const storage = memoryStorage();
+    const session = createSession({ url: "ws://x", storage, connect: daemon.connect });
+    daemon.open();
+    await flush();
+    session.setPermission("full_access");
+    expect(storage.map.get("nok.permission")).toBe("full_access");
+    expect(newThreadPermission(session.getState())).toBe("supervised");
+    session.selectSpace("t");
+    expect(newThreadPermission(session.getState())).toBe("full_access");
+    session.startThread("go");
+    await flush();
+    expect(daemon.calls.find((c) => c.method === "thread.start")?.params).toMatchObject({
+      spaceId: "t",
+      permission: "full_access",
+    });
+  });
+
+  it("answers an approval with Always allow, and approves a plan", async () => {
+    const daemon = fakeDaemon({
+      "spaces.list": { spaces: [space("a")] },
+      "thread.approve": { ok: true },
+      "thread.approvePlan": { ok: true },
+      "thread.changes": { repos: [] },
+    });
+    const session = createSession({
+      url: "ws://x",
+      storage: memoryStorage(),
+      connect: daemon.connect,
+    });
+    daemon.open();
+    await flush();
+    session.openThread("t1");
+    session.answerApproval("ap_1", "allow", true);
+    session.approvePlan("auto_edit");
+    await flush();
+    expect(daemon.calls.filter((c) => c.method.startsWith("thread.ap"))).toEqual([
+      {
+        method: "thread.approve",
+        params: { threadId: "t1", approvalId: "ap_1", decision: "allow", always: true },
+      },
+      { method: "thread.approvePlan", params: { threadId: "t1", mode: "auto_edit" } },
     ]);
   });
 });

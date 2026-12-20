@@ -9,3 +9,7 @@ export function nokHome(home: string = homedir()): string {
 export function globalMemoryPath(home?: string): string {
   return join(nokHome(home), "memory", "GLOBAL.md");
 }
+
+export function profileMemoryPath(profileId: string, home?: string): string {
+  return join(nokHome(home), "profiles", profileId, "MEMORY.md");
+}
