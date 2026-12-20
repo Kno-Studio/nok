@@ -1,7 +1,5 @@
 import type { ShortcutId } from "./shortcuts.ts";
 
-export type Editor = "system" | "vscode" | "cursor" | "zed";
-
 export interface SystemNotice {
   title: string;
   body?: string;
@@ -11,12 +9,11 @@ export interface SystemNotice {
 
 /**
  * What the desktop app's preload puts on `window.nok`. Absent in a browser tab, so every
- * caller checks for it first.
+ * caller checks for it first. Opening files in an editor is the daemon's `editor.open`.
  */
 export interface DesktopBridge {
   daemon: { url: string; token: string };
   app: { version: string; electron: string; platform: string };
-  openInEditor(path: string, line?: number, editor?: Editor): Promise<void>;
   revealInFinder(path: string): Promise<void>;
   notify(notice: SystemNotice): void;
   openExternal(url: string): Promise<void>;
