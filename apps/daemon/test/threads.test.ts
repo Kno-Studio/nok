@@ -37,6 +37,7 @@ describe("thread manager", () => {
     expect(published.map((m) => (m.kind === "event" ? m.event.type : m.kind))).toEqual([
       "thread_space",
       "thread_workspace",
+      "thread_agent",
       "thread_model",
       "thread_status",
       "message",
@@ -47,9 +48,10 @@ describe("thread manager", () => {
     ]);
     expect(published[0]).toMatchObject({ threadId, spaceId: "sp_1" });
     expect(published[1]).toMatchObject({ threadId, mode: "local", repos: [] });
-    expect(published[2]).toMatchObject({ threadId, model: "default" });
-    expect(published[3]).toMatchObject({ threadId, status: "running" });
-    expect(published[4]).toMatchObject({ event: { role: "user", text: "fix it" } });
+    expect(published[2]).toMatchObject({ threadId, agent: "claude", from: null });
+    expect(published[3]).toMatchObject({ threadId, model: "default" });
+    expect(published[4]).toMatchObject({ threadId, status: "running" });
+    expect(published[5]).toMatchObject({ event: { role: "user", text: "fix it" } });
     expect(published.at(-1)).toMatchObject({ status: "idle", turnStartedAt: null });
   });
 

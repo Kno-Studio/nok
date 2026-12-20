@@ -1,17 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { join, relative } from "node:path";
-import type {
-  AgentEvent,
-  Approval,
-  ApprovalDecision,
-  Commit,
-  RepoChanges,
-  Resume,
-  ThreadMode,
-  ThreadPush,
-  ThreadRepo,
-  ThreadStatus,
-  UnsequencedPush,
+import {
+  AGENT_NAMES,
+  type AgentEvent,
+  type AgentId,
+  type Approval,
+  type ApprovalDecision,
+  type Commit,
+  type PlanStep,
+  type RepoChanges,
+  type Resume,
+  type ThreadMode,
+  type ThreadPush,
+  type ThreadRepo,
+  type ThreadStatus,
+  type UnsequencedPush,
 } from "@nok/contracts";
 import type {
   ApprovalRequest,
@@ -25,6 +28,7 @@ import { addWorktree, branchName } from "../git/worktree.ts";
 import type { RepoRef } from "../mcp/types.ts";
 import { nokHome } from "../paths.ts";
 import { rpcError } from "../rpc-error.ts";
+import { buildHandoff, type HandoffMessage, remember, withHandoff } from "./handoff.ts";
 
 type ResolvedBy = "user" | "stopped" | "ended";
 
@@ -50,11 +54,19 @@ interface Thread {
   /** Serialises change reads so pushes arrive in order. */
   changesRun: Promise<unknown>;
   resumeCwd?: string;
+  agent: AgentId;
+  /** Set after a switch: the next turn starts a new session, seeded with a handoff. */
+  handoffFrom?: AgentId;
+  parked?: { agent: AgentId; sessionId?: string; resumeCwd?: string };
+  messages: HandoffMessage[];
+  plan: PlanStep[] | null;
   schedule?: { at: number; prompt: string; timer: ReturnType<typeof setTimeout> };
 }
 
 export interface ThreadManagerOptions {
-  runTurn: RunTurn;
+  /** Runs turns for any agent without its own entry in `adapters`. */
+  runTurn?: RunTurn;
+  adapters?: Partial<Record<AgentId, RunTurn>>;
   publish: (msg: UnsequencedPush) => void;
   reposFor?: (spaceId: string) => RepoRef[];
   readMemory?: () => string | undefined;
@@ -75,6 +87,7 @@ const DENY_MESSAGES: Record<ResolvedBy, string> = {
 
 export function createThreadManager({
   runTurn,
+  adapters = {},
   publish,
   readMemory = () => undefined,
   reposFor = () => [],
@@ -157,7 +170,10 @@ export function createThreadManager({
 
   function assertIdle(thread: Thread) {
     if (thread.controller) {
-      throw rpcError("busy", "Claude is still working. Stop it or wait for it to finish.");
+      throw rpcError(
+        "busy",
+        `${AGENT_NAMES[thread.agent]} is still working. Stop it or wait for it to finish.`,
+      );
     }
   }
 
@@ -213,13 +229,21 @@ export function createThreadManager({
       text: prompt,
     });
 
+    thread.messages = remember(thread.messages, {
+      role: "user",
+      agent: thread.agent,
+      text: prompt,
+    });
+
     let reason: "completed" | "interrupted" | "failed" = "failed";
     let limited = false;
     try {
       const space = thread.spaceId ? reposFor(thread.spaceId) : [];
       const repos = sessionRepoFirst(await prepareRepos(thread, space), thread.resumeCwd);
-      for await (const event of runTurn({
-        prompt,
+      const run = adapters[thread.agent] ?? runTurn;
+      if (!run) throw new Error(`${AGENT_NAMES[thread.agent]} isn't available in this daemon.`);
+      for await (const event of run({
+        prompt: handoffPrompt(thread, prompt),
         repos: repos.map((r) => ({ name: r.name, path: r.path })),
         resumeSessionId: thread.sessionId,
         model: thread.model,
@@ -227,7 +251,16 @@ export function createThreadManager({
         signal: controller.signal,
         requestApproval: (request) => requestApproval(thread, request),
       })) {
-        if (event.type === "session_started") thread.sessionId = event.sessionId;
+        if (event.type === "session_started") sessionStarted(thread, event.sessionId);
+        if (event.type === "message" && event.role === "assistant") {
+          const text = event.text;
+          thread.messages = remember(thread.messages, {
+            role: "assistant",
+            agent: thread.agent,
+            text,
+          });
+        }
+        if (event.type === "plan") thread.plan = event.steps;
         if (event.type === "done") reason = event.reason;
         if (event.type === "rate_limit") limited = event.status === "limited";
         // The limit notice already says why the turn stopped.
@@ -254,6 +287,50 @@ export function createThreadManager({
         limited && reason !== "interrupted" ? "paused" : reason === "failed" ? "failed" : "idle",
       );
     }
+  }
+
+  /** The first turn after a switch carries the handoff; the transcript shows only the prompt. */
+  function handoffPrompt(thread: Thread, prompt: string): string {
+    if (!thread.handoffFrom) return prompt;
+    // Without this turn's own message: it follows the handoff.
+    const messages = thread.messages.slice(0, -1);
+    return withHandoff(
+      buildHandoff({
+        from: thread.handoffFrom,
+        to: thread.agent,
+        messages,
+        plan: thread.plan,
+        files: [...thread.edited],
+        repos: thread.repos.map((r) => ({ name: r.name, path: r.path })),
+      }),
+      prompt,
+    );
+  }
+
+  /**
+   * The old session is parked, and a new one starts on the next turn. Switching back before
+   * that turn picks the parked session up again, with no handoff.
+   */
+  function switchAgent(thread: Thread, agent: AgentId, from: AgentId | null) {
+    thread.agent = agent;
+    if (from === null) return;
+    if (thread.parked?.agent === agent) {
+      thread.sessionId = thread.parked.sessionId;
+      thread.resumeCwd = thread.parked.resumeCwd;
+      thread.parked = undefined;
+      thread.handoffFrom = undefined;
+      return;
+    }
+    thread.parked ??= { agent: from, sessionId: thread.sessionId, resumeCwd: thread.resumeCwd };
+    thread.sessionId = undefined;
+    thread.resumeCwd = undefined;
+    thread.handoffFrom = thread.messages.length > 0 ? thread.parked.agent : undefined;
+  }
+
+  function sessionStarted(thread: Thread, sessionId: string) {
+    thread.sessionId = sessionId;
+    thread.handoffFrom = undefined;
+    thread.parked = undefined;
   }
 
   function clearSchedule(thread: Thread) {
@@ -304,6 +381,9 @@ export function createThreadManager({
           repos: [],
           edited: new Set(),
           changesRun: Promise.resolve(),
+          agent: "claude",
+          messages: [],
+          plan: null,
         };
         threads.set(thread.id, thread);
         open.set(thread.id, new Set());
@@ -330,15 +410,21 @@ export function createThreadManager({
         open.delete(thread.id);
       } else if (push.kind === "thread_model") {
         thread.model = push.model;
+      } else if (push.kind === "thread_agent") {
+        switchAgent(thread, push.agent, push.from);
       } else if (push.kind === "thread_workspace") {
         thread.mode = push.mode;
         thread.repos = push.repos;
       } else if (push.kind === "event" && push.event.type === "session_started") {
-        thread.sessionId = push.event.sessionId;
+        sessionStarted(thread, push.event.sessionId);
+      } else if (push.kind === "event" && push.event.type === "plan") {
+        thread.plan = push.event.steps;
       } else if (push.kind === "event" && push.event.type === "file_edit") {
         thread.edited.add(push.event.path);
-      } else if (push.kind === "event" && push.event.type === "message" && !thread.title) {
-        thread.title = firstLine(push.event.text);
+      } else if (push.kind === "event" && push.event.type === "message") {
+        const { role, text } = push.event;
+        if (!thread.title) thread.title = firstLine(text);
+        thread.messages = remember(thread.messages, { role, agent: thread.agent, text });
       } else if (push.kind === "approval_requested") {
         ids.add(push.approval.id);
       } else if (push.kind === "approval_resolved") {
@@ -400,6 +486,7 @@ export function createThreadManager({
       mode: ThreadMode = "local",
       model = "default",
       resume?: Resume,
+      agent: AgentId = "claude",
     ): string {
       const thread: Thread = {
         id: `th_${newId()}`,
@@ -417,17 +504,28 @@ export function createThreadManager({
         repos: [],
         edited: new Set(),
         changesRun: Promise.resolve(),
+        // Resumed sessions come from Claude Code's history.
+        agent: resume ? "claude" : agent,
+        messages: [],
+        plan: null,
       };
       threads.set(thread.id, thread);
       publish({ kind: "thread_space", threadId: thread.id, spaceId });
       if (resume) publish({ kind: "thread_resumed", threadId: thread.id, ...resume });
       publish({ kind: "thread_workspace", threadId: thread.id, mode: thread.mode, repos: [] });
+      publish({ kind: "thread_agent", threadId: thread.id, agent: thread.agent, from: null });
       publish({ kind: "thread_model", threadId: thread.id, model });
       void runInThread(thread, prompt);
       return thread.id;
     },
-    setModel(threadId: string, model: string): void {
+    /** A new agent takes over on the next turn; the running turn, if any, finishes first. */
+    setModel(threadId: string, model: string, agent?: AgentId): void {
       const thread = get(threadId);
+      if (agent && agent !== thread.agent) {
+        const from = thread.agent;
+        switchAgent(thread, agent, from);
+        publish({ kind: "thread_agent", threadId, agent, from });
+      }
       if (thread.model === model) return;
       thread.model = model;
       publish({ kind: "thread_model", threadId, model });
