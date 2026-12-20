@@ -36,7 +36,7 @@ function DropdownMenuContent({
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            "z-50 max-h-(--available-height) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-row bg-surface p-1 text-sm text-fg-strong shadow-float duration-150 outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0",
+            "z-50 max-h-(--available-height) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-row bg-raised p-1 text-sm text-fg shadow-float duration-150 outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0",
             className,
           )}
           {...props}
@@ -61,7 +61,7 @@ function DropdownMenuLabel({
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
       data-inset={inset}
-      className={cn("px-2.5 py-1 text-meta text-fg-subtle data-inset:pl-7", className)}
+      className={cn("px-2.5 py-1 text-xs text-fg-3 data-inset:pl-7", className)}
       {...props}
     />
   );
@@ -79,7 +79,7 @@ function DropdownMenuItem({
       data-slot="dropdown-menu-item"
       data-inset={inset}
       className={cn(
-        "group/dropdown-menu-item relative flex h-7.5 cursor-default items-center gap-2 rounded-control px-2.5 text-sm outline-hidden select-none data-highlighted:bg-hover data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-fg-muted [&_svg:not([class*='size-'])]:size-3.5",
+        "group/dropdown-menu-item relative flex h-row cursor-default items-center gap-2 rounded-control px-2.5 text-sm outline-hidden select-none data-highlighted:bg-hover data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-fg-3 [&_svg:not([class*='size-'])]:size-3.5",
         className,
       )}
       {...props}
@@ -104,7 +104,7 @@ function DropdownMenuSubTrigger({
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "flex h-7.5 cursor-default items-center gap-2 rounded-control px-2.5 text-sm outline-hidden select-none data-highlighted:bg-hover data-inset:pl-7 data-popup-open:bg-hover data-open:bg-hover [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        "flex h-row cursor-default items-center gap-2 rounded-control px-2.5 text-sm outline-hidden select-none data-highlighted:bg-hover data-inset:pl-7 data-popup-open:bg-hover data-open:bg-hover [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
         className,
       )}
       {...props}
@@ -150,7 +150,7 @@ function DropdownMenuCheckboxItem({
       data-slot="dropdown-menu-checkbox-item"
       data-inset={inset}
       className={cn(
-        "relative flex h-7.5 cursor-default items-center gap-2 rounded-control pr-8 pl-2.5 text-sm outline-hidden select-none data-highlighted:bg-hover data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        "relative flex h-row cursor-default items-center gap-2 rounded-control pr-8 pl-2.5 text-sm outline-hidden select-none data-highlighted:bg-hover data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
         className,
       )}
       checked={checked}
@@ -186,7 +186,7 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       className={cn(
-        "relative flex h-7.5 cursor-default items-center gap-2 rounded-control pr-8 pl-2.5 text-sm outline-hidden select-none data-highlighted:bg-hover data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        "relative flex h-row cursor-default items-center gap-2 rounded-control pr-8 pl-2.5 text-sm outline-hidden select-none data-highlighted:bg-hover data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
         className,
       )}
       {...props}
@@ -218,7 +218,7 @@ function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"spa
   return (
     <span
       data-slot="dropdown-menu-shortcut"
-      className={cn("ml-auto font-mono text-kbd text-fg-subtle", className)}
+      className={cn("ml-auto font-mono text-xs text-fg-3", className)}
       {...props}
     />
   );

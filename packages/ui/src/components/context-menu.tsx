@@ -38,7 +38,7 @@ function ContextMenuContent({
         <ContextMenuPrimitive.Popup
           data-slot="context-menu-content"
           className={cn(
-            "z-50 max-h-(--available-height) min-w-40 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-row bg-surface p-1 text-sm text-fg-strong shadow-float duration-150 outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+            "z-50 max-h-(--available-height) min-w-40 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-row bg-raised p-1 text-sm text-fg shadow-float duration-150 outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
             className,
           )}
           {...props}
@@ -53,7 +53,7 @@ function ContextMenuItem({ className, ...props }: ContextMenuPrimitive.Item.Prop
     <ContextMenuPrimitive.Item
       data-slot="context-menu-item"
       className={cn(
-        "relative flex h-7.5 cursor-default items-center gap-2 rounded-control px-2.5 text-sm outline-hidden select-none data-highlighted:bg-hover data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-fg-muted [&_svg:not([class*='size-'])]:size-3.5",
+        "relative flex h-row cursor-default items-center gap-2 rounded-control px-2.5 text-sm outline-hidden select-none data-highlighted:bg-hover data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-fg-3 [&_svg:not([class*='size-'])]:size-3.5",
         className,
       )}
       {...props}

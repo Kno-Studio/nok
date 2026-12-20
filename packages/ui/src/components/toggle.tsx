@@ -3,15 +3,15 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
 const toggleVariants = cva(
-  "group/toggle inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-fg-muted transition-colors duration-150 outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-ink disabled:pointer-events-none disabled:opacity-40 aria-pressed:bg-hover aria-pressed:text-ink data-pressed:bg-hover data-pressed:text-ink [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.25",
+  "group/toggle inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-fg-3 transition-colors duration-150 outline-none hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-ink disabled:pointer-events-none disabled:opacity-40 aria-pressed:bg-hover aria-pressed:text-ink data-pressed:bg-hover data-pressed:text-ink [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
   {
     variants: {
       variant: {
         default: "bg-transparent",
       },
       size: {
-        default: "h-7 rounded-control px-2.5 text-xs",
-        chip: "-mx-1.5 h-7 rounded-control px-1.5 text-note",
+        default: "h-control rounded-control px-2 text-xs",
+        chip: "h-row rounded-control px-1 text-sm",
       },
     },
     defaultVariants: {
