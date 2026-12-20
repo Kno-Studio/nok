@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { contrast } from "./color.ts";
+import { contrast, oklch, toHex } from "./color.ts";
 import { renderThemeCss, renderTokensCss } from "./css.ts";
 import { palettes, type ThemeName } from "./palette.ts";
 import { type } from "./scale.ts";
+import { terminalAnsi, terminalTheme } from "./terminal.ts";
 
 const read = (name: string) => readFileSync(new URL(`../css/${name}`, import.meta.url), "utf8");
 const themes: ThemeName[] = ["light", "dark"];
@@ -46,5 +47,25 @@ describe.each(themes)("%s contrast", (theme) => {
 
   it("keeps ink and on-ink apart for solid buttons", () => {
     expect(contrast(p.ink, p["on-ink"])).toBeGreaterThanOrEqual(7);
+  });
+});
+
+describe("toHex and terminalTheme", () => {
+  it("converts black, white and a grey", () => {
+    expect(toHex(oklch(0, 0, 0))).toBe("#000000");
+    expect(toHex(oklch(1, 0, 0))).toBe("#ffffff");
+  });
+
+  it("gives xterm hex colours that match the palette", () => {
+    for (const theme of themes) {
+      const t = terminalTheme(theme);
+      expect(t.background).toBe(toHex(palettes[theme].raised));
+      for (const v of Object.values(t)) expect(v).toMatch(/^#[0-9a-f]{6}$/);
+      expect(Object.keys(t)).toContain("brightMagenta");
+      const ansi = terminalAnsi(theme);
+      for (const name of ["black", "white", "brightBlack", "brightWhite"] as const) {
+        expect(contrast(ansi[name], ansi.background)).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 });

@@ -1,5 +1,8 @@
 import type { ChangedFile, RepoChanges, ThreadMode } from "@nok/contracts";
+import { Button } from "@nok/ui/components/button";
 import { cn } from "@nok/ui/lib/utils";
+import { FileSearch } from "lucide-react";
+import { showFile } from "@/state/ui";
 import { FilePatch } from "./FilePatch";
 
 const STATUS_LETTER: Record<ChangedFile["status"], string> = {
@@ -75,6 +78,17 @@ export function ChangeList({ repos, mode }: ChangeListProps) {
                 {label(repo.name, file.path)}
               </span>
               <Counts file={file} />
+              {file.status !== "deleted" && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Show ${file.path}`}
+                  title="Show file"
+                  onClick={() => showFile({ repo: repo.name, path: file.path })}
+                >
+                  <FileSearch className="size-3.5" strokeWidth={1.75} />
+                </Button>
+              )}
             </div>
             {file.patch ? (
               <div className="px-3">

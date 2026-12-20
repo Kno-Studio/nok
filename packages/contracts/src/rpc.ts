@@ -3,7 +3,7 @@ import { agentMethods } from "./methods/agents.ts";
 import { fileMethods } from "./methods/files.ts";
 import { spaceMethods } from "./methods/spaces.ts";
 import { systemMethods } from "./methods/system.ts";
-import { terminalMethods } from "./methods/terminal.ts";
+import { TerminalPush, terminalMethods } from "./methods/terminal.ts";
 import { threadMethods } from "./methods/threads.ts";
 import { ThreadPush } from "./pushes.ts";
 import { Space } from "./spaces.ts";
@@ -50,6 +50,7 @@ export const ServerMessage = z.discriminatedUnion("kind", [
     error: z.object({ code: RpcErrorCode, message: z.string() }),
   }),
   ...ThreadPush.options,
+  ...TerminalPush.options,
   z.object({ kind: z.literal("spaces_changed"), spaces: z.array(Space) }),
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;

@@ -7,8 +7,10 @@ import { createHandler } from "../src/handlers.ts";
 import { createHub } from "../src/hub.ts";
 import { createPushLog } from "../src/orchestrator/push-log.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
+import { createTerminals } from "../src/pty/terminals.ts";
 import { type DaemonServer, startServer } from "../src/server.ts";
 import { createSpaceStore } from "../src/spaces/store.ts";
+import { fakeSpawner } from "./helpers/fake-pty.ts";
 
 let server: DaemonServer;
 
@@ -32,6 +34,7 @@ beforeEach(async () => {
     threads,
     spaces,
     log,
+    terminals: createTerminals({ spawn: fakeSpawner().spawn, broadcast: hub.broadcast }),
     agentStatus: async () => ({
       installed: true,
       version: "1.0.0",

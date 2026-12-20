@@ -1,4 +1,4 @@
-import type { RpcMethod, Space, ThreadPush } from "@nok/contracts";
+import type { RpcMethod, Space, TerminalPush, ThreadPush } from "@nok/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { DaemonClientOptions } from "./daemon-client.ts";
 import { activeSpace, createSession, newThreadMode } from "./session.ts";
@@ -38,6 +38,7 @@ function fakeDaemon(answers: Partial<Record<RpcMethod, unknown>>) {
       options?.onConnect?.(client as never);
     },
     push: (msg: ThreadPush) => options?.onPush(msg),
+    terminal: (msg: TerminalPush) => options?.onTerminal?.(msg),
   };
 }
 
@@ -134,5 +135,24 @@ describe("openThread", () => {
     session.openThread("t1");
     expect(activeSpace(session.getState())?.id).toBe("b");
     expect(storage.map.get("nok.activeSpace")).toBe("b");
+  });
+});
+
+describe("onTerminal", () => {
+  it("streams terminal output to listeners without touching state", () => {
+    const daemon = fakeDaemon({});
+    const session = createSession({
+      url: "ws://x",
+      storage: memoryStorage(),
+      connect: daemon.connect,
+    });
+    const before = session.getState();
+    const seen: TerminalPush[] = [];
+    const off = session.onTerminal((m) => seen.push(m));
+    daemon.terminal({ kind: "terminal_output", terminalId: "x", data: "hi" });
+    off();
+    daemon.terminal({ kind: "terminal_exit", terminalId: "x", exitCode: 0 });
+    expect(seen).toEqual([{ kind: "terminal_output", terminalId: "x", data: "hi" }]);
+    expect(session.getState()).toBe(before);
   });
 });

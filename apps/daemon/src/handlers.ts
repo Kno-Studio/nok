@@ -6,13 +6,15 @@ import {
   type RepoInfo,
   type ServerMessage,
 } from "@nok/contracts";
+import { workRoots } from "./files/roots.ts";
 import type { PushLog } from "./orchestrator/push-log.ts";
 import type { ThreadManager } from "./orchestrator/threads.ts";
+import type { Terminals } from "./pty/terminals.ts";
 import { listRepoFiles } from "./spaces/files.ts";
 import { inspectRepo } from "./spaces/git.ts";
-import { labelRepos } from "./spaces/labels.ts";
 import type { SpaceStore } from "./spaces/store.ts";
 import { DAEMON_VERSION } from "./version.ts";
+import { createWorkbench } from "./workbench.ts";
 
 export interface HandlerDeps {
   threads: ThreadManager;
@@ -24,6 +26,7 @@ export interface HandlerDeps {
     sessions: () => Promise<AgentSession[]>;
   };
   log: PushLog;
+  terminals: Terminals;
   broadcast: (msg: ServerMessage) => void;
 }
 
@@ -34,8 +37,10 @@ export function createHandler({
   suggestRepos,
   history = { summary: async () => ({ sessions: 0, projects: 0 }), sessions: async () => [] },
   log,
+  terminals,
   broadcast,
 }: HandlerDeps) {
+  const workbench = createWorkbench({ terminals, spaces, threads });
   const spacesChanged = async () =>
     broadcast({ kind: "spaces_changed", spaces: await spaces.list() });
 
@@ -88,7 +93,9 @@ export function createHandler({
         return { sessions: sessions.slice(0, 8) };
       }
       case "repo.files":
-        return listRepoFiles(labelRepos(spaces.repoPaths(req.params.spaceId)));
+        return listRepoFiles(
+          workRoots({ spaces, threads }, req.params.spaceId, req.params.threadId),
+        );
       case "thread.discard":
         await threads.discard(req.params.threadId);
         return { ok: true };
@@ -126,6 +133,16 @@ export function createHandler({
         return { repos: await suggestRepos() };
       case "repo.inspect":
         return inspectRepo(req.params.path);
+      case "terminal.open":
+      case "terminal.list":
+      case "terminal.attach":
+      case "terminal.input":
+      case "terminal.resize":
+      case "terminal.close":
+      case "repo.read":
+      case "editors.list":
+      case "editor.open":
+        return workbench(req);
     }
   };
 }

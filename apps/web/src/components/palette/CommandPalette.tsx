@@ -9,6 +9,7 @@ import {
   CommandShortcut,
 } from "@nok/ui/components/command";
 import {
+  FileSearch,
   Folder,
   Keyboard,
   MessageSquare,
@@ -16,11 +17,12 @@ import {
   PanelRight,
   Settings,
   SquarePen,
+  SquareTerminal,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { keyLabels, type ShortcutId, shortcut } from "@/shortcuts/registry";
 import { getSession, useNok } from "@/state/session";
-import { openSettings, ui, useUi } from "@/state/ui";
+import { findFile, openSettings, showWorkbench, ui, useUi } from "@/state/ui";
 
 function Item({
   icon,
@@ -96,6 +98,13 @@ export function CommandPalette() {
               keys="workbench"
               onSelect={() => ui.set({ workbenchOpen: !ui.get().workbenchOpen })}
             />
+            <Item
+              icon={<SquareTerminal />}
+              label="Terminal"
+              keys="terminal"
+              onSelect={() => showWorkbench("terminal")}
+            />
+            <Item icon={<FileSearch />} label="Go to file" keys="find-file" onSelect={findFile} />
             <Item
               icon={<Settings />}
               label="Settings"

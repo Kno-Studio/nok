@@ -1,0 +1,88 @@
+import "@xterm/xterm/css/xterm.css";
+import { fonts, terminalTheme } from "@nok/tokens";
+import { FitAddon } from "@xterm/addon-fit";
+import { WebLinksAddon } from "@xterm/addon-web-links";
+import { Terminal } from "@xterm/xterm";
+import { useEffect, useRef } from "react";
+import { useResolvedTheme } from "@/hooks/useResolvedTheme";
+import { getSession } from "@/state/session";
+
+const EXITED = "\r\n\x1b[2m[Process exited]\x1b[0m\r\n";
+
+/** One live shell. Remounting it reattaches and replays the daemon's recent output. */
+export function XtermView({ terminalId, exited }: { terminalId: string; exited: boolean }) {
+  const host = useRef<HTMLDivElement>(null);
+  const term = useRef<Terminal | null>(null);
+  const theme = useResolvedTheme();
+
+  // Theme changes are applied by the effect below, without recreating the terminal.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above.
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const session = getSession();
+    const t = new Terminal({
+      fontFamily: fonts.mono,
+      fontSize: 12,
+      lineHeight: 1.25,
+      cursorBlink: true,
+      scrollback: 5000,
+      allowProposedApi: false,
+      theme: terminalTheme(theme),
+    });
+    const fit = new FitAddon();
+    t.loadAddon(fit);
+    t.loadAddon(new WebLinksAddon((_, uri) => window.open(uri, "_blank", "noopener")));
+    t.open(el);
+    term.current = t;
+
+    // The socket is ordered and the daemon reads its buffer when it answers attach, so output
+    // that arrives before the answer is already in the buffer: drop it, then stream the rest.
+    let attached = false;
+    const off = session.onTerminal((msg) => {
+      if (!attached || msg.terminalId !== terminalId) return;
+      if (msg.kind === "terminal_output") t.write(msg.data);
+      else t.write(EXITED);
+    });
+    session.request("terminal.attach", { terminalId }).then(
+      ({ buffer }) => {
+        t.write(buffer);
+        if (exited) t.write(EXITED);
+        attached = true;
+      },
+      () => t.write(EXITED),
+    );
+
+    const input = t.onData((data) => {
+      session.request("terminal.input", { terminalId, data }).catch(() => {});
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const resize = new ResizeObserver(() => {
+      if (el.clientWidth === 0) return;
+      fit.fit();
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        session
+          .request("terminal.resize", { terminalId, cols: t.cols, rows: t.rows })
+          .catch(() => {});
+      }, 80);
+    });
+    resize.observe(el);
+    t.focus();
+
+    return () => {
+      clearTimeout(timer);
+      resize.disconnect();
+      input.dispose();
+      off();
+      t.dispose();
+      term.current = null;
+    };
+  }, [terminalId, exited]);
+
+  useEffect(() => {
+    if (term.current) term.current.options.theme = terminalTheme(theme);
+  }, [theme]);
+
+  return <div ref={host} className="h-full min-h-0 w-full px-2 pt-2" />;
+}

@@ -6,6 +6,7 @@ import {
   rpcMethods,
   ServerMessage,
   type Space,
+  type TerminalPush,
   type ThreadPush,
 } from "@nok/contracts";
 
@@ -20,6 +21,7 @@ export interface DaemonClientOptions {
   onStatus: (status: DaemonStatus) => void;
   onPush: (msg: ThreadPush) => void;
   onSpaces?: (spaces: Space[]) => void;
+  onTerminal?: (msg: TerminalPush) => void;
   onConnect?: (client: DaemonClient) => void;
   url: string;
 }
@@ -38,6 +40,7 @@ export function connectDaemon({
   onStatus,
   onPush,
   onSpaces,
+  onTerminal,
   onConnect,
   url,
 }: DaemonClientOptions): DaemonClient {
@@ -88,6 +91,10 @@ export function connectDaemon({
     const msg = parsed.data;
     if (msg.kind === "spaces_changed") {
       onSpaces?.(msg.spaces);
+      return;
+    }
+    if (msg.kind === "terminal_output" || msg.kind === "terminal_exit") {
+      onTerminal?.(msg);
       return;
     }
     if (msg.kind !== "result" && msg.kind !== "error") {

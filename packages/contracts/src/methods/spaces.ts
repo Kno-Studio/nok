@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { Ok, SpaceId } from "../common.ts";
+import { Ok, SpaceId, ThreadId } from "../common.ts";
 import { RepoInfo, RepoPaths, Space, SpaceName } from "../spaces.ts";
 import { RepoFile } from "../thread.ts";
 
 export const spaceMethods = {
+  /** With a threadId, lists the thread's worktrees, so files it created show up. */
   "repo.files": {
-    params: z.object({ spaceId: SpaceId }),
+    params: z.object({ spaceId: SpaceId, threadId: ThreadId.nullable().optional() }),
     result: z.object({ files: z.array(RepoFile), truncated: z.boolean() }),
   },
   "spaces.list": {

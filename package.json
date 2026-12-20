@@ -13,7 +13,8 @@
     "typecheck": "turbo run typecheck",
     "lint": "biome check . && node scripts/check-styles.mjs",
     "format": "biome check --write .",
-    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
+    "postinstall": "node scripts/fix-node-pty.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
