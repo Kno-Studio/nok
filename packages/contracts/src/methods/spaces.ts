@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Ok, SpaceId, ThreadId } from "../common.ts";
+import { ProfileId } from "../profiles.ts";
 import { RepoInfo, RepoPaths, Space, SpaceName } from "../spaces.ts";
 import { RepoFile } from "../thread.ts";
 
@@ -14,7 +15,7 @@ export const spaceMethods = {
     result: z.object({ spaces: z.array(Space) }),
   },
   "space.create": {
-    params: z.object({ name: SpaceName, repoPaths: RepoPaths }),
+    params: z.object({ name: SpaceName, repoPaths: RepoPaths, profileId: ProfileId.optional() }),
     result: Space,
   },
   "space.update": {
@@ -22,6 +23,7 @@ export const spaceMethods = {
       spaceId: SpaceId,
       name: SpaceName.optional(),
       repoPaths: RepoPaths.optional(),
+      profileId: ProfileId.optional(),
     }),
     result: Space,
   },

@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { agentMethods } from "./methods/agents.ts";
 import { fileMethods } from "./methods/files.ts";
+import { profileMethods } from "./methods/profiles.ts";
+import { ruleMethods } from "./methods/rules.ts";
 import { spaceMethods } from "./methods/spaces.ts";
 import { systemMethods } from "./methods/system.ts";
 import { TerminalPush, terminalMethods } from "./methods/terminal.ts";
 import { threadMethods } from "./methods/threads.ts";
+import { Profile } from "./profiles.ts";
 import { ThreadPush } from "./pushes.ts";
 import { Space } from "./spaces.ts";
 
@@ -16,6 +19,8 @@ export const rpcMethods = {
   ...spaceMethods,
   ...terminalMethods,
   ...fileMethods,
+  ...profileMethods,
+  ...ruleMethods,
 } as const;
 
 export type RpcMethod = keyof typeof rpcMethods;
@@ -52,5 +57,6 @@ export const ServerMessage = z.discriminatedUnion("kind", [
   ...ThreadPush.options,
   ...TerminalPush.options,
   z.object({ kind: z.literal("spaces_changed"), spaces: z.array(Space) }),
+  z.object({ kind: z.literal("profiles_changed"), profiles: z.array(Profile) }),
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;

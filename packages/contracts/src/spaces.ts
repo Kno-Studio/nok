@@ -7,10 +7,14 @@ export const RepoInfo = z.object({
 });
 export type RepoInfo = z.infer<typeof RepoInfo>;
 
+export const SpaceRepo = RepoInfo.extend({ trusted: z.boolean() });
+export type SpaceRepo = z.infer<typeof SpaceRepo>;
+
 export const Space = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  repos: z.array(RepoInfo),
+  profileId: z.string().min(1),
+  repos: z.array(SpaceRepo),
 });
 export type Space = z.infer<typeof Space>;
 

@@ -3,6 +3,7 @@ import { AgentId, ModelId, Resume } from "./agent.ts";
 import { Commit, RepoChanges, ThreadMode, ThreadRepo } from "./changes.ts";
 import { Seq, SpaceId, ThreadId } from "./common.ts";
 import { AgentEvent } from "./events.ts";
+import { PermissionMode } from "./permissions.ts";
 import { Approval, ApprovalDecision, ThreadStatus } from "./thread.ts";
 
 export const ThreadPush = z.discriminatedUnion("kind", [
@@ -24,6 +25,12 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     repos: z.array(ThreadRepo),
   }),
   z.object({ kind: z.literal("thread_model"), seq: Seq, threadId: ThreadId, model: ModelId }),
+  z.object({
+    kind: z.literal("thread_permission"),
+    seq: Seq,
+    threadId: ThreadId,
+    mode: PermissionMode,
+  }),
   /** The agent that runs the next turn. `from` is null when the thread starts. */
   z.object({
     kind: z.literal("thread_agent"),
