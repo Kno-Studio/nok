@@ -43,7 +43,7 @@ async function start() {
     port: 0,
     token,
     origins: [APP_ORIGIN],
-    claudeCommand: process.env.NOK_CLAUDE_COMMAND,
+    commands: { claude: process.env.NOK_CLAUDE_COMMAND, codex: process.env.NOK_CODEX_COMMAND },
     worktreesDir: process.env.NOK_WORKTREES_DIR,
     native: { sqlite: paths.sqlite, migrations: paths.migrations, ripgrep: paths.ripgrep },
     log: createLogger({ name: "daemon.log" }),
