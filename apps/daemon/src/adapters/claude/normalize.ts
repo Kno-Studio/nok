@@ -39,9 +39,26 @@ function truncate(text: string): string {
  * Turns Claude Code stream-json lines into Nok's normalised events. One normaliser per turn.
  * Claude-specific shapes end here; the orchestrator only ever sees AgentEvent.
  */
+/** Claude's file-editing tools and where each names its file. */
+const EDIT_TOOLS: Record<string, string> = {
+  Edit: "file_path",
+  MultiEdit: "file_path",
+  Write: "file_path",
+  NotebookEdit: "notebook_path",
+};
+
+function editedPath(tool: string, input: unknown): string | undefined {
+  const key = EDIT_TOOLS[tool];
+  if (!key || typeof input !== "object" || input === null) return undefined;
+  const value = (input as Record<string, unknown>)[key];
+  return typeof value === "string" && value ? value : undefined;
+}
+
 export function createClaudeNormalizer() {
   const stats: NormalizerStats = { ignored: 0, invalid: 0 };
   const denied = new Set<string>();
+  /** Edit tool calls still running → the file they change. */
+  const editing = new Map<string, string>();
   /** Claude emits one assistant message per content block, all with the same message id. */
   const finalText = new Map<string, string>();
 
@@ -50,6 +67,8 @@ export function createClaudeNormalizer() {
     const parentToolUseId = msg.parent_tool_use_id ?? null;
     for (const block of msg.message.content) {
       if (block.type === "tool_use" && "id" in block) {
+        const path = editedPath(block.name as string, block.input);
+        if (path) editing.set(block.id as string, path);
         events.push({
           type: "tool_call",
           toolCallId: block.id as string,
@@ -84,6 +103,11 @@ export function createClaudeNormalizer() {
         isError: block.is_error === true,
         denied: denied.has(toolCallId),
       });
+      const path = editing.get(toolCallId);
+      editing.delete(toolCallId);
+      if (path && block.is_error !== true && !denied.has(toolCallId)) {
+        events.push({ type: "file_edit", toolCallId, path });
+      }
     }
     return events;
   }
