@@ -34,9 +34,13 @@ export interface Palette {
   "del-fg": Oklch;
   "del-bg": Oklch;
   danger: Oklch;
+  /** Dims the page behind a dialog. */
+  scrim: Oklch;
 }
 
-function semantic(g: Oklch[], status: Pick<Palette, "add-fg" | "add-bg" | "del-fg" | "del-bg">) {
+type OwnPerTheme = "add-fg" | "add-bg" | "del-fg" | "del-bg" | "scrim";
+
+function semantic(g: Oklch[], own: Pick<Palette, OwnPerTheme>) {
   const step = (n: number) => g[n - 1] as Oklch;
   return {
     canvas: step(1),
@@ -52,8 +56,8 @@ function semantic(g: Oklch[], status: Pick<Palette, "add-fg" | "add-bg" | "del-f
     "fg-4": step(9),
     ink: step(12),
     "on-ink": step(1),
-    ...status,
-    danger: status["del-fg"],
+    ...own,
+    danger: own["del-fg"],
   } satisfies Palette;
 }
 
@@ -63,12 +67,14 @@ export const palettes: Record<ThemeName, Palette> = {
     "add-bg": oklch(0.27, 0.05, 152),
     "del-fg": oklch(0.75, 0.15, 25),
     "del-bg": oklch(0.27, 0.05, 22),
+    scrim: oklch(0, 0, 0, 0.55),
   }),
   light: semantic(grays.light, {
     "add-fg": oklch(0.5, 0.13, 150),
     "add-bg": oklch(0.96, 0.03, 152),
     "del-fg": oklch(0.52, 0.18, 25),
     "del-bg": oklch(0.96, 0.025, 20),
+    scrim: oklch(0, 0, 0, 0.25),
   }),
 };
 

@@ -19,6 +19,7 @@
   --color-add-bg: var(--nok-add-bg);
   --color-del-fg: var(--nok-del-fg);
   --color-del-bg: var(--nok-del-bg);
+  --color-scrim: var(--nok-scrim);
   --color-danger: var(--nok-danger);
   --color-background: var(--nok-canvas);
   --color-foreground: var(--nok-fg);
@@ -64,6 +65,9 @@
   --spacing-row: 28px;
   --spacing-send: 34px;
   --spacing-header: 44px;
+  --spacing-toggle: 42px;
+  --spacing-window-inset: var(--nok-window-inset);
+  --spacing-toggle-inset: calc(var(--nok-window-inset) + 42px);
   --shadow-*: initial;
   --shadow-float: var(--nok-shadow-float);
   --ease-*: initial;

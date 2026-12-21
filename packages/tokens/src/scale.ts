@@ -19,7 +19,14 @@ export const radius = { control: 6, row: 8, panel: 10, full: 9999 } as const;
 /** Fixed sizes for repeated controls, usable as h-*, w-*, size-*. */
 export const sizes = { control: 26, row: 28, send: 34, header: 44 } as const;
 
-/** Durations in ms; one ease-out curve for everything. Transform and opacity only. */
+/**
+ * macOS window buttons drawn over the app's own header (see `apps/desktop/src/window.ts`).
+ * `width` is the space they take from the window's left edge.
+ */
+export const windowButtons = { left: 16, size: 14, width: 72 } as const;
+
+/** Durations in ms; one ease-out curve for everything. Transform and opacity only, plus the
+ * width of a side pane: its content keeps a fixed width, so nothing inside it reflows. */
 export const motion = {
   fast: 120,
   base: 160,
