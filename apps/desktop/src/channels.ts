@@ -5,4 +5,5 @@ export const CHANNELS = {
   openExternal: "nok:open-external",
   openThread: "nok:open-thread",
   shortcut: "nok:shortcut",
+  fullScreen: "nok:full-screen",
 } as const;
