@@ -2,9 +2,10 @@ import type { Space, TerminalInfo } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { EmptyState } from "@nok/ui/components/empty-state";
 import { cn } from "cn";
-import { Plus, SquareTerminal, X } from "lucide-react";
+import { Activity, Plus, SquareTerminal, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSession, useNok } from "@/state/session";
+import { JobBar } from "./JobBar";
 import { XtermView } from "./XtermView";
 
 const COLS = 100;
@@ -15,7 +16,7 @@ interface TerminalPaneProps {
   threadId: string | null;
 }
 
-/** Shells for the open thread (or the space, with no thread), one tab each. */
+/** Shells and background jobs of the open thread (or the space, with no thread), a tab each. */
 export function TerminalPane({ space, threadId }: TerminalPaneProps) {
   const session = getSession();
   const connected = useNok((s) => s.status === "connected");
@@ -64,6 +65,14 @@ export function TerminalPane({ space, threadId }: TerminalPaneProps) {
   useEffect(
     () =>
       session.onTerminal((msg) => {
+        if (msg.kind === "terminal_opened") {
+          // Joins the tabs without taking over the one in use.
+          if (mine(msg.terminal)) {
+            setTerminals((list) => [...(list ?? []), msg.terminal]);
+            setActive((id) => id ?? msg.terminalId);
+          }
+          return;
+        }
         if (msg.kind !== "terminal_exit") return;
         setTerminals(
           (list) =>
@@ -72,7 +81,7 @@ export function TerminalPane({ space, threadId }: TerminalPaneProps) {
             ) ?? null,
         );
       }),
-    [session],
+    [session, mine],
   );
 
   const close = (terminalId: string) => {
@@ -106,10 +115,17 @@ export function TerminalPane({ space, threadId }: TerminalPaneProps) {
               role="tab"
               aria-selected={t.terminalId === active}
               onClick={() => setActive(t.terminalId)}
-              className={cn("font-mono", t.exited && "line-through")}
+              title={t.job ? t.title : undefined}
+              className={cn(
+                "flex max-w-40 items-center gap-1 font-mono",
+                t.exited && "line-through",
+              )}
             >
-              {t.title}
-              {terminals.length > 1 && ` ${i + 1}`}
+              {t.job && <Activity aria-hidden="true" className="size-3 shrink-0" strokeWidth={2} />}
+              <span className="truncate">
+                {t.title}
+                {!t.job && terminals.length > 1 && ` ${i + 1}`}
+              </span>
             </button>
             <button
               type="button"
@@ -129,11 +145,17 @@ export function TerminalPane({ space, threadId }: TerminalPaneProps) {
         {error ? (
           <EmptyState title="Couldn’t start a shell">{error}</EmptyState>
         ) : current ? (
-          <XtermView
-            key={current.terminalId}
-            terminalId={current.terminalId}
-            exited={current.exited}
-          />
+          <div className="flex h-full min-h-0 flex-col">
+            {current.job && <JobBar terminal={current} />}
+            <div className="min-h-0 flex-1">
+              <XtermView
+                key={current.terminalId}
+                terminalId={current.terminalId}
+                exited={current.exited}
+                readOnly={current.job !== null}
+              />
+            </div>
+          </div>
         ) : terminals && terminals.length === 0 ? (
           <EmptyState title="No terminal">
             <Button variant="ghost" onClick={open}>

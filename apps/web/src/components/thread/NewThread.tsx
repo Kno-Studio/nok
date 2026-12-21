@@ -43,11 +43,22 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
     );
   }, [connected, spaceId, session]);
 
+  const pickUp = (picked: AgentSession) => {
+    if (picked.agent !== agent) session.setModel("default", picked.agent);
+    ui.set({ resume: picked });
+  };
+
+  // Choosing another agent means starting fresh: it can't open the first one's session.
+  useEffect(() => {
+    if (resume && resume.agent !== agent) ui.set({ resume: null });
+  }, [resume, agent]);
+
   const start = (text: string) => {
     session.startThread(
       text,
       resume
         ? {
+            agent: resume.agent,
             sessionId: resume.id,
             cwd: resume.cwd,
             title: resume.title,
@@ -109,9 +120,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
           </div>
         )}
 
-        {space && !resume && (
-          <PickUp sessions={sessions} space={space} onPick={(s) => ui.set({ resume: s })} />
-        )}
+        {space && !resume && <PickUp sessions={sessions} space={space} onPick={pickUp} />}
       </div>
     </div>
   );

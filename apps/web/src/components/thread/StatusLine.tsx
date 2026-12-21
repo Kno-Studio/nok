@@ -1,16 +1,16 @@
 import type { ThreadState } from "@nok/client-runtime";
 import { AGENT_NAMES } from "@nok/contracts";
 import { useElapsed } from "@/hooks/useElapsed";
-import { planName } from "@/lib/agents";
+import { currentUsage, planName } from "@/lib/agents";
 import { useNok } from "@/state/session";
 import { planProgress } from "./PlanBlock";
 import { UsageMeter } from "./UsageMeter";
 
 /** One quiet line above the composer: what the thread is doing, and how much plan is left. */
 export function StatusLine({ thread }: { thread?: ThreadState }) {
-  const usage = useNok((s) => s.threads.usage);
   const newAgent = useNok((s) => s.newThreadAgent);
   const agent = thread?.agent ?? newAgent;
+  const usage = useNok((s) => currentUsage(s.threads.usage[agent]));
   const plan = useNok((s) => planName(s.agents, agent));
   const busy = thread?.status === "running" || thread?.status === "waiting";
   const elapsed = useElapsed(busy ? (thread?.turnStartedAt ?? null) : null);
@@ -37,15 +37,13 @@ export function StatusLine({ thread }: { thread?: ThreadState }) {
     );
   }
 
-  if (!status && usage?.usedPercent == null) return null;
+  if (!status && usage === null) return null;
   return (
     <div className="flex h-6 items-center gap-4 px-1 text-xs text-fg-3">
       <span role="status" className="min-w-0 flex-1 truncate">
         {status}
       </span>
-      {usage?.usedPercent != null && (
-        <UsageMeter plan={plan} percentLeft={100 - usage.usedPercent} />
-      )}
+      {usage !== null && <UsageMeter plan={plan} percentLeft={100 - usage} />}
     </div>
   );
 }

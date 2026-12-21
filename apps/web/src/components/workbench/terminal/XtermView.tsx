@@ -9,8 +9,17 @@ import { getSession } from "@/state/session";
 
 const EXITED = "\r\n\x1b[2m[Process exited]\x1b[0m\r\n";
 
-/** One live shell. Remounting it reattaches and replays the daemon's recent output. */
-export function XtermView({ terminalId, exited }: { terminalId: string; exited: boolean }) {
+/** One live shell, or a background job's output. Remounting it reattaches and replays the daemon's recent output. */
+export function XtermView({
+  terminalId,
+  exited,
+  readOnly = false,
+}: {
+  terminalId: string;
+  exited: boolean;
+  /** An agent's background job: output only. */
+  readOnly?: boolean;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const theme = useResolvedTheme();
@@ -25,7 +34,11 @@ export function XtermView({ terminalId, exited }: { terminalId: string; exited: 
       fontFamily: fonts.mono,
       fontSize: 12,
       lineHeight: 1.25,
-      cursorBlink: true,
+      cursorBlink: !readOnly,
+      cursorInactiveStyle: readOnly ? "none" : "outline",
+      disableStdin: readOnly,
+      // A job's output comes from a pipe, with bare newlines.
+      convertEol: readOnly,
       scrollback: 5000,
       allowProposedApi: false,
       theme: terminalTheme(theme),
@@ -42,7 +55,7 @@ export function XtermView({ terminalId, exited }: { terminalId: string; exited: 
     const off = session.onTerminal((msg) => {
       if (!attached || msg.terminalId !== terminalId) return;
       if (msg.kind === "terminal_output") t.write(msg.data);
-      else t.write(EXITED);
+      else if (msg.kind === "terminal_exit") t.write(EXITED);
     });
     session.request("terminal.attach", { terminalId }).then(
       ({ buffer }) => {
@@ -68,7 +81,7 @@ export function XtermView({ terminalId, exited }: { terminalId: string; exited: 
       }, 80);
     });
     resize.observe(el);
-    t.focus();
+    if (!readOnly) t.focus();
 
     return () => {
       clearTimeout(timer);
@@ -78,7 +91,7 @@ export function XtermView({ terminalId, exited }: { terminalId: string; exited: 
       t.dispose();
       term.current = null;
     };
-  }, [terminalId, exited]);
+  }, [terminalId, exited, readOnly]);
 
   useEffect(() => {
     if (term.current) term.current.options.theme = terminalTheme(theme);

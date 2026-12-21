@@ -220,7 +220,7 @@ export function SpaceDialog({
 
           {(suggestions === null || unused.length > 0) && (
             <section aria-label="Suggested repos" className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-fg-2">Recent in Claude Code</span>
+              <span className="text-xs font-semibold text-fg-2">Recent with your agents</span>
               {suggestions === null ? (
                 <p className="text-sm text-fg-3">Looking for repos…</p>
               ) : (
