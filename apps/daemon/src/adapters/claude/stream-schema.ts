@@ -93,7 +93,25 @@ export const RateLimitMessage = z.looseObject({
     resetsAt: z.number().optional(),
     rateLimitType: z.string().optional(),
     utilization: z.number().optional(),
+    // Where newer versions put it, by window type.
+    unifiedWindows: z
+      .record(z.string(), z.looseObject({ utilization: z.number().optional() }))
+      .optional(),
   }),
+});
+
+/** Sent whenever the set of running background tasks changes. */
+export const BackgroundTasks = z.looseObject({
+  type: z.literal("system"),
+  subtype: z.literal("background_tasks_changed"),
+  tasks: z.array(z.unknown()),
+});
+
+export const TaskNotification = z.looseObject({
+  type: z.literal("system"),
+  subtype: z.literal("task_notification"),
+  task_id: z.string(),
+  summary: z.string().optional(),
 });
 
 export const TodoWriteInput = z.looseObject({

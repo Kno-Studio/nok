@@ -53,12 +53,12 @@ const WINDOWS: Record<string, string> = {
 function rateLimit(info: RateLimitLine["rate_limit_info"]): AgentEvent {
   const status =
     info.status === "rejected" ? "limited" : info.status === "allowed" ? "allowed" : "warning";
+  const used = info.utilization ?? info.unifiedWindows?.[info.rateLimitType ?? ""]?.utilization;
   return {
     type: "rate_limit",
     status,
     window: info.rateLimitType ? (WINDOWS[info.rateLimitType] ?? info.rateLimitType) : null,
-    usedPercent:
-      info.utilization === undefined ? null : Math.min(100, Math.max(0, info.utilization * 100)),
+    usedPercent: used === undefined ? null : Math.min(100, Math.max(0, used * 100)),
     resetsAt: info.resetsAt ? info.resetsAt * 1000 : null,
   };
 }

@@ -12,6 +12,20 @@ export interface ApprovalDecision {
   message?: string;
 }
 
+/** A command the agent left running in the background. */
+export interface BackgroundJob {
+  command: string;
+  cwd: string;
+  /** Only when the agent has a way to stop one job without ending the turn. */
+  stop?: () => void;
+}
+
+export interface JobHandle {
+  output: (data: string) => void;
+  /** The exit code, or null when the agent doesn't say. Later calls do nothing. */
+  exit: (exitCode: number | null) => void;
+}
+
 export interface TurnInput {
   prompt: string;
   repos: RepoRef[];
@@ -28,6 +42,8 @@ export interface TurnInput {
    * the adapter denies anything that needs approval.
    */
   requestApproval?: (request: ApprovalRequest) => Promise<ApprovalDecision>;
+  /** Shows a background job to the user. It may outlive the turn. */
+  startJob?: (job: BackgroundJob) => JobHandle;
 }
 
 export type RunTurn = (input: TurnInput) => AsyncIterable<AgentEvent>;
