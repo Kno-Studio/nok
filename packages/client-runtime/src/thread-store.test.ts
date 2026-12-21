@@ -263,4 +263,18 @@ describe("thread_agent", () => {
       from: "claude",
     });
   });
+
+  it("keeps each agent's plan usage apart", () => {
+    const next = sequencer();
+    const limit = { status: "limited" as const, window: "5-hour", usedPercent: 100, resetsAt: 9 };
+    const claude = applyPush(
+      emptyThreads,
+      next({ kind: "event", threadId: "t1", event: { type: "rate_limit", ...limit } }),
+    );
+    const codex = applyPush(
+      claude,
+      next({ kind: "thread_agent", threadId: "t1", agent: "codex", from: "claude" }),
+    );
+    expect(codex.usage).toEqual({ claude: limit });
+  });
 });

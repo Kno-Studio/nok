@@ -56,6 +56,8 @@ export interface Session {
   request: DaemonClient["request"];
   /** Runs a request and shows its failure as the session's request error. */
   run(promise: Promise<unknown>): void;
+  /** Looks for the agents again, e.g. after installing or signing in to one. */
+  checkAgents(): Promise<void>;
   clearError(): void;
   /** Shows that profile's spaces; new threads start on its preferred agent. */
   selectProfile(profileId: string): void;
@@ -222,10 +224,7 @@ export function createSession({
         (r) => set({ profiles: r.profiles }),
         () => {},
       );
-      c.request("agents.status", {}).then(
-        (agents) => set({ agents }),
-        () => {},
-      );
+      checkAgents().catch(() => {});
     },
   });
 
@@ -236,6 +235,10 @@ export function createSession({
   };
   const withThread = (action: (threadId: string) => void) => {
     if (state.activeThreadId) action(state.activeThreadId);
+  };
+
+  const checkAgents = async () => {
+    set({ agents: await request("agents.status", {}) });
   };
 
   const selectSpace = (spaceId: string) => {
@@ -296,6 +299,7 @@ export function createSession({
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    checkAgents,
     onTerminal(listener) {
       terminalListeners.add(listener);
       return () => terminalListeners.delete(listener);
@@ -344,13 +348,15 @@ export function createSession({
     startThread(prompt, resume) {
       const space = activeSpace(state);
       if (!space) return;
+      const agent = resume?.agent ?? state.newThreadAgent;
       run(
         request("thread.start", {
           spaceId: space.id,
           prompt,
           mode: newThreadMode(state),
-          model: state.newThreadModel,
-          agent: state.newThreadAgent,
+          // Only the agent that wrote a session can resume it.
+          model: agent === state.newThreadAgent ? state.newThreadModel : "default",
+          agent,
           permission: newThreadPermission(state),
           resume,
         }),

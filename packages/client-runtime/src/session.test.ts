@@ -126,6 +126,34 @@ describe("createSession", () => {
     expect(session.getState().activeThreadId).toBe("t9");
   });
 
+  it("resumes a session with the agent that wrote it, on that agent's default model", async () => {
+    const daemon = fakeDaemon({
+      "spaces.list": { spaces: [space("a")] },
+      "thread.start": { threadId: "t9" },
+    });
+    const session = createSession({
+      url: "ws://x",
+      storage: memoryStorage(),
+      connect: daemon.connect,
+    });
+    daemon.open();
+    await flush();
+    session.setModel("opus", "claude");
+    const resume = {
+      agent: "codex" as const,
+      sessionId: "s1",
+      cwd: "/a",
+      title: "Old",
+      updatedAt: 1,
+    };
+    session.startThread("Go on", resume);
+    expect(daemon.calls.find((c) => c.method === "thread.start")?.params).toMatchObject({
+      agent: "codex",
+      model: "default",
+      resume,
+    });
+  });
+
   it("shows a failed request as the request error", async () => {
     const daemon = fakeDaemon({});
     const session = createSession({

@@ -110,7 +110,11 @@ export function connectDaemon({
       onProfiles?.(msg.profiles);
       return;
     }
-    if (msg.kind === "terminal_output" || msg.kind === "terminal_exit") {
+    if (
+      msg.kind === "terminal_opened" ||
+      msg.kind === "terminal_output" ||
+      msg.kind === "terminal_exit"
+    ) {
       onTerminal?.(msg);
       return;
     }

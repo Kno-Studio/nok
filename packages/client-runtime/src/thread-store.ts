@@ -35,7 +35,7 @@ export type TranscriptItem =
   | { kind: "tools"; id: string; calls: ToolCallView[] }
   | { kind: "approval"; id: string; approval: Approval }
   | { kind: "error"; id: string; message: string }
-  | { kind: "resumed"; id: string; updatedAt: number }
+  | { kind: "resumed"; id: string; agent: AgentId; updatedAt: number }
   | { kind: "switched"; id: string; agent: AgentId; from: AgentId }
   | { kind: "plan"; id: string };
 
@@ -64,10 +64,11 @@ export interface ThreadsState {
   order: string[];
   byId: Record<string, ThreadState>;
   seq: number;
-  usage: RateLimitView | null;
+  /** The last limit each agent reported; the plans are separate. */
+  usage: Partial<Record<AgentId, RateLimitView>>;
 }
 
-export const emptyThreads: ThreadsState = { order: [], byId: {}, seq: 0, usage: null };
+export const emptyThreads: ThreadsState = { order: [], byId: {}, seq: 0, usage: {} };
 
 function newThread(id: string): ThreadState {
   return {
@@ -260,7 +261,12 @@ function applyToThread(
         title: msg.title,
         items: [
           ...thread.items,
-          { kind: "resumed", id: `resumed-${msg.sessionId}`, updatedAt: msg.updatedAt },
+          {
+            kind: "resumed",
+            id: `resumed-${msg.sessionId}`,
+            agent: msg.agent,
+            updatedAt: msg.updatedAt,
+          },
         ],
       };
     case "thread_renamed":
@@ -312,7 +318,10 @@ export function applyPush(
   }
   const existing = state.byId[msg.threadId];
   const next = applyToThread(existing ?? newThread(msg.threadId), msg, activeThreadId);
-  const usage = msg.kind === "event" && msg.event.type === "rate_limit" ? next.limit : state.usage;
+  const usage =
+    msg.kind === "event" && msg.event.type === "rate_limit" && next.limit
+      ? { ...state.usage, [next.agent]: next.limit }
+      : state.usage;
   return {
     order: existing ? state.order : [msg.threadId, ...state.order],
     byId: { ...state.byId, [msg.threadId]: next },
