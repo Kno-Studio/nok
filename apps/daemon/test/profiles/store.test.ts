@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openDb } from "../../src/db/open.ts";
+import { profiles as profilesTable } from "../../src/db/schema.ts";
 import { createProfileStore } from "../../src/profiles/store.ts";
 import { createSpaceStore } from "../../src/spaces/store.ts";
 
@@ -30,6 +31,19 @@ describe("profiles", () => {
     ]);
     const space = await spaces.create("Storefront", ["/r/shop-api"]);
     expect(space.profileId).toBe("pr_personal");
+  });
+
+  it("puts Personal back when it's missing, and leaves an existing one alone", () => {
+    const db = openDb(":memory:");
+    db.delete(profilesTable).run();
+    const store = createProfileStore(db);
+    expect(store.list().map((p) => p.id)).toEqual(["pr_personal"]);
+    store.update("pr_personal", { name: "Me" });
+    expect(
+      createProfileStore(db)
+        .list()
+        .map((p) => p.name),
+    ).toEqual(["Me"]);
   });
 
   it("creates, updates and moves spaces between profiles", async () => {

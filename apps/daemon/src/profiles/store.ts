@@ -18,6 +18,12 @@ export function createProfileStore(
   db: Db,
   { newId = () => randomUUID().slice(0, 8), now = Date.now, home }: ProfileStoreOptions = {},
 ) {
+  // Spaces fall back to this profile, so a database without it would hide them.
+  db.insert(profiles)
+    .values({ id: DEFAULT_PROFILE_ID, name: "Personal", agent: "claude", createdAt: 0 })
+    .onConflictDoNothing()
+    .run();
+
   const toProfile = (r: Row): Profile => ({
     id: r.id,
     name: r.name,
