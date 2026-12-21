@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AgentId } from "./agent.ts";
+import { Images } from "./attachments.ts";
 
 export const Provider = AgentId;
 export type Provider = z.infer<typeof Provider>;
@@ -21,6 +22,8 @@ const Message = z.object({
   messageId: z.string(),
   role: z.enum(["user", "assistant"]),
   text: z.string(),
+  /** Images the user sent with it. */
+  images: Images.optional(),
 });
 
 const ToolCall = z.object({
@@ -59,12 +62,19 @@ const Usage = z.object({
   outputTokens: z.number().int().nonnegative(),
 });
 
-const RateLimit = z.object({
-  type: z.literal("rate_limit"),
-  status: z.enum(["allowed", "warning", "limited"]),
+export const LimitWindow = z.object({
   window: z.string().nullable(),
   usedPercent: z.number().min(0).max(100).nullable(),
   resetsAt: z.number().nullable(),
+});
+export type LimitWindow = z.infer<typeof LimitWindow>;
+
+const RateLimit = z.object({
+  type: z.literal("rate_limit"),
+  status: z.enum(["allowed", "warning", "limited"]),
+  ...LimitWindow.shape,
+  /** Every window the agent reported, when it names more than the one above. */
+  windows: z.array(LimitWindow).optional(),
 });
 
 export const PlanStep = z.object({

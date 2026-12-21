@@ -192,3 +192,20 @@ describe("agents", () => {
     expect(msg.kind).toBe("thread_agent");
   });
 });
+
+describe("messages with images", () => {
+  const send = (params: unknown) =>
+    ClientRequest.safeParse({ id: "1", method: "thread.send", params }).success;
+  const image = `${"a".repeat(32)}.png`;
+
+  it("takes text, images or both, but not neither", () => {
+    expect(send({ threadId: "t", prompt: "hi" })).toBe(true);
+    expect(send({ threadId: "t", prompt: "", images: [image] })).toBe(true);
+    expect(send({ threadId: "t", prompt: "  " })).toBe(false);
+  });
+
+  it("takes only ids Nok made", () => {
+    expect(send({ threadId: "t", prompt: "x", images: ["../../etc/passwd"] })).toBe(false);
+    expect(send({ threadId: "t", prompt: "x", images: Array(9).fill(image) })).toBe(false);
+  });
+});
