@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@nok/ui/components/dropdown-menu";
+import { SidebarGroup } from "@nok/ui/components/sidebar-group";
 import { SidebarRow } from "@nok/ui/components/sidebar-row";
 import { cn } from "cn";
 import { ChevronRight, FolderGit2, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
@@ -61,7 +62,7 @@ export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGrou
   };
 
   return (
-    <section aria-label={space.name} className="flex flex-col gap-px">
+    <SidebarGroup aria-label={space.name} open={!collapsed}>
       {renaming ? (
         <input
           ref={field}
@@ -157,6 +158,6 @@ export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGrou
           New thread
         </button>
       )}
-    </section>
+    </SidebarGroup>
   );
 }

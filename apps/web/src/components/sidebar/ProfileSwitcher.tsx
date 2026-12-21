@@ -7,33 +7,34 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@nok/ui/components/dropdown-menu";
-import { SidebarRow } from "@nok/ui/components/sidebar-row";
-import { Check, ChevronsUpDown, Plus, Settings2, UserRound } from "lucide-react";
+import { Check, ChevronDown, Plus, Settings2 } from "lucide-react";
 import { keyLabels } from "@/shortcuts/registry";
 import { getSession, useNok } from "@/state/session";
 import { openSettings } from "@/state/ui";
 
-/** Arc-style: one profile at a time, each with its own spaces, memory and git identity. */
-export function ProfileSwitcher() {
+/** The profile's name, and the menu behind it. `shown` runs ahead of the active one mid-swipe. */
+export function ProfileSwitcher({ shown }: { shown: string }) {
   const profiles = useNok((s) => s.profiles);
   const current = useNok(activeProfile);
   if (!profiles || !current) return null;
   const session = getSession();
+  const name = (profiles.find((p) => p.id === shown) ?? current).name;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <SidebarRow
-            icon={<UserRound />}
-            label={current.name}
-            strong
-            trailing={<ChevronsUpDown className="size-3.5 shrink-0 text-fg-4" strokeWidth={2} />}
-            aria-label={`Profile: ${current.name}`}
-          />
+          <button
+            type="button"
+            aria-label={`Profile: ${name}`}
+            className="flex h-control min-w-0 items-center gap-1 rounded-control px-1.5 text-sm font-semibold text-fg outline-none hover:bg-hover focus-visible:bg-hover aria-expanded:bg-hover"
+          >
+            <span className="truncate">{name}</span>
+            <ChevronDown className="size-3 shrink-0 text-fg-3" strokeWidth={2} />
+          </button>
         }
       />
-      <DropdownMenuContent side="top" align="start" sideOffset={4} className="w-60">
+      <DropdownMenuContent align="start" sideOffset={4} className="w-60">
         {profiles.map((profile, index) => (
           <DropdownMenuItem key={profile.id} onClick={() => session.selectProfile(profile.id)}>
             <span className="min-w-0 flex-1 truncate">{profile.name}</span>

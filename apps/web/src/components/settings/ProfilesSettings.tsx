@@ -143,8 +143,8 @@ export function ProfilesSettings() {
   return (
     <div className="flex flex-col">
       <p className="pb-2 text-sm text-fg-3">
-        Each profile has its own spaces, memory and git identity. Switch with the menu at the bottom
-        of the sidebar.
+        Each profile has its own spaces, memory and git identity. Swipe the sidebar with two fingers
+        to switch, or use the menu at its top.
       </p>
       {profiles.map((profile) => (
         // Keyed by content too, so a save from another window resets the form.

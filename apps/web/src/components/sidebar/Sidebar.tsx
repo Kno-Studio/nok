@@ -1,26 +1,26 @@
-import { activeSpace, type ThreadState } from "@nok/client-runtime";
+import { activeProfileId, activeSpace, spacesOf, type ThreadState } from "@nok/client-runtime";
 import { Button } from "@nok/ui/components/button";
-import { SidebarRow } from "@nok/ui/components/sidebar-row";
+import { PageDots } from "@nok/ui/components/page-dots";
 import { Skeleton } from "@nok/ui/components/skeleton";
+import { SwipePages } from "@nok/ui/components/swipe-pages";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@nok/ui/components/tooltip";
-import { FolderPlus, Search, Settings, SquarePen } from "lucide-react";
-import { type ReactNode, useMemo } from "react";
-import { NokMark } from "@/components/NokMark";
-import { useProfileSpaces } from "@/hooks/useProfileSpaces";
+import { Search, Settings } from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Keys } from "@/shortcuts/Keys";
+import type { ShortcutId } from "@/shortcuts/registry";
 import { getSession, useNok } from "@/state/session";
-import { openSettings, showNewThread, ui } from "@/state/ui";
+import { openSettings, showThread, ui } from "@/state/ui";
+import { ProfilePage } from "./ProfilePage";
 import { ProfileSwitcher } from "./ProfileSwitcher";
-import { SpaceGroup } from "./SpaceGroup";
 
-function IconAction({
+function FooterAction({
   label,
-  hint,
+  keys,
   onClick,
   children,
 }: {
   label: string;
-  hint?: ReactNode;
+  keys: ShortcutId;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -34,19 +34,26 @@ function IconAction({
         }
       />
       <TooltipContent side="top">
-        {label} {hint}
+        {label} <Keys id={keys} />
       </TooltipContent>
     </Tooltip>
   );
 }
 
+const wantsAttention = (t: ThreadState) => t.status === "waiting" || t.unread;
+
+/** A page per profile, swiped with two fingers; the name and the dots follow the swipe. */
 export function Sidebar() {
-  const spaces = useProfileSpaces();
+  const profiles = useNok((s) => s.profiles);
+  const current = useNok(activeProfileId);
+  const spaces = useNok((s) => s.spaces);
   const threads = useNok((s) => s.threads);
   const activeSpaceId = useNok((s) => activeSpace(s)?.id ?? null);
   const activeThreadId = useNok((s) => s.activeThreadId);
+  const [near, setNear] = useState(current);
+  useEffect(() => setNear(current), [current]);
 
-  const bySpace = useMemo(() => {
+  const threadsBySpace = useMemo(() => {
     const map = new Map<string, ThreadState[]>();
     for (const id of threads.order) {
       const thread = threads.byId[id];
@@ -56,73 +63,63 @@ export function Sidebar() {
     return map;
   }, [threads]);
 
-  const addSpace = () => ui.set({ spaceDialog: { open: true } });
+  const select = (profileId: string) => {
+    if (profileId === current) return;
+    getSession().selectProfile(profileId);
+    showThread();
+  };
 
   return (
     <aside aria-label="Sidebar" className="flex h-full min-w-0 flex-col bg-raised">
-      <div className="app-drag flex h-header shrink-0 items-center gap-2 pl-toggle-inset">
-        <NokMark size={14} />
-        <span className="text-sm font-semibold">nok</span>
+      <div className="app-drag flex h-header shrink-0 items-center pr-2 pl-toggle-inset">
+        <ProfileSwitcher shown={near} />
       </div>
-      <div className="flex shrink-0 flex-col gap-px px-2">
-        <SidebarRow
-          icon={<SquarePen strokeWidth={1.75} />}
-          label="New thread"
-          trailing={<Keys id="new-thread" />}
-          disabled={!spaces?.length}
-          onClick={() => {
-            getSession().openThread(null);
-            showNewThread();
-          }}
+      {profiles && spaces ? (
+        <SwipePages
+          className="min-h-0 flex-1"
+          current={current}
+          onNear={setNear}
+          onSettle={select}
+          pages={profiles.map((profile) => ({
+            id: profile.id,
+            content: (
+              <ProfilePage
+                spaces={spacesOf(spaces, profile.id)}
+                threadsBySpace={threadsBySpace}
+                activeSpaceId={activeSpaceId}
+                activeThreadId={activeThreadId}
+              />
+            ),
+          }))}
         />
-        <SidebarRow
-          icon={<Search strokeWidth={1.75} />}
-          label="Search"
-          trailing={<Keys id="palette" />}
-          onClick={() => ui.set({ paletteOpen: true })}
-        />
-      </div>
-
-      <div className="flex shrink-0 items-center justify-between pt-4 pr-3 pb-1 pl-4">
-        <h2 className="text-xs text-fg-3">Spaces</h2>
-        <IconAction label="New space" onClick={addSpace}>
-          <FolderPlus className="size-3.5" strokeWidth={1.75} />
-        </IconAction>
-      </div>
-      <nav
-        aria-label="Spaces"
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pb-4"
-      >
-        {spaces === null ? (
-          <div className="flex flex-col gap-2 px-2">
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-4 w-32" />
-          </div>
-        ) : spaces.length === 0 ? (
-          <SidebarRow
-            icon={<FolderPlus strokeWidth={1.75} />}
-            label="Add space"
-            onClick={addSpace}
-          />
-        ) : (
-          spaces.map((space) => (
-            <SpaceGroup
-              key={space.id}
-              space={space}
-              threads={bySpace.get(space.id) ?? []}
-              active={space.id === activeSpaceId}
-              activeThreadId={activeThreadId}
-            />
-          ))
-        )}
-      </nav>
-
-      <div className="flex shrink-0 items-center gap-1 p-2">
-        <ProfileSwitcher />
-        <IconAction label="Settings" hint={<Keys id="settings" />} onClick={() => openSettings()}>
+      ) : (
+        <div className="flex flex-1 flex-col gap-2 px-5 pt-2">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-4 w-32" />
+        </div>
+      )}
+      <div className="flex shrink-0 items-center justify-between p-2">
+        <FooterAction label="Settings" keys="settings" onClick={() => openSettings()}>
           <Settings className="size-4" strokeWidth={1.75} />
-        </IconAction>
+        </FooterAction>
+        {profiles && profiles.length > 1 && (
+          <PageDots
+            label="Profiles"
+            current={near}
+            onSelect={select}
+            pages={profiles.map((profile) => ({
+              id: profile.id,
+              label: profile.name,
+              attention: spacesOf(spaces, profile.id).some((space) =>
+                threadsBySpace.get(space.id)?.some(wantsAttention),
+              ),
+            }))}
+          />
+        )}
+        <FooterAction label="Search" keys="palette" onClick={() => ui.set({ paletteOpen: true })}>
+          <Search className="size-4" strokeWidth={1.75} />
+        </FooterAction>
       </div>
     </aside>
   );
