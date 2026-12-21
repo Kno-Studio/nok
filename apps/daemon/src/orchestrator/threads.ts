@@ -20,6 +20,7 @@ import {
 } from "@nok/contracts";
 import type {
   ApprovalRequest,
+  JobHandle,
   RunTurn,
   ApprovalDecision as TurnDecision,
 } from "../adapters/types.ts";
@@ -29,6 +30,7 @@ import { currentBranch } from "../git/exec.ts";
 import { addWorktree, branchName } from "../git/worktree.ts";
 import type { RepoRef } from "../mcp/types.ts";
 import { nokHome } from "../paths.ts";
+import type { OpenJob } from "../pty/terminals.ts";
 import { rpcError } from "../rpc-error.ts";
 import { buildHandoff, type HandoffMessage, remember, withHandoff } from "./handoff.ts";
 import {
@@ -85,6 +87,8 @@ export interface ThreadManagerOptions {
   /** Full access is only for spaces whose repos are all trusted. */
   canFullAccess?: (spaceId: string) => boolean;
   rules?: RuleStore;
+  /** Shows a command an agent left running in the background. */
+  startJob?: (job: OpenJob) => JobHandle;
   worktreesDir?: string;
   newId?: () => string;
   now?: () => number;
@@ -108,6 +112,7 @@ export function createThreadManager({
   gitIdentity = () => null,
   canFullAccess = () => false,
   rules,
+  startJob,
   reposFor = () => [],
   worktreesDir = join(nokHome(), "worktrees"),
   newId = () => randomUUID().slice(0, 8),
@@ -249,6 +254,11 @@ export function createThreadManager({
     const controller = new AbortController();
     thread.controller = controller;
     thread.turnStartedAt = now();
+    // Trust can be taken back after a thread was given full access.
+    if (thread.permission === "full_access" && !canFullAccess(thread.spaceId ?? "")) {
+      thread.permission = "supervised";
+      publish({ kind: "thread_permission", threadId: thread.id, mode: "supervised" });
+    }
     setStatus(thread, "running");
     publishEvent(thread, {
       type: "message",
@@ -268,7 +278,8 @@ export function createThreadManager({
     try {
       const space = thread.spaceId ? reposFor(thread.spaceId) : [];
       const repos = sessionRepoFirst(await prepareRepos(thread, space), thread.resumeCwd);
-      const run = adapters[thread.agent] ?? runTurn;
+      const { agent } = thread;
+      const run = adapters[agent] ?? runTurn;
       if (!run) throw new Error(`${AGENT_NAMES[thread.agent]} isn't available in this daemon.`);
       for await (const event of run({
         prompt: handoffPrompt(thread, prompt),
@@ -280,6 +291,10 @@ export function createThreadManager({
         env: thread.spaceId ? gitEnv(gitIdentity(thread.spaceId)) : {},
         signal: controller.signal,
         requestApproval: (request) => requestApproval(thread, request),
+        startJob:
+          startJob &&
+          ((job) =>
+            startJob({ ...job, agent, threadId: thread.id, spaceId: thread.spaceId ?? "" })),
       })) {
         if (event.type === "session_started") sessionStarted(thread, event.sessionId);
         if (event.type === "message" && event.role === "assistant") {
@@ -554,8 +569,8 @@ export function createThreadManager({
         repos: [],
         edited: new Set(),
         changesRun: Promise.resolve(),
-        // Resumed sessions come from Claude Code's history.
-        agent: resume ? "claude" : agent,
+        // Only the agent that wrote a session can resume it.
+        agent: resume?.agent ?? agent,
         messages: [],
         plan: null,
       };
@@ -569,6 +584,10 @@ export function createThreadManager({
       void runInThread(thread, prompt);
       return thread.id;
     },
+    hasSession: (sessionId: string): boolean =>
+      [...threads.values()].some(
+        (t) => t.sessionId === sessionId || t.parked?.sessionId === sessionId,
+      ),
     /** A new agent takes over on the next turn; the running turn, if any, finishes first. */
     setModel(threadId: string, model: string, agent?: AgentId): void {
       const thread = get(threadId);

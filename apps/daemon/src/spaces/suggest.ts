@@ -1,7 +1,7 @@
 import { open, readdir, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import type { RepoInfo } from "@nok/contracts";
+import type { AgentSession, RepoInfo } from "@nok/contracts";
 import { inspectRepo } from "./git.ts";
 
 const HEAD_BYTES = 64 * 1024;
@@ -9,6 +9,8 @@ const CWD = /"cwd":"((?:[^"\\]|\\.)*)"/;
 
 export interface SuggestOptions {
   projectsDir?: string;
+  /** Sessions of agents other than Claude, for the folders they ran in. */
+  otherSessions?: () => Promise<Pick<AgentSession, "cwd" | "updatedAt">[]>;
   limit?: number;
   inspect?: (path: string) => Promise<RepoInfo>;
 }
@@ -44,28 +46,43 @@ const isTemp = (path: string) =>
     path.startsWith(p),
   );
 
+async function claudeFolders(projectsDir: string, limit: number) {
+  const names = await readdir(projectsDir).catch(() => [] as string[]);
+  const recent = (await newest(projectsDir, names)).slice(0, limit);
+  const folders = await Promise.all(
+    recent.map(async ({ name, mtime }) => {
+      const dir = join(projectsDir, name);
+      const files = await readdir(dir).catch(() => [] as string[]);
+      const sessions = await newest(
+        dir,
+        files.filter((f) => f.endsWith(".jsonl")),
+      );
+      const cwd = sessions[0] ? await sessionCwd(join(dir, sessions[0].name)) : undefined;
+      return cwd ? [{ cwd, at: mtime }] : [];
+    }),
+  );
+  return folders.flat();
+}
+
+/** Repos the user's agents worked in lately, newest first. */
 export async function suggestRepos({
   projectsDir = join(homedir(), ".claude", "projects"),
+  otherSessions = async () => [],
   limit = 12,
   inspect = inspectRepo,
 }: SuggestOptions = {}): Promise<RepoInfo[]> {
-  const folders = await readdir(projectsDir).catch(() => [] as string[]);
-  const recent = (await newest(projectsDir, folders)).slice(0, limit);
-  const repos: RepoInfo[] = [];
-  const seen = new Set<string>();
-  for (const { name } of recent) {
-    const dir = join(projectsDir, name);
-    const files = await readdir(dir).catch(() => [] as string[]);
-    const sessions = await newest(
-      dir,
-      files.filter((f) => f.endsWith(".jsonl")),
-    );
-    const cwd = sessions[0] ? await sessionCwd(join(dir, sessions[0].name)) : undefined;
-    if (!cwd || isTemp(cwd)) continue;
+  const [claude, others] = await Promise.all([
+    claudeFolders(projectsDir, limit),
+    otherSessions().catch(() => []),
+  ]);
+  const folders = [...claude, ...others.map((s) => ({ cwd: s.cwd, at: s.updatedAt }))];
+  folders.sort((a, b) => b.at - a.at);
+  const repos = new Map<string, RepoInfo>();
+  for (const cwd of new Set(folders.map((f) => f.cwd))) {
+    if (repos.size >= limit) break;
+    if (isTemp(cwd)) continue;
     const repo = await inspect(cwd).catch(() => undefined);
-    if (!repo || seen.has(repo.path) || isTemp(repo.path)) continue;
-    seen.add(repo.path);
-    repos.push(repo);
+    if (repo && !isTemp(repo.path) && !repos.has(repo.path)) repos.set(repo.path, repo);
   }
-  return repos;
+  return [...repos.values()];
 }

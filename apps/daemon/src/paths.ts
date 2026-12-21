@@ -6,6 +6,10 @@ export function nokHome(home: string = homedir()): string {
   return join(home, DATA_DIR_NAME);
 }
 
+export function skillsDir(home?: string): string {
+  return join(nokHome(home), "skills");
+}
+
 export function globalMemoryPath(home?: string): string {
   return join(nokHome(home), "memory", "GLOBAL.md");
 }

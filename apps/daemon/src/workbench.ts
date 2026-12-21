@@ -42,6 +42,9 @@ export function createWorkbench({ terminals, openEditor = openInEditor, ...roots
       case "terminal.resize":
         terminals.resize(req.params.terminalId, req.params.cols, req.params.rows);
         return { ok: true };
+      case "terminal.stop":
+        terminals.stop(req.params.terminalId);
+        return { ok: true };
       case "terminal.close":
         terminals.close(req.params.terminalId);
         return { ok: true };

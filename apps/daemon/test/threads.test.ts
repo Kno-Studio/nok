@@ -107,6 +107,7 @@ describe("thread manager", () => {
       newId: () => "r1",
     });
     const resume = {
+      agent: "claude" as const,
       sessionId: "old-1",
       cwd: "/dev/shop-web/app",
       title: "Checkout",
