@@ -22,11 +22,11 @@ interface ComposerProps {
   onSubmit?: (text: string) => void;
   files?: () => Promise<RepoFile[]>;
   multiRepo?: boolean;
-  /** Chips for repos, model, mode and worktree; they sit inside, beside attach. */
+  /** Chips for repos, model, mode and worktree; they sit under the block. */
   options?: ReactNode;
 }
 
-/** A raised block with no border: text on top, attach, chips and send below. */
+/** A raised block with no border: text on top, attach and send below, chips underneath. */
 export function Composer({
   placeholder = "Describe a task, paste an error, or @ a file",
   label = "Task",
@@ -119,7 +119,7 @@ export function Composer({
         <div
           role="listbox"
           aria-label="Files"
-          className="absolute inset-x-0 bottom-full z-20 mb-2 flex flex-col rounded-row bg-raised p-1 shadow-float"
+          className="absolute inset-x-0 bottom-full z-20 mb-2 flex flex-col rounded-row glass p-1 shadow-float"
         >
           {all === null ? (
             <span className="px-2 py-1 text-sm text-fg-3">Loading files…</span>
@@ -179,7 +179,7 @@ export function Composer({
           )}
         />
         {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: same pointer convenience as the block. */}
-        <div onClick={focusInput} className="flex min-w-0 items-center gap-1">
+        <div onClick={focusInput} className="flex items-center justify-between">
           {files && (
             <Button
               variant="ghost"
@@ -192,9 +192,14 @@ export function Composer({
               <Paperclip className="size-4" strokeWidth={1.75} />
             </Button>
           )}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{options}</div>
           {running ? (
-            <Button type="button" size="send" aria-label="Stop" onClick={onStop}>
+            <Button
+              type="button"
+              size="send"
+              aria-label="Stop"
+              onClick={onStop}
+              className="ml-auto"
+            >
               <Square className="size-3.5 fill-current" strokeWidth={2} />
             </Button>
           ) : (
@@ -203,12 +208,14 @@ export function Composer({
               size="send"
               aria-label={size === "start" ? "Start thread" : "Send"}
               disabled={!canSend}
+              className="ml-auto"
             >
               <ArrowUp className="size-4" strokeWidth={2} />
             </Button>
           )}
         </div>
       </div>
+      {options && <div className="flex flex-wrap items-center gap-1 px-1 pt-1">{options}</div>}
     </form>
   );
 }
