@@ -7,7 +7,7 @@ export const DB_FILE = "nok.db";
  * What an export holds, besides the database. A list of what goes in, not what stays out:
  * ~/.nok/run has access tokens, and anything added there later must not leak by default.
  */
-export const FOLDERS = ["memory", "profiles", "skills"] as const;
+export const FOLDERS = ["attachments", "memory", "profiles", "skills"] as const;
 
 export const Manifest = z.object({
   app: z.literal("nok"),

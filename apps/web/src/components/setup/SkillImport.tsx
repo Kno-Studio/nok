@@ -44,26 +44,30 @@ export function SkillImport({ skills, onImported }: SkillImportProps) {
         {skills.map((skill) => (
           <li key={skill.path}>
             {/* biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders the control. */}
-            <label className="flex min-h-row items-center gap-2 text-sm">
+            <label className="flex h-row items-center gap-2 rounded-row px-2 text-sm transition-colors hover:bg-hover">
               <Checkbox
                 checked={skill.imported || chosen.has(skill.path)}
                 disabled={skill.imported || busy}
                 onCheckedChange={(on) => toggle(skill.path, on)}
               />
-              <span className="shrink-0 text-fg">{skill.name}</span>
-              <span className="min-w-0 flex-1 truncate text-fg-3">{skill.description}</span>
+              <span className="shrink-0 text-fg-2">{skill.name}</span>
+              <span className="min-w-0 flex-1" />
               <span className="shrink-0 text-xs text-fg-3">
-                {skill.imported ? "Imported" : AGENT_APPS[skill.agent]}
+                {skill.imported ? "Copied" : AGENT_APPS[skill.agent]}
               </span>
             </label>
           </li>
         ))}
       </ul>
-      {error && <NoticeRow tone="danger">{error}</NoticeRow>}
-      {chosen.size > 0 && (
-        <Button variant="ghost" className="self-start" disabled={busy} onClick={importChosen}>
-          {busy ? "Importing…" : `Import ${chosen.size} ${chosen.size === 1 ? "skill" : "skills"}`}
-        </Button>
+      {(error || chosen.size > 0) && (
+        <div className="flex items-center gap-2 px-2 pt-1">
+          {error && <NoticeRow tone="danger">{error}</NoticeRow>}
+          {chosen.size > 0 && (
+            <Button variant="soft" disabled={busy} onClick={importChosen}>
+              {busy ? "Copying…" : `Copy ${chosen.size} ${chosen.size === 1 ? "skill" : "skills"}`}
+            </Button>
+          )}
+        </div>
       )}
     </>
   );

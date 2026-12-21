@@ -1,5 +1,7 @@
 import { join } from "node:path";
-import { BrowserWindow, screen, shell } from "electron";
+import { sizes, windowButtons } from "@nok/tokens";
+import { type BaseWindowConstructorOptions, BrowserWindow, screen, shell } from "electron";
+import { CHANNELS } from "./channels.ts";
 import { isAppUrl } from "./web-path.ts";
 import { loadState, saveState, type WindowState } from "./window-state.ts";
 
@@ -34,6 +36,26 @@ function trackState(win: BrowserWindow, path: string) {
   });
 }
 
+/** On macOS the window buttons sit in the app's own header row; elsewhere the frame stays native. */
+function titleBar(): BaseWindowConstructorOptions {
+  if (process.platform !== "darwin") return {};
+  return {
+    titleBarStyle: "hiddenInset",
+    trafficLightPosition: {
+      x: windowButtons.left,
+      y: (sizes.header - windowButtons.size) / 2,
+    },
+  };
+}
+
+/** The page drops its inset in full screen, where macOS hides the window buttons. */
+function reportFullScreen(win: BrowserWindow) {
+  const send = () => win.webContents.send(CHANNELS.fullScreen, win.isFullScreen());
+  win.on("enter-full-screen", send);
+  win.on("leave-full-screen", send);
+  win.webContents.on("did-finish-load", send);
+}
+
 export function createWindow({ url, preload, statePath, appOrigins }: WindowOptions) {
   const state = loadState(
     statePath,
@@ -45,6 +67,7 @@ export function createWindow({ url, preload, statePath, appOrigins }: WindowOpti
     minHeight: 480,
     show: false,
     title: "Nok",
+    ...titleBar(),
     webPreferences: {
       preload,
       contextIsolation: true,
@@ -56,6 +79,7 @@ export function createWindow({ url, preload, statePath, appOrigins }: WindowOpti
   });
   if (state.maximized) win.maximize();
   trackState(win, statePath);
+  reportFullScreen(win);
 
   const inApp = (target: string) => isAppUrl(target, appOrigins);
   win.webContents.setWindowOpenHandler(({ url: target }) => {

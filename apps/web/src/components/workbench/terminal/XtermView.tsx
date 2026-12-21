@@ -6,6 +6,7 @@ import { Terminal } from "@xterm/xterm";
 import { useEffect, useRef } from "react";
 import { useResolvedTheme } from "@/hooks/useResolvedTheme";
 import { getSession } from "@/state/session";
+import { ui, useUi } from "@/state/ui";
 
 const EXITED = "\r\n\x1b[2m[Process exited]\x1b[0m\r\n";
 
@@ -81,7 +82,6 @@ export function XtermView({
       }, 80);
     });
     resize.observe(el);
-    if (!readOnly) t.focus();
 
     return () => {
       clearTimeout(timer);
@@ -93,9 +93,23 @@ export function XtermView({
     };
   }, [terminalId, exited, readOnly]);
 
+  // Only when asked to, so a reload with a terminal open leaves the cursor in the composer.
+  const focus = useUi((s) => s.focusTerminal);
+  useEffect(() => {
+    if (!focus || readOnly) return;
+    term.current?.focus();
+    ui.set({ focusTerminal: false });
+  }, [focus, readOnly]);
+
   useEffect(() => {
     if (term.current) term.current.options.theme = terminalTheme(theme);
   }, [theme]);
 
-  return <div ref={host} className="h-full min-h-0 w-full px-2 pt-2" />;
+  // xterm paints its viewport black under the theme background, and the edge shows through.
+  return (
+    <div
+      ref={host}
+      className="h-full min-h-0 w-full px-2 pt-2 [&_.xterm-viewport]:bg-transparent!"
+    />
+  );
 }

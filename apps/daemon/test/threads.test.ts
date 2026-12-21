@@ -57,6 +57,23 @@ describe("thread manager", () => {
     expect(published.at(-1)).toMatchObject({ status: "idle", turnStartedAt: null });
   });
 
+  it("sends images with the prompt and shows them on the user's message", async () => {
+    const adapter = createFakeAdapter(turn);
+    const published: ServerMessage[] = [];
+    const threads = createThreadManager({
+      runTurn: adapter,
+      publish: (m) => published.push(m),
+      locateImage: (id) => ({ path: `/att/${id}`, mime: "image/png" }),
+    });
+    const id = `${"c".repeat(32)}.png`;
+    threads.start("", "sp_1", "local", "default", undefined, "claude", "supervised", [id]);
+    await vi.waitFor(() => expect(adapter.inputs).toHaveLength(1));
+    expect(adapter.inputs[0]?.images).toEqual([{ path: `/att/${id}`, mime: "image/png" }]);
+    expect(published.find((m) => m.kind === "event")).toMatchObject({
+      event: { role: "user", text: "", images: [id] },
+    });
+  });
+
   it("resumes the provider session on the next turn", async () => {
     const { threads, adapter, settled, published } = setup();
     const threadId = threads.start("first", "sp_1");

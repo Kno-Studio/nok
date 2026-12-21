@@ -120,13 +120,13 @@ Nok uses the familiar three-pane layout, but the right pane stays closed until t
 
 *Diagram: Three panes: spaces left, the thread in the middle, the workbench right (Nok window layout · sidebar, thread, workbench)*
 
-The sidebar switches profile at the top and lists spaces and their threads; the thread holds the conversation, plan, tool calls and approvals; the workbench opens by itself on the first diff.
+The sidebar has a page per profile, swiped with two fingers or picked from the name at the top, and lists spaces and their threads; the thread holds the conversation, plan, tool calls and approvals; the workbench opens by itself on the first diff.
 
 **Panes**
 
-- **Sidebar (left):** profile switcher at the top; spaces, each with its threads; “+ New space”. Bottom: Search (⌘K), Settings, Account. Collapses with ⌘B.
+- **Sidebar (left):** a page per profile (swipe, dots, or the menu at the top); spaces, each with its threads; “+ New space”. Bottom: Search (⌘K), Settings, Account. Collapses with ⌘B.
 - **Thread (centre):** messages, the agent’s plan, tool-call cards (collapsed by default), the approval bar, and the composer. The composer carries three chips: agent (Claude / Codex), permission mode, and `@` to attach files.
-- **Workbench (right):** tabs for Changes, Terminal, Browser, Files, Plan and PRs. Closed by default; opens to Changes on the first diff; toggles with ⌘J.
+- **Workbench (right):** closable tabs, kept per thread: Changes, Files, each open file and each terminal, later Browser, Plan and PRs. Closed at first; opens to Changes on the first diff; toggles with ⌘J; can expand over the thread. Tabs, open panes and unsent text survive a restart.
 
 **First run (no setup screens, no tour)**
 

@@ -1,6 +1,12 @@
 import type { Shortcut } from "@nok/client-runtime";
 
-export { SHORTCUTS, type Shortcut, type ShortcutId, shortcut } from "@nok/client-runtime";
+export {
+  SHORTCUT_GROUPS,
+  SHORTCUTS,
+  type Shortcut,
+  type ShortcutId,
+  shortcut,
+} from "@nok/client-runtime";
 
 /** 0 for ⌘⌥1, 8 for ⌘⌥9. */
 export const digitIndex = (e: KeyboardEvent) => Number(e.code.replace("Digit", "")) - 1;

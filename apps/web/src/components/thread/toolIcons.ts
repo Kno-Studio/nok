@@ -1,3 +1,4 @@
+import type { Tint } from "@nok/ui/components/tint";
 import {
   Bot,
   FileText,
@@ -19,4 +20,12 @@ export const toolIcons: Record<ToolKind, typeof FileText> = {
   agent: Bot,
   plan: ListChecks,
   other: Wrench,
+};
+
+export const toolTints: Partial<Record<ToolKind, Tint>> = {
+  read: "look",
+  search: "look",
+  web: "look",
+  edit: "edit",
+  run: "run",
 };

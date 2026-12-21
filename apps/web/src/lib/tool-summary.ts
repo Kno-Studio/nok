@@ -1,8 +1,14 @@
+import { countLines, type DiffLine, type LineCount, lineDiff } from "./line-diff";
+
 export type ToolKind = "read" | "edit" | "run" | "search" | "web" | "agent" | "plan" | "other";
 
 export interface ToolSummary {
   kind: ToolKind;
-  label: string;
+  verb: string;
+  /** What it acted on: a path, a command, a search. */
+  target: string;
+  /** Lines an edit added and removed, when that's known. */
+  counts: LineCount | null;
   meta: string;
   tone: "default" | "denied" | "failed" | "pending";
 }
@@ -46,73 +52,79 @@ export function summarizeTool(
   repos?: RepoScope,
 ): ToolSummary {
   const path = relativePath(str(input, "file_path") ?? str(input, "path") ?? "", repos);
+  const ran = result && !result.isError ? result.output : null;
   let kind: ToolKind = "other";
-  let label = name;
+  let verb = "";
+  let target = name;
   let meta = "";
+  let counts: LineCount | null = null;
 
   switch (name) {
     case "Read":
       kind = "read";
-      label = `Read ${path}`;
-      if (result && !result.isError) meta = plural(lineCount(result.output), "line");
+      [verb, target] = ["Read", path];
+      if (ran !== null) meta = plural(lineCount(ran), "line");
       break;
     case "Edit":
     case "MultiEdit":
     case "Write":
     case "NotebookEdit":
+    case "ApplyPatch":
       kind = "edit";
-      label = `${name === "Write" ? "Wrote" : "Edited"} ${path}`;
+      verb = name === "Write" ? "Wrote" : "Edited";
+      target = describeAction(name, input, repos).target;
+      if (ran !== null) {
+        counts = editCounts(name, input, ran);
+        if (name === "Write" && !counts)
+          meta = plural(lineCount(str(input, "content") ?? ""), "line");
+      }
       break;
-    case "ApplyPatch": {
-      kind = "edit";
-      const count = patchChanges(input).length;
-      label = count > 1 ? `Edited ${path} and ${plural(count - 1, "more file")}` : `Edited ${path}`;
-      break;
-    }
     case "Bash":
       kind = "run";
-      label = `Ran ${clip(str(input, "command") ?? "a command")}`;
-      if (result && !result.isError && result.output.trim())
-        meta = plural(lineCount(result.output), "line");
+      [verb, target] = ["Ran", clip(str(input, "command") ?? "a command")];
+      if (ran?.trim()) meta = plural(lineCount(ran), "line");
       break;
     case "Grep":
       kind = "search";
-      label = `Searched for ${clip(str(input, "pattern") ?? "", 60)}`;
-      if (result && !result.isError) meta = plural(lineCount(result.output), "hit");
+      [verb, target] = ["Searched for", clip(str(input, "pattern") ?? "", 60)];
+      if (ran !== null) meta = plural(lineCount(ran), "hit");
       break;
     case "Glob":
       kind = "search";
-      label = `Listed ${str(input, "pattern") ?? "files"}`;
-      if (result && !result.isError) meta = plural(lineCount(result.output), "file");
+      [verb, target] = ["Listed", str(input, "pattern") ?? "files"];
+      if (ran !== null) meta = plural(lineCount(ran), "file");
       break;
     case "WebFetch":
       kind = "web";
-      label = `Fetched ${clip(str(input, "url") ?? "a page", 60)}`;
+      [verb, target] = ["Fetched", clip(str(input, "url") ?? "a page", 60)];
       break;
     case "WebSearch":
       kind = "web";
-      label = `Searched the web for ${clip(str(input, "query") ?? "", 50)}`;
+      [verb, target] = ["Searched the web for", clip(str(input, "query") ?? "", 50)];
       break;
     case "Task":
     case "Agent":
       kind = "agent";
-      label = `Ran a subagent: ${clip(str(input, "description") ?? "task", 60)}`;
+      [verb, target] = ["Ran a subagent:", clip(str(input, "description") ?? "task", 60)];
       break;
     case "TodoWrite":
       kind = "plan";
-      label = "Updated the plan";
+      [verb, target] = ["Updated", "the plan"];
       break;
   }
 
+  const done = { kind, verb, target, counts, meta };
   // Not run (pending, denied or stopped): say what it would do, not what it did.
   const action = describeAction(name, input, repos);
   const request =
-    name === "Read" || action.kind === "other" ? label : `${action.verb} ${clip(action.target)}`;
-  if (!result) return { kind, label: request, meta: "", tone: "pending" };
-  if (result.stopped) return { kind, label: request, meta: "stopped", tone: "default" };
-  if (result.denied) return { kind, label: request, meta: "denied", tone: "denied" };
-  if (result.isError) return { kind, label, meta: "failed", tone: "failed" };
-  return { kind, label, meta, tone: "default" };
+    name === "Read" || action.kind === "other"
+      ? { ...done, meta: "" }
+      : { kind, verb: action.verb, target: clip(action.target), counts: null, meta: "" };
+  if (!result) return { ...request, tone: "pending" };
+  if (result.stopped) return { ...request, meta: "stopped", tone: "default" };
+  if (result.denied) return { ...request, meta: "denied", tone: "denied" };
+  if (result.isError) return { ...done, meta: "failed", tone: "failed" };
+  return { ...done, tone: "default" };
 }
 
 /** Codex file changes: `{ file_path, changes: [{ path, kind, diff }] }`. */
@@ -122,72 +134,106 @@ function patchChanges(input: unknown): { path: string; diff: string }[] {
   return changes.map((c) => ({ path: str(c, "path") ?? "", diff: str(c, "diff") ?? "" }));
 }
 
+/** One patch's lines, without its hunk headers. */
+const patchLines = (diff: string): DiffLine[] =>
+  diff
+    .split("\n")
+    .filter((l) => l && !l.startsWith("@@") && !l.startsWith("\\"))
+    .map((l) => [l[0] === "+" || l[0] === "-" ? l[0] : " ", l.slice(1)]);
+
+/** Every line an edit would remove, add or keep; null when its input doesn't say. */
+export function editLines(name: string, input: unknown): DiffLine[] | null {
+  if (name === "Write") {
+    const content = str(input, "content");
+    return content ? lineDiff("", content.replace(/\n$/, "")) : null;
+  }
+  if (name === "ApplyPatch") {
+    const lines = patchChanges(input).flatMap((c) => patchLines(c.diff));
+    return lines.length > 0 ? lines : null;
+  }
+  const many = (input as { edits?: unknown } | null)?.edits;
+  const edits = name === "MultiEdit" && Array.isArray(many) ? many : [input];
+  const lines = edits.flatMap((edit) => {
+    const before = str(edit, "old_string");
+    const after = str(edit, "new_string");
+    return before === undefined || after === undefined ? [] : lineDiff(before, after);
+  });
+  return lines.length > 0 ? lines : null;
+}
+
+const replacesAll = (input: unknown) => {
+  const { replace_all, edits } = (input ?? {}) as { replace_all?: unknown; edits?: unknown };
+  return replace_all === true || (Array.isArray(edits) && edits.some((e) => e?.replace_all));
+};
+
+/** Null when it can't be known: a file that was overwritten, or a replace-all. */
+function editCounts(name: string, input: unknown, output: string): LineCount | null {
+  if (replacesAll(input) || (name === "Write" && !/created/i.test(output))) return null;
+  const lines = editLines(name, input);
+  return lines && countLines(lines);
+}
+
+export interface EditedFile {
+  path: string;
+  counts: LineCount | null;
+}
+
+/** The files a finished call changed, by absolute path. */
+export function editedFiles(
+  name: string,
+  input: unknown,
+  result: Result | undefined,
+): EditedFile[] {
+  if (!result || result.isError || result.denied || result.stopped) return [];
+  if (name === "ApplyPatch") {
+    return patchChanges(input).map((c) => ({
+      path: c.path,
+      counts: countLines(patchLines(c.diff)),
+    }));
+  }
+  if (!["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(name)) return [];
+  const path = str(input, "file_path") ?? str(input, "notebook_path");
+  return path ? [{ path, counts: editCounts(name, input, result.output) }] : [];
+}
+
 export interface ActionSummary {
   kind: ToolKind;
   verb: string;
   target: string;
-  preview: [string, string][] | null;
+  /** What the agent says the command is for. */
+  description?: string;
+  preview: DiffLine[] | null;
 }
 
 const PREVIEW_LINES = 40;
 
-function previewLines(sign: string, value: string): [string, string][] {
-  return value.split("\n").map((line): [string, string] => [sign, line]);
-}
-
-function capped(lines: [string, string][]): [string, string][] {
-  if (lines.length <= PREVIEW_LINES) return lines;
-  return [...lines.slice(0, PREVIEW_LINES), [" ", `… ${lines.length - PREVIEW_LINES} more lines`]];
+export function capped(lines: DiffLine[] | null, max = PREVIEW_LINES): DiffLine[] | null {
+  if (!lines || lines.length <= max) return lines;
+  return [...lines.slice(0, max), [" ", `… ${lines.length - max} more lines`]];
 }
 
 export function describeAction(name: string, input: unknown, repos?: RepoScope): ActionSummary {
   const path = relativePath(str(input, "file_path") ?? str(input, "notebook_path") ?? "", repos);
   switch (name) {
-    case "Bash": {
-      const command = str(input, "command") ?? "";
-      const description = str(input, "description");
+    case "Bash":
       return {
         kind: "run",
         verb: "Run",
-        target: command,
-        preview: description ? [[" ", description]] : null,
+        target: str(input, "command") ?? "",
+        description: str(input, "description"),
+        preview: null,
       };
-    }
     case "Edit":
-    case "MultiEdit": {
-      const before = str(input, "old_string");
-      const after = str(input, "new_string");
-      const preview =
-        before !== undefined && after !== undefined
-          ? capped([...previewLines("-", before), ...previewLines("+", after)])
-          : null;
-      return { kind: "edit", verb: "Edit", target: path, preview };
-    }
-    case "Write": {
-      const content = str(input, "content");
-      return {
-        kind: "edit",
-        verb: "Write",
-        target: path,
-        preview: content ? capped(previewLines("+", content.replace(/\n$/, ""))) : null,
-      };
-    }
+    case "MultiEdit":
+    case "Write":
     case "NotebookEdit":
-      return { kind: "edit", verb: "Edit", target: path, preview: null };
     case "ApplyPatch": {
-      const changes = patchChanges(input);
-      const lines = changes.flatMap((c) =>
-        c.diff
-          .split("\n")
-          .filter((l) => l && !l.startsWith("@@"))
-          .map((l): [string, string] => [l[0] === "+" || l[0] === "-" ? l[0] : " ", l.slice(1)]),
-      );
-      const others = changes.length > 1 ? ` and ${plural(changes.length - 1, "more file")}` : "";
+      const others = patchChanges(input).length - 1;
       return {
         kind: "edit",
-        verb: "Edit",
-        target: `${path}${others}`,
-        preview: lines.length > 0 ? capped(lines) : null,
+        verb: name === "Write" ? "Write" : "Edit",
+        target: others > 0 ? `${path} and ${plural(others, "more file")}` : path,
+        preview: capped(editLines(name, input)),
       };
     }
     case "WebFetch":

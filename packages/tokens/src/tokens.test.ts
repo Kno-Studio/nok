@@ -25,11 +25,21 @@ describe("names", () => {
 
 describe.each(themes)("%s contrast", (theme) => {
   const p = palettes[theme];
-  const surfaces = [p.canvas, p.raised, p.hover, p.selected];
+  const surfaces = [p.canvas, p.raised, p.hover, p.selected, p["group-selected"]];
 
   it("keeps every text grey at WCAG AA (4.5:1) on every surface", () => {
     for (const fg of [p.fg, p["fg-2"], p["fg-3"]]) {
       for (const bg of surfaces) expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("keeps menu text readable on glass, even over a blurred page of text", () => {
+    // Blurred text averages out to about a fifth ink; canvas shows through the rest.
+    const page = p.canvas.l + (p.ink.l - p.canvas.l) * 0.2;
+    const a = p.glass.a ?? 1;
+    const behind = { ...p.glass, l: p.glass.l * a + page * (1 - a), a: undefined };
+    for (const fg of [p.fg, p["fg-2"]]) {
+      expect(contrast(fg, behind)).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -43,6 +53,14 @@ describe.each(themes)("%s contrast", (theme) => {
     expect(contrast(p["add-fg"], p["add-bg"])).toBeGreaterThanOrEqual(4.5);
     expect(contrast(p["del-fg"], p["del-bg"])).toBeGreaterThanOrEqual(4.5);
     expect(contrast(p.danger, p.canvas)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps the tints readable as text", () => {
+    for (const tint of [p["tint-edit"], p["tint-run"], p["tint-look"]]) {
+      for (const bg of [p.canvas, p.raised, p.hover]) {
+        expect(contrast(tint, bg)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   it("keeps ink and on-ink apart for solid buttons", () => {

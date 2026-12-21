@@ -1,0 +1,135 @@
+import {
+  FileDiff,
+  FileSearch,
+  FolderPlus,
+  Gauge,
+  Keyboard,
+  type LucideIcon,
+  Moon,
+  PanelLeft,
+  PanelRight,
+  Settings,
+  ShieldCheck,
+  SquarePen,
+  SquareTerminal,
+  Sun,
+  UserPlus,
+} from "lucide-react";
+import { useResolvedTheme } from "@/hooks/useResolvedTheme";
+import type { ShortcutId } from "@/shortcuts/registry";
+import { getSession, useNok } from "@/state/session";
+import { openSettings, setTheme, showThread, toggleSidebar, ui } from "@/state/ui";
+import { findFile, showTab, showTerminal, toggleWorkbench } from "@/state/workbench";
+
+export interface PaletteCommand {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  /** Other words someone may type for it. */
+  keywords?: string;
+  keys?: ShortcutId;
+  run: () => void;
+}
+
+export function usePaletteCommands(): PaletteCommand[] {
+  const dark = useResolvedTheme() === "dark";
+  const inThread = useNok((s) => s.activeThreadId !== null);
+  return [
+    {
+      id: "new-thread",
+      label: "New thread",
+      icon: SquarePen,
+      keywords: "chat start",
+      keys: "new-thread",
+      run: () => {
+        getSession().openThread(null);
+        showThread();
+      },
+    },
+    { id: "find-file", label: "Go to file", icon: FileSearch, keys: "find-file", run: findFile },
+    {
+      id: "terminal",
+      label: "Terminal",
+      icon: SquareTerminal,
+      keywords: "shell console",
+      keys: "terminal",
+      run: () => void showTerminal(),
+    },
+    ...(inThread
+      ? [
+          {
+            id: "changes",
+            label: "View changes",
+            icon: FileDiff,
+            keywords: "diff git review commit",
+            run: () => showTab({ kind: "changes" }),
+          },
+        ]
+      : []),
+    {
+      id: "sidebar",
+      label: "Toggle sidebar",
+      icon: PanelLeft,
+      keys: "sidebar",
+      run: toggleSidebar,
+    },
+    {
+      id: "workbench",
+      label: "Toggle workbench",
+      icon: PanelRight,
+      keywords: "panel",
+      keys: "workbench",
+      run: () => toggleWorkbench(),
+    },
+    {
+      id: "theme",
+      label: dark ? "Switch to light mode" : "Switch to dark mode",
+      icon: dark ? Sun : Moon,
+      keywords: "toggle theme dark light",
+      run: () => setTheme(dark ? "light" : "dark"),
+    },
+    {
+      id: "new-space",
+      label: "New space",
+      icon: FolderPlus,
+      keywords: "add repo folder project",
+      run: () => ui.set({ spaceDialog: { open: true } }),
+    },
+    {
+      id: "new-profile",
+      label: "New profile",
+      icon: UserPlus,
+      run: () => openSettings("profiles", { newProfile: true }),
+    },
+    {
+      id: "usage",
+      label: "Usage & details",
+      icon: Gauge,
+      keywords: "limit tokens plan quota",
+      run: () => openSettings("usage"),
+    },
+    {
+      id: "permissions",
+      label: "Permissions",
+      icon: ShieldCheck,
+      keywords: "trust rules allow",
+      run: () => openSettings("permissions"),
+    },
+    {
+      id: "settings",
+      label: "Settings",
+      icon: Settings,
+      keywords: "preferences options",
+      keys: "settings",
+      run: () => openSettings(),
+    },
+    {
+      id: "shortcuts",
+      label: "Keyboard shortcuts",
+      icon: Keyboard,
+      keywords: "keys help",
+      keys: "shortcuts",
+      run: () => ui.set({ shortcutsOpen: true }),
+    },
+  ];
+}

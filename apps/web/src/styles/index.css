@@ -31,6 +31,19 @@
   }
 }
 
+/* In the desktop app the header row is the title bar: it moves the window, its controls don't. */
+@utility app-drag {
+  -webkit-app-region: drag;
+  user-select: none;
+
+  & :is(button, a, input, [role="tab"]) {
+    -webkit-app-region: no-drag;
+  }
+}
+@utility app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
 /* Reduced motion must win over every component's own animation, hence !important. */
 /* biome-ignore-start lint/complexity/noImportantStyles: reduced motion overrides all animations */
 @media (prefers-reduced-motion: reduce) {

@@ -66,6 +66,12 @@ async function start() {
     appOrigins: devUrl ? [new URL(devUrl).origin] : [APP_ORIGIN],
     log,
   });
+  app.setAboutPanelOptions({
+    applicationName: "Nok",
+    applicationVersion: app.getVersion(),
+    version: "",
+    copyright: "Copyright © Kno Studio",
+  });
   Menu.setApplicationMenu(
     buildMenu((id) => win?.webContents.send(CHANNELS.shortcut, id), !app.isPackaged),
   );

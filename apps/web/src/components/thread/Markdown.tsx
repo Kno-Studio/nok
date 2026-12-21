@@ -27,7 +27,9 @@ const components: Components = {
   h4: ({ children }) => <h4 className="text-base font-semibold">{children}</h4>,
   strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
   blockquote: ({ children }) => (
-    <blockquote className="border-l-2 border-line pl-3 text-fg-2">{children}</blockquote>
+    <blockquote className="flex flex-col gap-2 rounded-row bg-raised px-3 py-2 text-fg-2">
+      {children}
+    </blockquote>
   ),
   hr: () => <hr className="border-line" />,
   // Inline code by default; inside <pre> the block styles below take over.

@@ -6,12 +6,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@nok/ui/components/dropdown-menu";
+import { SidebarGroup } from "@nok/ui/components/sidebar-group";
 import { SidebarRow } from "@nok/ui/components/sidebar-row";
 import { cn } from "cn";
 import { ChevronRight, FolderGit2, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { getSession } from "@/state/session";
-import { toggleSpaceCollapsed, ui, useUi } from "@/state/ui";
+import { showNewThread, toggleSpaceCollapsed, ui, useUi } from "@/state/ui";
 import { ThreadRow } from "./ThreadRow";
 
 interface SpaceGroupProps {
@@ -21,10 +22,17 @@ interface SpaceGroupProps {
   activeThreadId: string | null;
 }
 
+const SHOWN = 8;
+
+/** The newest threads, plus any older one that is open, busy or unread. */
+const worthShowing = (activeId: string | null) => (t: ThreadState, index: number) =>
+  index < SHOWN || t.id === activeId || t.status !== "idle" || t.unread;
+
 /** A space as an Arc-style group: header row, then its threads, collapsible. */
 export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGroupProps) {
   const collapsed = useUi((s) => s.collapsed[space.id] === true);
   const [renaming, setRenaming] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   // The closing menu would pull focus back to its trigger, so rename waits until it has closed.
   const renameNext = useRef(false);
@@ -37,9 +45,12 @@ export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGrou
     return () => clearTimeout(id);
   }, [renaming]);
 
+  const shown = showAll ? threads : threads.filter(worthShowing(activeThreadId));
+  const hidden = threads.length - shown.length;
+
   const newThread = () => {
     session.selectSpace(space.id);
-    ui.set({ view: "thread", resume: null });
+    showNewThread();
   };
 
   const finishRename = (value: string) => {
@@ -51,7 +62,7 @@ export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGrou
   };
 
   return (
-    <section aria-label={space.name} className="flex flex-col gap-px">
+    <SidebarGroup aria-label={space.name} open={!collapsed}>
       {renaming ? (
         <input
           ref={field}
@@ -126,9 +137,18 @@ export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGrou
         </div>
       )}
       {!collapsed &&
-        threads.map((thread) => (
+        shown.map((thread) => (
           <ThreadRow key={thread.id} thread={thread} active={thread.id === activeThreadId} />
         ))}
+      {!collapsed && (hidden > 0 || (showAll && threads.length > SHOWN)) && (
+        <button
+          type="button"
+          onClick={() => setShowAll(!showAll)}
+          className="h-row rounded-row pl-8 text-left text-xs text-fg-3 hover:bg-hover hover:text-fg"
+        >
+          {showAll ? "Show fewer" : `Show ${hidden} more`}
+        </button>
+      )}
       {!collapsed && threads.length === 0 && (
         <button
           type="button"
@@ -138,6 +158,6 @@ export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGrou
           New thread
         </button>
       )}
-    </section>
+    </SidebarGroup>
   );
 }

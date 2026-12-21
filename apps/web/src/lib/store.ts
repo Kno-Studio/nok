@@ -28,3 +28,20 @@ export function createStore<T>(initial: T): Store<T> {
 export function useStore<T, S>(store: Pick<Store<T>, "get" | "subscribe">, select: (s: T) => S): S {
   return useSyncExternalStore(store.subscribe, () => select(store.get()));
 }
+
+export function readJson<T>(key: string, fallback: T): T {
+  try {
+    return (JSON.parse(localStorage.getItem(key) ?? "null") as T | null) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export const writeJson = (key: string, value: unknown) =>
+  localStorage.setItem(key, JSON.stringify(value));
+
+/** Sets a key and moves it to the end, dropping the oldest past `max`. */
+export function setRecent<T>(all: Record<string, T>, key: string, value: T, max = 100) {
+  const { [key]: _, ...rest } = all;
+  return Object.fromEntries([...Object.entries(rest), [key, value] as const].slice(-max));
+}

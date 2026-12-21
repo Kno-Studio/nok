@@ -1,8 +1,12 @@
 import type { RepoFile } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
+import { ImagePreview } from "@nok/ui/components/image-preview";
+import { ImageThumb } from "@nok/ui/components/image-thumb";
 import { cn } from "cn";
 import { ArrowUp, FileText, Paperclip, Square } from "lucide-react";
 import {
+  type ClipboardEvent,
+  type DragEvent,
   type FormEvent,
   type KeyboardEvent,
   type MouseEvent,
@@ -11,23 +15,29 @@ import {
   useRef,
   useState,
 } from "react";
+import { useComposerImages } from "@/hooks/useComposerImages";
+import { useDraft } from "@/hooks/useDraft";
 import { matchFiles, mention, mentionAt } from "@/lib/file-match";
+import { IMAGE_ACCEPT, imageFiles } from "@/lib/images";
 
 interface ComposerProps {
+  /** Whose unsent text this is: a thread or a space. */
+  draft: string;
   placeholder?: string;
   label?: string;
   size?: "start" | "reply";
   running?: boolean;
   onStop?: () => void;
-  onSubmit?: (text: string) => void;
+  onSubmit?: (text: string, images: string[]) => void;
   files?: () => Promise<RepoFile[]>;
   multiRepo?: boolean;
-  /** Chips for repos, model, mode and worktree; they sit inside, beside attach. */
+  /** Chips for repos, model, mode and worktree; they sit under the block. */
   options?: ReactNode;
 }
 
-/** A raised block with no border: text on top, attach, chips and send below. */
+/** A see-through block: text on top, attach and send below, chips underneath. */
 export function Composer({
+  draft,
   placeholder = "Describe a task, paste an error, or @ a file",
   label = "Task",
   size = "start",
@@ -40,11 +50,16 @@ export function Composer({
 }: ComposerProps) {
   const id = useId();
   const input = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(draft);
   const [picker, setPicker] = useState<{ start: number; query: string } | null>(null);
   const [all, setAll] = useState<RepoFile[] | null>(null);
   const [selected, setSelected] = useState(0);
-  const canSend = !running && onSubmit !== undefined && text.trim().length > 0;
+  const images = useComposerImages();
+  const imagePicker = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
+  const hasContent = text.trim().length > 0 || images.images.length > 0;
+  const canSend = !running && onSubmit !== undefined && hasContent && !images.uploading;
   const matches = picker && all ? matchFiles(all, picker.query) : [];
 
   const track = (value: string, caret: number) => {
@@ -64,24 +79,34 @@ export function Composer({
     requestAnimationFrame(() => input.current?.setSelectionRange(at, at));
   };
 
-  const attach = () => {
-    const el = input.current;
-    if (!el) return;
-    const caret = el.selectionStart ?? text.length;
-    const gap = caret > 0 && !/\s/.test(text[caret - 1] ?? "") ? " " : "";
-    const next = `${text.slice(0, caret)}${gap}@${text.slice(caret)}`;
-    setText(next);
-    el.focus();
-    const at = caret + gap.length + 1;
-    requestAnimationFrame(() => el.setSelectionRange(at, at));
-    track(next, at);
-  };
-
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
     if (!canSend || !onSubmit) return;
-    onSubmit(text.trim());
+    onSubmit(text.trim(), images.ids);
     setText("");
+    images.clear();
+  };
+
+  // Text pastes as usual; only a paste that holds images is taken over.
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = imageFiles(e.clipboardData.files);
+    if (files.length === 0) return;
+    e.preventDefault();
+    images.add(files);
+  };
+
+  const carriesFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
+  const onDragOver = (e: DragEvent<HTMLFormElement>) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    setDragging(true);
+  };
+  const onDrop = (e: DragEvent<HTMLFormElement>) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    setDragging(false);
+    images.add(imageFiles(e.dataTransfer.files));
+    input.current?.focus();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -114,12 +139,20 @@ export function Composer({
   };
 
   return (
-    <form onSubmit={submit} className="relative">
+    <form
+      onSubmit={submit}
+      onDragOver={onDragOver}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={onDrop}
+      className="relative"
+    >
       {picker && (
         <div
           role="listbox"
           aria-label="Files"
-          className="absolute inset-x-0 bottom-full z-20 mb-2 flex flex-col rounded-row bg-raised p-1 shadow-float"
+          className="absolute inset-x-0 bottom-full z-20 mb-2 flex flex-col rounded-row glass p-1 shadow-float"
         >
           {all === null ? (
             <span className="px-2 py-1 text-sm text-fg-3">Loading files…</span>
@@ -154,8 +187,27 @@ export function Composer({
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: a pointer convenience; the textarea is reachable by keyboard. */}
       <div
         onClick={focusInput}
-        className="flex cursor-text flex-col gap-1 rounded-panel bg-raised p-2 transition-shadow focus-within:ring-1 focus-within:ring-line-strong"
+        className={cn(
+          "flex cursor-text flex-col gap-1 rounded-panel border border-line glass p-2 transition-shadow focus-within:ring-1 focus-within:ring-line-strong",
+          dragging && "ring-2 ring-ink",
+        )}
       >
+        {images.images.length > 0 && (
+          <ul aria-label="Images" className="flex flex-wrap gap-2 px-1 pt-1">
+            {images.images.map((image) => (
+              <li key={image.key}>
+                <ImageThumb
+                  size="sm"
+                  src={image.url}
+                  alt={image.name}
+                  busy={!image.id}
+                  onOpen={() => setPreview(image)}
+                  onRemove={() => images.remove(image.key)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
         <label htmlFor={id} className="sr-only">
           {label}
         </label>
@@ -172,6 +224,7 @@ export function Composer({
           }}
           onBlur={() => setPicker(null)}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
           placeholder={placeholder}
           className={cn(
             "field-sizing-content max-h-72 w-full resize-none bg-transparent px-2 pt-1 text-base text-fg outline-none placeholder:text-fg-4",
@@ -179,22 +232,38 @@ export function Composer({
           )}
         />
         {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: same pointer convenience as the block. */}
-        <div onClick={focusInput} className="flex min-w-0 items-center gap-1">
-          {files && (
-            <Button
-              variant="ghost"
-              size="icon"
-              type="button"
-              aria-label="Mention a file"
-              onClick={attach}
-              className="text-fg-3"
-            >
-              <Paperclip className="size-4" strokeWidth={1.75} />
-            </Button>
-          )}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{options}</div>
+        <div onClick={focusInput} className="flex items-center justify-between">
+          <Button
+            variant="ghost"
+            size="icon"
+            type="button"
+            aria-label="Add images"
+            title="Add images, or paste or drop them here"
+            onClick={() => imagePicker.current?.click()}
+            className="text-fg-3"
+          >
+            <Paperclip className="size-4" strokeWidth={1.75} />
+          </Button>
+          <input
+            ref={imagePicker}
+            type="file"
+            accept={IMAGE_ACCEPT}
+            multiple
+            hidden
+            onChange={(e) => {
+              images.add([...(e.target.files ?? [])]);
+              e.target.value = "";
+              input.current?.focus();
+            }}
+          />
           {running ? (
-            <Button type="button" size="send" aria-label="Stop" onClick={onStop}>
+            <Button
+              type="button"
+              size="send"
+              aria-label="Stop"
+              onClick={onStop}
+              className="ml-auto"
+            >
               <Square className="size-3.5 fill-current" strokeWidth={2} />
             </Button>
           ) : (
@@ -203,12 +272,19 @@ export function Composer({
               size="send"
               aria-label={size === "start" ? "Start thread" : "Send"}
               disabled={!canSend}
+              className="ml-auto"
             >
               <ArrowUp className="size-4" strokeWidth={2} />
             </Button>
           )}
         </div>
       </div>
+      <ImagePreview
+        src={preview?.url ?? null}
+        alt={preview?.name ?? ""}
+        onClose={() => setPreview(null)}
+      />
+      {options && <div className="flex flex-wrap items-center gap-1 px-1 pt-1">{options}</div>}
     </form>
   );
 }

@@ -1,11 +1,12 @@
 import type { AllowRule, RepoRules, Space } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { NoticeRow } from "@nok/ui/components/notice-row";
-import { Toggle } from "@nok/ui/components/toggle";
+import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
+import { Switch } from "@nok/ui/components/switch";
+import { FolderGit2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useProfileSpaces } from "@/hooks/useProfileSpaces";
 import { getSession } from "@/state/session";
-import { Field } from "./Field";
 
 const ruleLabel = (rule: AllowRule) =>
   rule.command.startsWith("prefix:") ? `${rule.command.slice("prefix:".length)} …` : rule.command;
@@ -29,54 +30,54 @@ function SpaceRules({ space }: { space: Space }) {
   };
 
   return (
-    <section aria-label={space.name} className="flex flex-col border-b border-line py-3">
-      <h3 className="text-sm font-semibold text-fg">{space.name}</h3>
-      {error && <NoticeRow tone="danger">{error}</NoticeRow>}
+    <SettingGroup title={space.name}>
+      {error && (
+        <div className="px-4 py-3">
+          <NoticeRow tone="danger">{error}</NoticeRow>
+        </div>
+      )}
       {repos?.map((repo) => (
-        <div key={repo.path} className="flex flex-col">
-          <Field
-            label={repo.name}
-            hint={
-              repo.trusted ? (
-                "Full access can be used here."
-              ) : (
-                <span className="break-all">{repo.path}</span>
-              )
-            }
-          >
-            <Toggle
-              pressed={repo.trusted}
-              onPressedChange={(on) => act(session.trustRepo(repo.path, on))}
-            >
-              {repo.trusted ? "Trusted" : "Trust"}
-            </Toggle>
-          </Field>
-          {repo.rules.length === 0 ? (
-            <p className="pb-2 text-sm text-fg-3">
-              No always-allow rules. Choose “Always allow in this repo” on a command approval to add
-              one.
-            </p>
-          ) : (
-            <ul aria-label={`Always allowed in ${repo.name}`} className="flex flex-col pb-2">
+        <SettingRow
+          key={repo.path}
+          icon={<FolderGit2 strokeWidth={1.75} />}
+          label={repo.name}
+          hint={<span className="font-mono text-xs break-all">{repo.path}</span>}
+          control={
+            <>
+              <span className="text-sm text-fg-3">{repo.trusted ? "Trusted" : "Not trusted"}</span>
+              <Switch
+                aria-label={`Trust ${repo.name}`}
+                checked={repo.trusted}
+                onCheckedChange={(on) => act(session.trustRepo(repo.path, on))}
+              />
+            </>
+          }
+        >
+          {repo.rules.length > 0 && (
+            <ul aria-label={`Always allowed in ${repo.name}`} className="flex flex-wrap gap-2 pl-7">
               {repo.rules.map((rule) => (
-                <li key={rule.command} className="flex h-row items-center gap-2">
-                  <code className="min-w-0 flex-1 truncate font-mono text-sm text-ink">
+                <li
+                  key={rule.command}
+                  className="flex h-control max-w-full items-center gap-1 rounded-control bg-hover pl-2"
+                >
+                  <code className="min-w-0 truncate font-mono text-xs text-fg-2">
                     {ruleLabel(rule)}
                   </code>
                   <Button
-                    variant="ghost"
-                    size="xs"
+                    variant="quiet"
+                    size="icon-sm"
+                    aria-label={`Stop always allowing ${ruleLabel(rule)}`}
                     onClick={() => act(session.removeRule({ repoPath: repo.path, rule }))}
                   >
-                    Remove
+                    <X className="size-3" strokeWidth={2} />
                   </Button>
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </SettingRow>
       ))}
-    </section>
+    </SettingGroup>
   );
 }
 
@@ -84,16 +85,19 @@ export function PermissionsSettings() {
   const spaces = useProfileSpaces();
   if (!spaces) return null;
   return (
-    <div className="flex flex-col">
-      <p className="pb-2 text-sm text-fg-3">
-        Always-allow rules live in each repo’s <code className="font-mono">.nok/settings.json</code>
-        . Rules a repo was cloned with only count once you trust it. Full access is only offered
-        when every repo in a space is trusted.
-      </p>
-      {spaces.length === 0 && <p className="text-sm text-fg-3">This profile has no spaces yet.</p>}
+    <>
+      {spaces.length === 0 && (
+        <p className="px-1 text-sm text-fg-3">This profile has no spaces yet.</p>
+      )}
       {spaces.map((space) => (
         <SpaceRules key={space.id} space={space} />
       ))}
-    </div>
+      <p className="px-1 text-sm text-fg-3">
+        Full access works once every folder in a space is trusted. To let one command through, pick
+        “Always allow in this repo” when the agent asks. Those rules are kept in the repo’s{" "}
+        <code className="font-mono text-xs">.nok/settings.json</code>, and ones that came with a
+        clone only count once you trust it.
+      </p>
+    </>
   );
 }

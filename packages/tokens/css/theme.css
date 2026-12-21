@@ -6,6 +6,9 @@
   --color-raised: var(--nok-raised);
   --color-hover: var(--nok-hover);
   --color-selected: var(--nok-selected);
+  --color-group: var(--nok-group);
+  --color-group-hover: var(--nok-group-hover);
+  --color-group-selected: var(--nok-group-selected);
   --color-inset: var(--nok-inset);
   --color-line: var(--nok-line);
   --color-line-strong: var(--nok-line-strong);
@@ -19,6 +22,12 @@
   --color-add-bg: var(--nok-add-bg);
   --color-del-fg: var(--nok-del-fg);
   --color-del-bg: var(--nok-del-bg);
+  --color-tint-edit: var(--nok-tint-edit);
+  --color-tint-run: var(--nok-tint-run);
+  --color-tint-look: var(--nok-tint-look);
+  --color-scrim: var(--nok-scrim);
+  --color-glass: var(--nok-glass);
+  --color-glass-hover: var(--nok-glass-hover);
   --color-danger: var(--nok-danger);
   --color-background: var(--nok-canvas);
   --color-foreground: var(--nok-fg);
@@ -64,6 +73,9 @@
   --spacing-row: 28px;
   --spacing-send: 34px;
   --spacing-header: 44px;
+  --spacing-toggle: 42px;
+  --spacing-window-inset: var(--nok-window-inset);
+  --spacing-toggle-inset: calc(var(--nok-window-inset) + 42px);
   --shadow-*: initial;
   --shadow-float: var(--nok-shadow-float);
   --ease-*: initial;
@@ -81,4 +93,12 @@
       opacity: 0.25;
     }
   }
+}
+
+/* A see-through surface. Quiet text goes one step stronger, as what's behind eats contrast. */
+@utility glass {
+  --nok-hover: var(--nok-glass-hover);
+  --nok-fg-3: var(--nok-fg-2);
+  background-color: var(--nok-glass);
+  backdrop-filter: blur(16px);
 }

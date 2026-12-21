@@ -1,20 +1,16 @@
-import { activeSpace } from "@nok/client-runtime";
+import { activeSpace, emptyThreads } from "@nok/client-runtime";
 import { Skeleton } from "@nok/ui/components/skeleton";
 import { useRef } from "react";
-import { SettingsView } from "@/components/settings/SettingsView";
-import { SetupScreen } from "@/components/setup/SetupScreen";
 import { NewThread } from "@/components/thread/NewThread";
 import { ThreadHeader } from "@/components/thread/ThreadHeader";
 import { ThreadView } from "@/components/thread/ThreadView";
 import { isReady } from "@/lib/agents";
 import { useNok } from "@/state/session";
-import { useUi } from "@/state/ui";
 
 const OFFLINE = "Can’t reach the Nok daemon. Run pnpm dev; this page reconnects by itself.";
 const RECONNECTING = "Reconnecting to the Nok daemon…";
 
 export function MainPane() {
-  const view = useUi((s) => s.view);
   const status = useNok((s) => s.status);
   const agents = useNok((s) => s.agents);
   const newAgent = useNok((s) => s.newThreadAgent);
@@ -22,6 +18,8 @@ export function MainPane() {
   const space = useNok(activeSpace);
   const requestError = useNok((s) => s.requestError);
   const opened = useNok((s) => (s.activeThreadId ? s.threads.byId[s.activeThreadId] : undefined));
+  // Reopening the last thread after a reload: it's known by id before the threads arrive.
+  const reopening = useNok((s) => s.activeThreadId !== null && s.threads === emptyThreads);
   const everConnected = useRef(false);
   if (status === "connected") everConnected.current = true;
 
@@ -43,19 +41,14 @@ export function MainPane() {
   const notice = blocker ?? requestError;
   const canSend = status === "connected" && agentReady;
 
-  const title =
-    view === "setup" ? "Setup" : view === "settings" ? "Settings" : (thread?.title ?? "New thread");
-  const place = view === "thread" ? ((thread ? threadSpace : space)?.name ?? "Nok") : "Nok";
+  const title = thread?.title ?? (reopening ? "" : "New thread");
+  const place = (thread ? threadSpace : space)?.name ?? "Nok";
 
   return (
     <main className="flex h-full min-w-0 flex-col">
-      <ThreadHeader place={place} title={title} />
+      <ThreadHeader place={place} title={title} agent={thread?.agent ?? newAgent} />
       <div className="relative min-h-0 flex-1">
-        {view === "setup" ? (
-          <SetupScreen />
-        ) : view === "settings" ? (
-          <SettingsView />
-        ) : spaces === null && status !== "offline" ? (
+        {(spaces === null || reopening) && status !== "offline" ? (
           <div role="status" aria-busy="true" aria-label="Loading" className="px-8 pt-[18vh]">
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
               <Skeleton className="h-6 w-80" />

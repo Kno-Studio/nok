@@ -1,26 +1,38 @@
 import { z } from "zod";
 import { AgentId, ModelId, Resume } from "../agent.ts";
+import { Images } from "../attachments.ts";
 import { Commit, RepoChanges, ThreadMode } from "../changes.ts";
 import { Ok, Prompt, Seq, SpaceId, ThreadId } from "../common.ts";
 import { PermissionMode } from "../permissions.ts";
 import { ThreadPush } from "../pushes.ts";
 import { ApprovalDecision } from "../thread.ts";
 
+/** Text, images or both: a message needs one of them. */
+const Message = {
+  prompt: z.string().trim().max(100_000),
+  images: Images.default([]),
+};
+const hasContent = (m: { prompt: string; images: string[] }) =>
+  m.prompt.length > 0 || m.images.length > 0;
+const EMPTY = { message: "Write something or add an image." };
+
 export const threadMethods = {
   "thread.start": {
-    params: z.object({
-      spaceId: SpaceId,
-      prompt: Prompt,
-      mode: ThreadMode.default("local"),
-      agent: AgentId.default("claude"),
-      model: ModelId.default("default"),
-      resume: Resume.optional(),
-      permission: PermissionMode.default("supervised"),
-    }),
+    params: z
+      .object({
+        spaceId: SpaceId,
+        ...Message,
+        mode: ThreadMode.default("local"),
+        agent: AgentId.default("claude"),
+        model: ModelId.default("default"),
+        resume: Resume.optional(),
+        permission: PermissionMode.default("supervised"),
+      })
+      .refine(hasContent, EMPTY),
     result: z.object({ threadId: ThreadId }),
   },
   "thread.send": {
-    params: z.object({ threadId: ThreadId, prompt: Prompt }),
+    params: z.object({ threadId: ThreadId, ...Message }).refine(hasContent, EMPTY),
     result: Ok,
   },
   "thread.interrupt": {

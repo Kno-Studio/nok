@@ -1,33 +1,36 @@
 import { cn } from "cn";
-import type { LucideIcon } from "lucide-react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { type Tint, tintText } from "./tint";
 
 export type ToolTone = "default" | "pending" | "denied" | "failed";
 
 /**
- * One agent tool call: icon, a plain-language label, mono meta on the right. Output, if any,
- * opens below on click. Flat: no card, no rule.
+ * One agent tool call: a tinted icon, what it did, and mono meta on the right. Details, if any,
+ * open below on click. Flat: no card, no rule.
  */
 function ToolRow({
   icon: Icon,
-  label,
+  tint,
+  children,
   meta,
   tone = "default",
-  output,
+  details,
   nested = false,
   action,
 }: {
   icon: LucideIcon;
-  label: string;
-  meta?: string;
+  tint?: Tint;
+  children: ReactNode;
+  meta?: ReactNode;
   tone?: ToolTone;
-  output?: string;
+  details?: ReactNode;
   nested?: boolean;
   /** A secondary control shown on hover, e.g. "show this file". */
   action?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const hasOutput = Boolean(output?.trim());
+  const color = tone === "failed" ? "text-danger" : tint ? tintText[tint] : "text-fg-3";
   return (
     <div data-slot="tool-row" className={cn("group/tool relative", nested && "pl-6")}>
       {action && (
@@ -37,13 +40,27 @@ function ToolRow({
       )}
       <button
         type="button"
-        disabled={!hasOutput}
-        aria-expanded={hasOutput ? open : undefined}
+        disabled={!details}
+        aria-expanded={details ? open : undefined}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-row w-full items-center gap-2 rounded-row text-left text-sm text-fg-2 outline-none focus-visible:bg-hover enabled:hover:text-fg disabled:cursor-default"
+        className="group/row flex h-row w-full items-center gap-2 rounded-row text-left text-sm text-fg-2 outline-none focus-visible:bg-hover enabled:hover:text-fg disabled:cursor-default"
       >
-        <Icon aria-hidden="true" className="size-4 shrink-0 text-fg-3" strokeWidth={1.75} />
-        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className={cn("relative size-4 shrink-0", color)}>
+          <Icon
+            aria-hidden="true"
+            className="size-4 group-enabled/row:group-hover/row:opacity-0"
+            strokeWidth={1.75}
+          />
+          <ChevronRight
+            aria-hidden="true"
+            className={cn(
+              "absolute inset-0 size-4 opacity-0 transition-transform group-enabled/row:group-hover/row:opacity-100",
+              open && "rotate-90",
+            )}
+            strokeWidth={1.75}
+          />
+        </span>
+        <span className="min-w-0 flex-1 truncate">{children}</span>
         <span
           className={cn(
             "shrink-0 font-mono text-xs",
@@ -57,11 +74,7 @@ function ToolRow({
           {tone === "pending" ? "…" : meta}
         </span>
       </button>
-      {open && hasOutput && (
-        <pre className="mt-1 mb-2 max-h-60 overflow-auto rounded-row bg-raised px-3 py-2 font-mono text-xs whitespace-pre-wrap text-fg-2">
-          {output}
-        </pre>
-      )}
+      {open && details && <div className="mt-1 mb-2">{details}</div>}
     </div>
   );
 }

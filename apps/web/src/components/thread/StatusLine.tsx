@@ -1,30 +1,23 @@
 import type { ThreadState } from "@nok/client-runtime";
 import { AGENT_NAMES } from "@nok/contracts";
 import { useElapsed } from "@/hooks/useElapsed";
-import { currentUsage, planName } from "@/lib/agents";
-import { useNok } from "@/state/session";
 import { planProgress } from "./PlanBlock";
-import { UsageMeter } from "./UsageMeter";
 
-/** One quiet line above the composer: what the thread is doing, and how much plan is left. */
-export function StatusLine({ thread }: { thread?: ThreadState }) {
-  const newAgent = useNok((s) => s.newThreadAgent);
-  const agent = thread?.agent ?? newAgent;
-  const usage = useNok((s) => currentUsage(s.threads.usage[agent]));
-  const plan = useNok((s) => planName(s.agents, agent));
-  const busy = thread?.status === "running" || thread?.status === "waiting";
-  const elapsed = useElapsed(busy ? (thread?.turnStartedAt ?? null) : null);
-  const step = planProgress(thread?.plan ?? null);
-  const commits = thread?.lastCommit;
+/** One quiet line above the composer: what the thread is doing. */
+export function StatusLine({ thread }: { thread: ThreadState }) {
+  const busy = thread.status === "running" || thread.status === "waiting";
+  const elapsed = useElapsed(busy ? thread.turnStartedAt : null);
+  const step = planProgress(thread.plan);
+  const commits = thread.lastCommit;
 
   let status: React.ReactNode = null;
-  if (thread && elapsed) {
+  if (elapsed) {
     status =
       thread.status === "waiting" ? (
         <span className="font-semibold text-ink">Needs your approval</span>
       ) : (
         <>
-          {AGENT_NAMES[agent]} is working{step && ` · ${step}`} ·{" "}
+          {AGENT_NAMES[thread.agent]} is working{step && ` · ${step}`} ·{" "}
           <span className="font-mono">{elapsed}</span>
         </>
       );
@@ -37,13 +30,12 @@ export function StatusLine({ thread }: { thread?: ThreadState }) {
     );
   }
 
-  if (!status && usage === null) return null;
+  if (!status) return null;
   return (
     <div className="flex h-6 items-center gap-4 px-1 text-xs text-fg-3">
       <span role="status" className="min-w-0 flex-1 truncate">
         {status}
       </span>
-      {usage !== null && <UsageMeter plan={plan} percentLeft={100 - usage} />}
     </div>
   );
 }

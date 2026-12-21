@@ -1,6 +1,9 @@
 import type { ThreadState } from "@nok/client-runtime";
 import type { Space } from "@nok/contracts";
+import { EdgeFade } from "@nok/ui/components/edge-fade";
 import { NoticeRow } from "@nok/ui/components/notice-row";
+import { useRef } from "react";
+import { useHeight } from "@/hooks/useHeight";
 import { otherReady, planName } from "@/lib/agents";
 import { getSession, useNok } from "@/state/session";
 import { Composer } from "./Composer";
@@ -21,6 +24,8 @@ interface ThreadViewProps {
 
 export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) {
   const session = getSession();
+  const dock = useRef<HTMLDivElement>(null);
+  const dockHeight = useHeight(dock);
   const plan = useNok((s) => planName(s.agents, thread.agent));
   const other = useNok((s) => otherReady(s.agents, thread.agent));
   // Paths in tool rows are shown relative to where the thread works (its worktrees, if any).
@@ -34,15 +39,20 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
     thread.items.some((it) => it.kind === "assistant" || it.kind === "tools");
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="relative flex h-full flex-col">
       <Transcript
+        key={thread.id}
         items={thread.items}
         plan={thread.plan}
         repos={repos}
+        dockHeight={dockHeight}
+        running={running}
         onAnswer={session.answerApproval}
       />
-      <div className="px-8 pt-2 pb-4">
-        <div className={`${COLUMN} mx-auto flex flex-col gap-2`}>
+      <EdgeFade side="top" />
+      <EdgeFade side="bottom" style={{ height: dockHeight }} />
+      <div ref={dock} className="pointer-events-none absolute inset-x-0 bottom-0 px-8 pt-8 pb-4">
+        <div className={`${COLUMN} mx-auto flex flex-col gap-2 *:pointer-events-auto`}>
           {thread.status === "paused" && (
             <LimitNotice
               plan={plan}
@@ -67,8 +77,12 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
           )}
           {notice && <NoticeRow tone="danger">{notice}</NoticeRow>}
           {planReady && canSend && <PlanApproval onApprove={session.approvePlan} />}
-          <StatusLine thread={thread} />
+          <div className="rounded-row glass px-1 empty:hidden">
+            <StatusLine thread={thread} />
+          </div>
           <Composer
+            key={thread.id}
+            draft={thread.id}
             size="reply"
             label="Reply"
             placeholder="Reply, or steer the agent"

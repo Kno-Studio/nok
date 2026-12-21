@@ -275,6 +275,33 @@ describe("thread_agent", () => {
       claude,
       next({ kind: "thread_agent", threadId: "t1", agent: "codex", from: "claude" }),
     );
-    expect(codex.usage).toEqual({ claude: limit });
+    const { status: _, ...window } = limit;
+    expect(codex.usage).toEqual({ claude: [window] });
+  });
+
+  it("keeps a limit window until the agent reports it again", () => {
+    const next = sequencer();
+    const report = (window: string, usedPercent: number) =>
+      next({
+        kind: "event",
+        threadId: "t1",
+        event: { type: "rate_limit", status: "allowed", window, usedPercent, resetsAt: 9 },
+      });
+    const state = [report("5-hour", 10), report("weekly", 40), report("5-hour", 20)].reduce(
+      (s, push) => applyPush(s, push),
+      emptyThreads,
+    );
+    expect(state.usage.claude?.map((w) => [w.window, w.usedPercent])).toEqual([
+      ["weekly", 40],
+      ["5-hour", 20],
+    ]);
+  });
+
+  it("adds up a thread's tokens", () => {
+    const next = sequencer();
+    const used = (inputTokens: number, outputTokens: number) =>
+      next({ kind: "event", threadId: "t1", event: { type: "usage", inputTokens, outputTokens } });
+    const state = applyPush(applyPush(emptyThreads, used(100, 5)), used(200, 10));
+    expect(state.byId.t1?.tokens).toEqual({ input: 300, output: 15 });
   });
 });

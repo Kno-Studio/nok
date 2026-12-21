@@ -203,7 +203,16 @@ describe("Claude normaliser: limits and plans", () => {
         },
       }),
     );
-    expect(events).toMatchObject([{ type: "rate_limit", usedPercent: 8 }]);
+    expect(events).toMatchObject([
+      {
+        type: "rate_limit",
+        usedPercent: 8,
+        windows: [
+          { window: "5-hour", usedPercent: 8, resetsAt: null },
+          { window: "weekly", usedPercent: 33, resetsAt: null },
+        ],
+      },
+    ]);
   });
 
   it("shows TodoWrite as a plan, not a tool row", () => {

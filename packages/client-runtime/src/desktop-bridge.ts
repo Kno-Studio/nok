@@ -21,6 +21,8 @@ export interface DesktopBridge {
   onOpenThread(listener: (threadId: string) => void): () => void;
   /** A native menu item ran a shortcut. Returns an unsubscribe. */
   onShortcut(listener: (id: ShortcutId) => void): () => void;
+  /** Called at once with the current state, then on every change. Returns an unsubscribe. */
+  onFullScreen(listener: (fullScreen: boolean) => void): () => void;
 }
 
 export function desktopBridge(): DesktopBridge | undefined {

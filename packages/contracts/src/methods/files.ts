@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AttachmentId, ImageMime, MAX_IMAGE_BYTES } from "../attachments.ts";
 import { Ok, SpaceId, ThreadId } from "../common.ts";
 
 /** A file in one of the space's repos, or in the thread's worktree of it. */
@@ -29,6 +30,18 @@ export const fileMethods = {
   "editors.list": {
     params: z.object({}),
     result: z.object({ editors: z.array(EditorId) }),
+  },
+  /** Keeps an image under ~/.nok/attachments so a message can carry it. */
+  "attachment.add": {
+    params: z.object({
+      mime: ImageMime,
+      base64: z.string().max(Math.ceil(MAX_IMAGE_BYTES / 3) * 4),
+    }),
+    result: z.object({ id: AttachmentId }),
+  },
+  "attachment.read": {
+    params: z.object({ id: AttachmentId }),
+    result: z.object({ mime: ImageMime, base64: z.string() }),
   },
   "editor.open": {
     params: z.object({ ...FileRef, editor: EditorId, line: z.number().int().min(1).optional() }),

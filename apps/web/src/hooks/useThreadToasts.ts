@@ -3,10 +3,10 @@ import { toast } from "@nok/ui/components/sonner";
 import { useEffect, useRef } from "react";
 import { changeText, threadChanges } from "@/lib/thread-changes";
 import { getSession, useNok } from "@/state/session";
-import { ui } from "@/state/ui";
+import { showThread } from "@/state/ui";
 
 export function openThread(threadId: string) {
-  ui.set({ view: "thread" });
+  showThread();
   getSession().openThread(threadId);
 }
 

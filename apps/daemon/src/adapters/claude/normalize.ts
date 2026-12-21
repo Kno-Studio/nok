@@ -50,6 +50,10 @@ const WINDOWS: Record<string, string> = {
   seven_day_sonnet: "weekly Sonnet",
 };
 
+const windowName = (type: string) => WINDOWS[type] ?? type;
+const percent = (used: number | undefined) =>
+  used === undefined ? null : Math.min(100, Math.max(0, used * 100));
+
 function rateLimit(info: RateLimitLine["rate_limit_info"]): AgentEvent {
   const status =
     info.status === "rejected" ? "limited" : info.status === "allowed" ? "allowed" : "warning";
@@ -57,9 +61,19 @@ function rateLimit(info: RateLimitLine["rate_limit_info"]): AgentEvent {
   return {
     type: "rate_limit",
     status,
-    window: info.rateLimitType ? (WINDOWS[info.rateLimitType] ?? info.rateLimitType) : null,
-    usedPercent: used === undefined ? null : Math.min(100, Math.max(0, used * 100)),
+    window: info.rateLimitType ? windowName(info.rateLimitType) : null,
+    usedPercent: percent(used),
     resetsAt: info.resetsAt ? info.resetsAt * 1000 : null,
+    ...(info.unifiedWindows && {
+      windows: Object.entries(info.unifiedWindows).map(([type, w]) => {
+        const resetsAt = w.resetsAt ?? (type === info.rateLimitType ? info.resetsAt : undefined);
+        return {
+          window: windowName(type),
+          usedPercent: percent(w.utilization),
+          resetsAt: resetsAt ? resetsAt * 1000 : null,
+        };
+      }),
+    }),
   };
 }
 

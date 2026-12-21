@@ -8,6 +8,7 @@ import {
   type ServerMessage,
 } from "@nok/contracts";
 import type { AgentRegistry } from "./agents/registry.ts";
+import { type Attachments, createAttachments } from "./files/attachments.ts";
 import { workRoots } from "./files/roots.ts";
 import type { PushLog } from "./orchestrator/push-log.ts";
 import type { ThreadManager } from "./orchestrator/threads.ts";
@@ -34,6 +35,7 @@ export interface HandlerDeps {
   };
   log: PushLog;
   terminals: Terminals;
+  attachments?: Attachments;
   broadcast: (msg: ServerMessage) => void;
 }
 
@@ -50,6 +52,7 @@ export function createHandler({
   },
   log,
   terminals,
+  attachments = createAttachments(),
   broadcast,
 }: HandlerDeps) {
   const workbench = createWorkbench({ terminals, spaces, threads });
@@ -85,6 +88,7 @@ export function createHandler({
             req.params.resume,
             req.params.agent,
             req.params.permission,
+            req.params.images,
           ),
         };
       case "thread.changes":
@@ -129,7 +133,7 @@ export function createHandler({
         await threads.discard(req.params.threadId);
         return { ok: true };
       case "thread.send":
-        threads.send(req.params.threadId, req.params.prompt);
+        threads.send(req.params.threadId, req.params.prompt, req.params.images);
         return { ok: true };
       case "thread.interrupt":
         threads.interrupt(req.params.threadId);
@@ -216,6 +220,10 @@ export function createHandler({
         return { repos: await suggestRepos() };
       case "repo.inspect":
         return inspectRepo(req.params.path);
+      case "attachment.add":
+        return { id: await attachments.add(req.params.mime, req.params.base64) };
+      case "attachment.read":
+        return attachments.read(req.params.id);
       case "terminal.open":
       case "terminal.list":
       case "terminal.attach":

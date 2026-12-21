@@ -14,12 +14,17 @@ export const grays: Record<ThemeName, Oklch[]> = {
   light: ramp([1, 0.983, 0.962, 0.94, 0.918, 0.89, 0.86, 0.79, 0.64, 0.5, 0.4, 0.16]),
 };
 
-/** Every colour the app may use. Colour beyond grey only carries meaning: diffs and failure. */
+/** Every colour the app may use. Colour beyond grey only carries meaning: diffs, failure, and
+ * what kind of thing the agent did. */
 export interface Palette {
   canvas: Oklch;
   raised: Oklch;
   hover: Oklch;
   selected: Oklch;
+  /** A card of sidebar rows, and its rows when hovered and selected. */
+  group: Oklch;
+  "group-hover": Oklch;
+  "group-selected": Oklch;
   inset: Oklch;
   line: Oklch;
   "line-strong": Oklch;
@@ -34,15 +39,39 @@ export interface Palette {
   "del-fg": Oklch;
   "del-bg": Oklch;
   danger: Oklch;
+  /** Changing files (and Full access), running commands, reading and searching. */
+  "tint-edit": Oklch;
+  "tint-run": Oklch;
+  "tint-look": Oklch;
+  /** Dims the page behind a dialog. */
+  scrim: Oklch;
+  /** Menus and popovers: see-through, over a blur. Rows on it highlight with `glass-hover`. */
+  glass: Oklch;
+  "glass-hover": Oklch;
 }
 
-function semantic(g: Oklch[], status: Pick<Palette, "add-fg" | "add-bg" | "del-fg" | "del-bg">) {
+type OwnPerTheme =
+  | "tint-edit"
+  | "tint-run"
+  | "tint-look"
+  | "add-fg"
+  | "add-bg"
+  | "del-fg"
+  | "del-bg"
+  | "scrim"
+  | "glass"
+  | "glass-hover";
+
+function semantic(g: Oklch[], own: Pick<Palette, OwnPerTheme>) {
   const step = (n: number) => g[n - 1] as Oklch;
   return {
     canvas: step(1),
     raised: step(2),
     hover: step(3),
     selected: step(4),
+    group: step(3),
+    "group-hover": step(4),
+    "group-selected": step(5),
     inset: step(3),
     line: step(5),
     "line-strong": step(7),
@@ -52,8 +81,8 @@ function semantic(g: Oklch[], status: Pick<Palette, "add-fg" | "add-bg" | "del-f
     "fg-4": step(9),
     ink: step(12),
     "on-ink": step(1),
-    ...status,
-    danger: status["del-fg"],
+    ...own,
+    danger: own["del-fg"],
   } satisfies Palette;
 }
 
@@ -63,12 +92,24 @@ export const palettes: Record<ThemeName, Palette> = {
     "add-bg": oklch(0.27, 0.05, 152),
     "del-fg": oklch(0.75, 0.15, 25),
     "del-bg": oklch(0.27, 0.05, 22),
+    "tint-edit": oklch(0.8, 0.13, 75),
+    "tint-run": oklch(0.76, 0.12, 300),
+    "tint-look": oklch(0.77, 0.1, 240),
+    scrim: oklch(0, 0, 0, 0.55),
+    glass: oklch(0.26, CHROMA, HUE, 0.3),
+    "glass-hover": oklch(1, 0, 0, 0.08),
   }),
   light: semantic(grays.light, {
     "add-fg": oklch(0.5, 0.13, 150),
     "add-bg": oklch(0.96, 0.03, 152),
     "del-fg": oklch(0.52, 0.18, 25),
     "del-bg": oklch(0.96, 0.025, 20),
+    "tint-edit": oklch(0.52, 0.11, 65),
+    "tint-run": oklch(0.5, 0.17, 300),
+    "tint-look": oklch(0.5, 0.13, 250),
+    scrim: oklch(0, 0, 0, 0.25),
+    glass: oklch(0.985, CHROMA, HUE, 0.3),
+    "glass-hover": oklch(0, 0, 0, 0.06),
   }),
 };
 
