@@ -1,4 +1,5 @@
 import type { TurnInput } from "../types.ts";
+import { innerCommand } from "./command.ts";
 import { COMMAND_TOOL, PATCH_TOOL } from "./normalize.ts";
 import type {
   CommandExecutionRequestApprovalResponse,
@@ -30,7 +31,7 @@ export function createApprovalHandler({
       const req = CommandApproval.parse(params);
       const known = inputFor(req.itemId) as { command?: string; cwd?: string } | undefined;
       const input = {
-        command: req.command ?? known?.command ?? "",
+        command: req.command ? innerCommand(req.command) : (known?.command ?? ""),
         cwd: req.cwd ?? known?.cwd,
         ...(req.reason ? { description: req.reason } : {}),
       };

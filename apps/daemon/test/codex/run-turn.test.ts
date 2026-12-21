@@ -48,7 +48,7 @@ describe("Codex adapter", () => {
       ["Bash", "call_ls"],
       ["ApplyPatch", "call_patch"],
     ]);
-    expect(asked[0]?.input).toMatchObject({ command: "/bin/zsh -lc ls" });
+    expect(asked[0]?.input).toMatchObject({ command: "ls" });
     expect(asked[1]?.input).toMatchObject({ file_path: "/tmp/nok-fixture-repo/README.md" });
     const answers = sent().filter((m) => m.method === undefined && m.id !== undefined);
     expect(answers.map((a) => a.result)).toEqual([{ decision: "decline" }, { decision: "accept" }]);

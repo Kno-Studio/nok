@@ -1,5 +1,6 @@
 import { isAbsolute, resolve } from "node:path";
 import type { AgentEvent, PlanStep } from "@nok/contracts";
+import { innerCommand } from "./command.ts";
 import {
   type Change,
   ErrorNote,
@@ -82,7 +83,7 @@ function started(item: Item, cwd: string): AgentEvent[] {
   ];
   switch (item.type) {
     case "commandExecution":
-      return call(COMMAND_TOOL, { command: item.command, cwd: item.cwd ?? cwd });
+      return call(COMMAND_TOOL, { command: innerCommand(item.command), cwd: item.cwd ?? cwd });
     case "fileChange":
       return call(PATCH_TOOL, patchInput(item.changes, cwd));
     case "mcpToolCall":
