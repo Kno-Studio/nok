@@ -1,21 +1,20 @@
 import type { TurnInput } from "../types.ts";
 import type { AppServer } from "./app-server.ts";
-import { CommandOutput, Item, ItemNotification } from "./schema.ts";
+import { innerCommand } from "./command.ts";
+import { BackgroundTerminals, CommandOutput, Item, ItemNotification } from "./schema.ts";
 
 /** Output of a command kept until we know whether it outlives the turn. */
 const MAX_HELD = 256 * 1024;
+
+// Experimental in Codex 0.179, so they aren't in the generated types.
+const LIST = "thread/backgroundTerminals/list";
+const TERMINATE = "thread/backgroundTerminals/terminate";
 
 interface Running {
   command: string;
   cwd: string;
   processId: string | null;
   held: string;
-}
-
-/** `/bin/zsh -lc 'pnpm dev'` → `pnpm dev`: Codex wraps every command in a shell. */
-export function innerCommand(command: string): string {
-  const inner = /^\S*sh -l?c (['"])([\s\S]*)\1$/.exec(command)?.[2];
-  return inner ?? command;
 }
 
 /**
@@ -68,16 +67,18 @@ export function trackCommands({
     },
   };
 
+  /** A command that waited for approval is announced before it has a process. */
+  async function findProcess(itemId: string): Promise<string | undefined> {
+    const reply = BackgroundTerminals.parse(await server.rpc.request(LIST, { threadId }));
+    return reply.data.find((t) => t.itemId === itemId)?.processId;
+  }
+
   function follow(itemId: string, { command, cwd: dir, processId, held }: Running) {
-    // Experimental in Codex 0.179, so it isn't in the generated types.
-    const stop = processId
-      ? () => {
-          server.rpc
-            .request("thread/backgroundTerminals/terminate", { threadId, processId })
-            .catch(() => {});
-        }
-      : undefined;
-    const job = startJob({ command, cwd: dir, stop });
+    const stop = async () => {
+      const id = processId ?? (await findProcess(itemId));
+      if (id) await server.rpc.request(TERMINATE, { threadId, processId: id });
+    };
+    const job = startJob({ command, cwd: dir, stop: () => void stop().catch(() => {}) });
     if (held) job.output(held);
     const off = server.rpc.onNotification((method, params) => {
       if (method === "item/commandExecution/outputDelta") {

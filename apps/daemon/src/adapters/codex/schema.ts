@@ -11,6 +11,11 @@ const Change = z.looseObject({
 });
 export type Change = z.infer<typeof Change>;
 
+/** Reply to the experimental `thread/backgroundTerminals/list`. */
+export const BackgroundTerminals = z.looseObject({
+  data: z.array(z.looseObject({ itemId: z.string(), processId: z.string() })),
+});
+
 export const Item = z.discriminatedUnion("type", [
   z.looseObject({ type: z.literal("agentMessage"), id: z.string(), text: z.string() }),
   z.looseObject({

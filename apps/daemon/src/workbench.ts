@@ -4,6 +4,7 @@ import { listEditors, openInEditor } from "./files/editors.ts";
 import { readFile } from "./files/read.ts";
 import { type RootDeps, rootNamed, workRoots } from "./files/roots.ts";
 import type { Terminals } from "./pty/terminals.ts";
+import { unhandled } from "./rpc-error.ts";
 
 export type WorkbenchRequest = Extract<
   ClientRequest,
@@ -55,6 +56,8 @@ export function createWorkbench({ terminals, openEditor = openInEditor, ...roots
       case "editor.open":
         await openEditor(req.params.editor, await resolve(req.params), req.params.line);
         return { ok: true };
+      default:
+        return unhandled(req);
     }
   };
 }

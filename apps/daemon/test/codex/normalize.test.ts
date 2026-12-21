@@ -33,7 +33,7 @@ describe("Codex normalizer", () => {
       type: "tool_call",
       toolCallId: "call_ls",
       name: "Bash",
-      input: { command: "/bin/zsh -lc ls", cwd: REPO },
+      input: { command: "ls", cwd: REPO },
       parentToolUseId: null,
     });
     expect(events).toContainEqual({
