@@ -32,6 +32,7 @@ import type { RepoRef } from "../mcp/types.ts";
 import { nokHome } from "../paths.ts";
 import type { OpenJob } from "../pty/terminals.ts";
 import { rpcError } from "../rpc-error.ts";
+import { type CommandEdits, createCommandEdits } from "./command-edits.ts";
 import { buildHandoff, type HandoffMessage, remember, withHandoff } from "./handoff.ts";
 import {
   gitEnv,
@@ -56,6 +57,8 @@ interface Thread {
   sessionId?: string;
   systemPrompt?: string;
   controller?: AbortController;
+  /** Only for local threads: every change in a worktree is the thread's. */
+  commandEdits?: CommandEdits;
   pending: Map<string, PendingApproval>;
   mode: ThreadMode;
   permission: PermissionMode;
@@ -191,6 +194,15 @@ export function createThreadManager({
     return thread.changesRun;
   }
 
+  function recordEdit(thread: Thread, path: string) {
+    thread.edited.add(path);
+    void refreshChanges(thread);
+  }
+
+  /** Another thread working in the same checkout may have made the change. */
+  const beingEditedElsewhere = (thread: Thread, path: string) =>
+    [...threads.values()].some((t) => t !== thread && t.controller && t.edited.has(path));
+
   function assertIdle(thread: Thread) {
     if (thread.controller) {
       throw rpcError(
@@ -231,7 +243,12 @@ export function createThreadManager({
       repos: thread.repos,
       rules,
     }).catch(() => null);
-    if (answer) return answer;
+    const decision = answer ?? (await askUser(thread, request));
+    if (decision.allow) await thread.commandEdits?.allowed(request.toolCallId);
+    return decision;
+  }
+
+  function askUser(thread: Thread, request: ApprovalRequest): Promise<TurnDecision> {
     return new Promise((resolve) => {
       if (turnEnded(thread)) {
         resolve({ allow: false, message: DENY_MESSAGES.ended });
@@ -278,6 +295,9 @@ export function createThreadManager({
     try {
       const space = thread.spaceId ? reposFor(thread.spaceId) : [];
       const repos = sessionRepoFirst(await prepareRepos(thread, space), thread.resumeCwd);
+      thread.commandEdits =
+        thread.mode === "local" ? createCommandEdits(repos.map((r) => r.path)) : undefined;
+      await thread.commandEdits?.begin();
       const { agent } = thread;
       const run = adapters[agent] ?? runTurn;
       if (!run) throw new Error(`${AGENT_NAMES[thread.agent]} isn't available in this daemon.`);
@@ -311,9 +331,18 @@ export function createThreadManager({
         // The limit notice already says why the turn stopped.
         if (limited && event.type === "error") continue;
         publishEvent(thread, event);
-        if (event.type === "file_edit") {
-          thread.edited.add(event.path);
-          void refreshChanges(thread);
+        if (event.type === "file_edit") recordEdit(thread, event.path);
+        if (event.type === "tool_call") {
+          thread.commandEdits?.toolStarted(event.toolCallId, event.name);
+        }
+        if (event.type === "tool_result") {
+          const { toolCallId } = event;
+          const changed = (await thread.commandEdits?.toolFinished(toolCallId)) ?? [];
+          for (const path of changed) {
+            if (thread.edited.has(path) || beingEditedElsewhere(thread, path)) continue;
+            publishEvent(thread, { type: "file_edit", toolCallId, path });
+            recordEdit(thread, path);
+          }
         }
       }
     } catch (err) {
@@ -324,6 +353,7 @@ export function createThreadManager({
       publishEvent(thread, { type: "done", reason: "failed" });
     } finally {
       thread.controller = undefined;
+      thread.commandEdits = undefined;
       denyAll(thread, "ended");
       thread.turnStartedAt = null;
       await refreshChanges(thread);

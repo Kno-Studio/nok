@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentEvent, ThreadPush, UnsequencedPush } from "@nok/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RunTurn } from "../src/adapters/types.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
 import { gitRepo, sh, tempDir } from "./helpers/git-repo.ts";
@@ -64,6 +64,39 @@ describe("local mode", () => {
     expect(sh(repo, "show", "--name-only", "--format=", "HEAD")).toBe("a.ts");
     expect(sh(repo, "status", "--porcelain")).toBe("M mine.ts");
     expect(last("thread_committed")).toMatchObject({ commits });
+  });
+
+  it("counts files a shell command changed, but not ones the user edits meanwhile", async () => {
+    const repo = gitRepo({ "a.ts": "1\n", "mine.ts": "1\n", "late.ts": "1\n" });
+    writeFileSync(join(repo, "mine.ts"), "mine\n");
+    const input = { command: "sed -i '' s/1/2/ a.ts" };
+    const command: RunTurn = async function* ({ requestApproval }) {
+      yield { type: "tool_call", toolCallId: "c1", name: "Bash", input, parentToolUseId: null };
+      await requestApproval?.({ toolName: "Bash", input, toolCallId: "c1" });
+      writeFileSync(join(repo, "a.ts"), "2\n");
+      writeFileSync(join(repo, "new.ts"), "new\n");
+      yield { type: "tool_result", toolCallId: "c1", output: "", isError: false, denied: false };
+      yield { type: "done", reason: "completed" };
+    };
+    const { threads, published, settled, last } = setup(command, repo);
+    const id = threads.start("fix a", "sp_1");
+    await vi.waitFor(() => expect(last("approval_requested")).toBeDefined());
+    writeFileSync(join(repo, "late.ts"), "mine too\n");
+    threads.approve(id, last("approval_requested").approval.id, "allow");
+    await settled();
+
+    const files = last("thread_changes").repos[0]?.files ?? [];
+    expect(files.map((f) => [f.path, f.byThread])).toEqual([
+      ["a.ts", true],
+      ["late.ts", false],
+      ["mine.ts", false],
+      ["new.ts", true],
+    ]);
+    // Saved as events, so it still holds after a restart.
+    const edits = published.flatMap((p) =>
+      p.kind === "event" && p.event.type === "file_edit" ? [p.event.path] : [],
+    );
+    expect(edits.sort()).toEqual([join(repo, "a.ts"), join(repo, "new.ts")]);
   });
 
   it("refuses to commit when the thread changed nothing, and has no discard", async () => {
