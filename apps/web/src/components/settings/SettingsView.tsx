@@ -8,6 +8,7 @@ import { Toggle } from "@nok/ui/components/toggle";
 import { Bot, Keyboard, ShieldCheck, SlidersHorizontal, UserRound } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { AgentRow } from "@/components/setup/AgentRow";
+import { CheckAgents } from "@/components/setup/CheckAgents";
 import { EDITOR_NAMES, useEditors } from "@/components/workbench/files/OpenInEditor";
 import { SOUND_KEY, soundOn } from "@/hooks/useAttention";
 import {
@@ -144,7 +145,10 @@ function Agents() {
         <AgentRow name="Claude Code" agent={agents?.claude ?? null} />
         <AgentRow name="Codex" agent={agents?.codex ?? null} />
       </div>
-      <Field label="Setup" hint="Check agents and history again.">
+      <Field label="Status" hint="After installing or signing in to an agent.">
+        <CheckAgents />
+      </Field>
+      <Field label="Setup" hint="See recent sessions, repo instructions and skills again.">
         <Button variant="ghost" onClick={() => ui.set({ view: "setup" })}>
           Open setup
         </Button>

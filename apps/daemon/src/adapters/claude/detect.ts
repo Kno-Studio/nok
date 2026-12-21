@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import type { AgentModel, AgentStatus } from "@nok/contracts";
 import { z } from "zod";
-import { claudeCopy } from "./copy.ts";
+import { claudeCopy, claudeFix } from "./copy.ts";
 import { DEFAULT_ONLY } from "./models.ts";
 
 /** Only `loggedIn` and the plan are read. The command also prints account details; Nok ignores them. */
@@ -41,6 +41,7 @@ export async function detectClaude(
       version: null,
       signedIn: false,
       message: claudeCopy.notInstalled,
+      fix: claudeFix.install,
       models: DEFAULT_ONLY,
       plan: null,
     };
@@ -63,6 +64,7 @@ export async function detectClaude(
     version,
     signedIn,
     message: signedIn ? null : claudeCopy.notSignedIn,
+    fix: signedIn ? null : claudeFix.signIn,
     models: models.length > 0 ? models : DEFAULT_ONLY,
     plan,
   };

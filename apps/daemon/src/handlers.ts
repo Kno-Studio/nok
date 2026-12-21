@@ -1,11 +1,13 @@
 import {
-  type AgentSession,
+  type AgentSkill,
   type AgentStatuses,
   type ClientRequest,
   PROTOCOL_VERSION,
   type RepoInfo,
+  type RpcResult,
   type ServerMessage,
 } from "@nok/contracts";
+import type { AgentRegistry } from "./agents/registry.ts";
 import { workRoots } from "./files/roots.ts";
 import type { PushLog } from "./orchestrator/push-log.ts";
 import type { ThreadManager } from "./orchestrator/threads.ts";
@@ -25,9 +27,10 @@ export interface HandlerDeps {
   profiles: ProfileStore;
   agentStatus: () => Promise<AgentStatuses>;
   suggestRepos: () => Promise<RepoInfo[]>;
-  history?: {
-    summary: () => Promise<{ sessions: number; projects: number }>;
-    sessions: () => Promise<AgentSession[]>;
+  history?: AgentRegistry["history"];
+  setup?: {
+    scan: () => Promise<RpcResult<"setup.scan">>;
+    importSkills: (paths: string[]) => Promise<AgentSkill[]>;
   };
   log: PushLog;
   terminals: Terminals;
@@ -40,7 +43,11 @@ export function createHandler({
   profiles,
   agentStatus,
   suggestRepos,
-  history = { summary: async () => ({ sessions: 0, projects: 0 }), sessions: async () => [] },
+  history = { summary: async () => ({ agents: [] }), sessions: async () => [] },
+  setup = {
+    scan: async () => ({ memory: [], skills: [] }),
+    importSkills: async () => [],
+  },
   log,
   terminals,
   broadcast,
@@ -103,11 +110,17 @@ export function createHandler({
         return history.summary();
       case "history.sessions": {
         const repos = spaces.repoPaths(req.params.spaceId);
-        const sessions = (await history.sessions()).filter((s) =>
-          repos.some((r) => s.cwd === r || s.cwd.startsWith(`${r}/`)),
+        const sessions = (await history.sessions()).filter(
+          (s) =>
+            repos.some((r) => s.cwd === r || s.cwd.startsWith(`${r}/`)) &&
+            !threads.hasSession(s.id),
         );
         return { sessions: sessions.slice(0, 8) };
       }
+      case "setup.scan":
+        return setup.scan();
+      case "skills.import":
+        return { skills: await setup.importSkills(req.params.paths) };
       case "repo.files":
         return listRepoFiles(
           workRoots({ spaces, threads }, req.params.spaceId, req.params.threadId),

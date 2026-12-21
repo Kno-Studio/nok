@@ -1,5 +1,4 @@
 import type { AgentId, ThreadPush } from "@nok/contracts";
-import { claudeHistorySummary, listClaudeSessions } from "./adapters/claude/history.ts";
 import { createAgentRegistry } from "./agents/registry.ts";
 import { createEventStore } from "./db/event-store.ts";
 import { defaultDbPath, openDb } from "./db/open.ts";
@@ -16,6 +15,8 @@ import { createProfileStore } from "./profiles/store.ts";
 import { spawnNodePty } from "./pty/node-pty.ts";
 import { createTerminals } from "./pty/terminals.ts";
 import { startServer } from "./server.ts";
+import { findMemoryFiles } from "./setup/memory-files.ts";
+import { importSkills, listSkills } from "./setup/skills.ts";
 import { labelRepos } from "./spaces/labels.ts";
 import { createSpaceStore } from "./spaces/store.ts";
 import { suggestRepos } from "./spaces/suggest.ts";
@@ -77,6 +78,7 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
     mcp: { host: mcp, url: () => mcpUrl },
     commands: options.commands,
   });
+  const terminals = createTerminals({ spawn: spawnNodePty, broadcast: hub.broadcast });
   const threads = createThreadManager({
     adapters: agents.adapters,
     publish: (push) => {
@@ -89,12 +91,13 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
     gitIdentity: (spaceId) => profileOf(spaceId)?.git ?? null,
     canFullAccess: (spaceId) => spaces.isTrusted(spaceId),
     rules: createRuleStore({ isTrusted: (path) => spaces.isRepoTrusted(path) }),
+    startJob: terminals.openJob,
     worktreesDir: options.worktreesDir,
   });
   threads.restore(pushes.snapshot().pushes);
   // Ask early so the first status check doesn't wait on the agents.
   agents.warm();
-  const terminals = createTerminals({ spawn: spawnNodePty, broadcast: hub.broadcast });
+  const recentRepos = () => suggestRepos({ otherSessions: agents.history.sessions });
   const handle = createHandler({
     threads,
     spaces,
@@ -102,8 +105,20 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
     log: pushes,
     terminals,
     agentStatus: agents.status,
-    suggestRepos: () => suggestRepos(),
-    history: { summary: () => claudeHistorySummary(), sessions: () => listClaudeSessions() },
+    suggestRepos: recentRepos,
+    history: agents.history,
+    setup: {
+      scan: async () => {
+        const [repos, known, skills] = await Promise.all([
+          recentRepos(),
+          spaces.list(),
+          listSkills(),
+        ]);
+        const paths = [...known.flatMap((s) => s.repos), ...repos].map((r) => r.path);
+        return { memory: await findMemoryFiles(paths), skills };
+      },
+      importSkills: (paths) => importSkills(paths),
+    },
     broadcast: hub.broadcast,
   });
 

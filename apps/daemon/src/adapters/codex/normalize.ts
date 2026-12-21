@@ -16,6 +16,8 @@ import {
 export const COMMAND_TOOL = "Bash";
 export const PATCH_TOOL = "ApplyPatch";
 
+export const BACKGROUND_OUTPUT = "Still running in the background. See the Terminal tab.";
+
 const PLAN_STATUS: Record<string, PlanStep["status"]> = {
   pending: "pending",
   inProgress: "in_progress",
@@ -137,6 +139,7 @@ function completed(item: Item, cwd: string): AgentEvent[] {
  */
 export function createCodexNormalizer({ threadId, cwd }: { threadId: string; cwd: string }) {
   const inputs = new Map<string, unknown>();
+  const commands = new Set<string>();
   const mine = (params: { threadId: string }) => params.threadId === threadId;
 
   function push(method: string, params: unknown): AgentEvent[] {
@@ -147,6 +150,10 @@ export function createCodexNormalizer({ threadId, cwd }: { threadId: string; cwd
         if (!note.success || !mine(note.data)) return [];
         const item = Item.safeParse(note.data.item);
         if (!item.success) return [];
+        if (item.data.type === "commandExecution") {
+          if (method === "item/started") commands.add(item.data.id);
+          else commands.delete(item.data.id);
+        }
         if (method === "item/completed") return completed(item.data, cwd);
         const events = started(item.data, cwd);
         for (const e of events) if (e.type === "tool_call") inputs.set(e.toolCallId, e.input);
@@ -191,7 +198,18 @@ export function createCodexNormalizer({ threadId, cwd }: { threadId: string; cwd
         if (!done.success || !mine(done.data)) return [];
         const reason = DONE[done.data.turn.status] ?? "failed";
         const { error } = done.data.turn;
+        const background = [...commands].map(
+          (toolCallId): AgentEvent => ({
+            type: "tool_result",
+            toolCallId,
+            output: BACKGROUND_OUTPUT,
+            isError: false,
+            denied: false,
+          }),
+        );
+        commands.clear();
         return [
+          ...background,
           ...(reason === "failed" && error ? errorEvents(error) : []),
           { type: "done", reason },
         ];

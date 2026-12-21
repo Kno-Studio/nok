@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claudeCopy } from "../../src/adapters/claude/copy.ts";
+import { claudeCopy, claudeFix } from "../../src/adapters/claude/copy.ts";
 import { detectClaude, type ExecText } from "../../src/adapters/claude/detect.ts";
 import { DEFAULT_ONLY } from "../../src/adapters/claude/models.ts";
 
@@ -32,6 +32,7 @@ describe("detectClaude", () => {
       version: "2.1.347",
       signedIn: true,
       message: null,
+      fix: null,
       models: [SONNET],
       plan: "Claude Max",
     });
@@ -50,7 +51,11 @@ describe("detectClaude", () => {
     const status = await detectClaude(
       exec({ "--version": "2.1.347", "auth status --json": '{"loggedIn":false}' }),
     );
-    expect(status).toMatchObject({ signedIn: false, message: claudeCopy.notSignedIn });
+    expect(status).toMatchObject({
+      signedIn: false,
+      message: claudeCopy.notSignedIn,
+      fix: claudeFix.signIn,
+    });
   });
 
   it("reports not installed", async () => {
@@ -60,6 +65,7 @@ describe("detectClaude", () => {
       version: null,
       signedIn: false,
       message: claudeCopy.notInstalled,
+      fix: claudeFix.install,
       models: DEFAULT_ONLY,
       plan: null,
     });

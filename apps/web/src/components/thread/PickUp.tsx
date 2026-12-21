@@ -2,6 +2,7 @@ import type { AgentSession, Space } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { NoticeRow } from "@nok/ui/components/notice-row";
 import { History } from "lucide-react";
+import { AGENT_APPS } from "@/lib/agents";
 import { age } from "@/lib/time";
 
 interface PickUpProps {
@@ -17,10 +18,10 @@ export function PickUp({ sessions, space, onPick }: PickUpProps) {
   if (sessions.length === 0) return null;
   return (
     <section aria-label="Pick up" className="flex flex-col gap-1">
-      <h2 className="px-2 text-xs text-fg-3">Pick up from Claude Code</h2>
+      <h2 className="px-2 text-xs text-fg-3">Pick up a recent session</h2>
       <ul className="flex flex-col">
-        {sessions.slice(0, 5).map((s) => (
-          <li key={s.id}>
+        {sessions.slice(0, 6).map((s) => (
+          <li key={`${s.agent}:${s.id}`}>
             <button
               type="button"
               onClick={() => onPick(s)}
@@ -28,6 +29,7 @@ export function PickUp({ sessions, space, onPick }: PickUpProps) {
             >
               <History className="size-4 shrink-0 text-fg-3" strokeWidth={1.75} />
               <span className="flex-1 truncate text-fg-2">{s.title}</span>
+              <span className="shrink-0 text-xs text-fg-3">{AGENT_APPS[s.agent]}</span>
               {space.repos.length > 1 && (
                 <span className="shrink-0 text-xs text-fg-3">{repoOf(space, s.cwd)}</span>
               )}

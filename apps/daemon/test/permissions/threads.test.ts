@@ -32,6 +32,7 @@ function setup(
   const pushes: ThreadPush[] = [];
   const saved: { repoPath: string; rule: AllowRule }[] = [];
   let n = 0;
+  const trust = { full: fullAccess };
   const threads = createThreadManager({
     runTurn,
     publish: (p) => pushes.push(p),
@@ -41,7 +42,7 @@ function setup(
       list: async () => rules,
       add: (repoPath, rule) => saved.push({ repoPath, rule }),
     },
-    canFullAccess: () => fullAccess,
+    canFullAccess: () => trust.full,
     gitIdentity: () => ({ name: "Sam Shop", email: "sam@example.com" }),
     readMemory: (spaceId) => `memory for ${spaceId}`,
   });
@@ -52,7 +53,7 @@ function setup(
     });
   const idle = (count = 1) =>
     until((p) => p.kind === "thread_status" && p.status === "idle", count);
-  return { threads, pushes, saved, until, idle };
+  return { threads, pushes, saved, until, idle, trust };
 }
 
 const fresh = () => ({ decisions: [] as ApprovalDecision[], inputs: [] as TurnInput[] });
@@ -174,5 +175,19 @@ describe("permission modes in threads", () => {
       permission: "plan",
       systemPrompt: "memory for sp_1",
     });
+  });
+
+  it("drops full access on the next turn once a repo is no longer trusted", async () => {
+    const seen = fresh();
+    const { threads, idle, trust, pushes } = setup(askingTurn(null, null, seen), {
+      fullAccess: true,
+    });
+    const id = threads.start("go", "sp_1", "local", "default", undefined, "claude", "full_access");
+    await idle();
+    trust.full = false;
+    threads.send(id, "more");
+    await idle(2);
+    expect(seen.inputs.map((i) => i.permission)).toEqual(["full_access", "supervised"]);
+    expect(pushes).toContainEqual({ kind: "thread_permission", threadId: id, mode: "supervised" });
   });
 });

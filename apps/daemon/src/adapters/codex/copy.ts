@@ -10,3 +10,8 @@ export const codexCopy = {
   },
   noTurnEnd: "Codex stopped without finishing the turn.",
 } as const;
+
+export const codexFix = {
+  install: "npm install -g @openai/codex",
+  signIn: "codex login",
+} as const;

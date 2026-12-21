@@ -67,3 +67,47 @@ describe("terminals", () => {
     expect(() => terminals.attach(terminalId)).toThrow(/closed/);
   });
 });
+
+describe("background jobs", () => {
+  const job = { spaceId: "s1", threadId: "t1", agent: "codex" as const, cwd: "/dev/shop-api" };
+
+  it("announces a job, streams its output and reports its exit once", () => {
+    const { terminals, pushes } = setup();
+    const handle = terminals.openJob({ ...job, command: "pnpm dev", stop: () => {} });
+    const [opened] = pushes;
+    expect(opened).toMatchObject({
+      kind: "terminal_opened",
+      terminal: { title: "pnpm dev", threadId: "t1", job: { agent: "codex", canStop: true } },
+    });
+    const terminalId = opened?.terminalId ?? "";
+    handle.output("ready\n");
+    handle.exit(0);
+    handle.exit(null);
+    expect(pushes.slice(1)).toEqual([
+      { kind: "terminal_output", terminalId, data: "ready\n" },
+      { kind: "terminal_exit", terminalId, exitCode: 0 },
+    ]);
+    expect(terminals.attach(terminalId)).toBe("ready\n");
+  });
+
+  it("stops a job only when its agent can, and ignores input", () => {
+    const { terminals, pushes } = setup();
+    let stopped = 0;
+    terminals.openJob({ ...job, command: "a", stop: () => stopped++ });
+    terminals.openJob({ ...job, agent: "claude", command: "b" });
+    const [a, b] = pushes.map((p) => p.terminalId) as [string, string];
+    terminals.input(a, "x");
+    terminals.stop(a);
+    expect(stopped).toBe(1);
+    expect(() => terminals.stop(b)).toThrow(/can't be stopped/);
+  });
+
+  it("goes quiet once its tab is closed", () => {
+    const { terminals, pushes } = setup();
+    const handle = terminals.openJob({ ...job, command: "a" });
+    terminals.close(pushes[0]?.terminalId ?? "");
+    handle.output("x");
+    handle.exit(0);
+    expect(pushes).toHaveLength(1);
+  });
+});

@@ -4,6 +4,7 @@ import { Button } from "@nok/ui/components/button";
 import { NoticeRow } from "@nok/ui/components/notice-row";
 import { ArrowDown } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { AGENT_APPS } from "@/lib/agents";
 import { age } from "@/lib/time";
 import type { RepoScope } from "@/lib/tool-summary";
 import { ApprovalRow } from "./ApprovalRow";
@@ -106,8 +107,8 @@ export function Transcript({ items, plan = null, repos, onAnswer }: TranscriptPr
               case "resumed":
                 return (
                   <NoticeRow key={key}>
-                    Resumed from Claude Code · {age(item.updatedAt)} ago. Earlier messages stay in
-                    Claude Code.
+                    Resumed from {AGENT_APPS[item.agent]} · {age(item.updatedAt)} ago. Earlier
+                    messages stay there.
                   </NoticeRow>
                 );
               case "switched":

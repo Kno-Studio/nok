@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
@@ -7,10 +7,16 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { nokHome } from "../paths.ts";
 import * as schema from "./schema.ts";
 
-export type Db = BetterSQLite3Database<typeof schema>;
+export type Db = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
 
 // Computed on use: inside a bundle import.meta.url is the bundle, and callers pass a path.
 const migrationsDir = () => join(dirname(fileURLToPath(import.meta.url)), "../../drizzle");
+
+/** How many migrations this build knows. */
+export function migrationCount(dir = migrationsDir()): number {
+  const journal = JSON.parse(readFileSync(join(dir, "meta", "_journal.json"), "utf8"));
+  return journal.entries.length;
+}
 
 export function defaultDbPath(env: NodeJS.ProcessEnv = process.env): string {
   return env.NOK_DB ?? join(nokHome(), "nok.db");

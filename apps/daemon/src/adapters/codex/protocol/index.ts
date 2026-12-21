@@ -4,6 +4,7 @@ export type { InitializeResponse } from "./InitializeResponse.ts";
 export type { ThreadStartParams } from "./v2/ThreadStartParams.ts";
 export type { ThreadStartResponse } from "./v2/ThreadStartResponse.ts";
 export type { ThreadResumeParams } from "./v2/ThreadResumeParams.ts";
+export type { ThreadListParams } from "./v2/ThreadListParams.ts";
 export type { TurnStartParams } from "./v2/TurnStartParams.ts";
 export type { TurnStartResponse } from "./v2/TurnStartResponse.ts";
 export type { TurnInterruptParams } from "./v2/TurnInterruptParams.ts";

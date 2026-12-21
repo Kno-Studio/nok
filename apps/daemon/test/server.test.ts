@@ -46,6 +46,7 @@ beforeEach(async () => {
         version: "1.0.0",
         signedIn: true,
         message: null,
+        fix: null,
         models: [],
         plan: null,
       };
@@ -87,7 +88,7 @@ describe("daemon server", () => {
     expect(reply).toMatchObject({
       kind: "result",
       id: "1",
-      result: { protocolVersion: 7 },
+      result: { protocolVersion: 8 },
     });
     ws.close();
   });

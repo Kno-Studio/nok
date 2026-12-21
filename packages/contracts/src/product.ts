@@ -8,4 +8,4 @@ export const DATA_DIR_NAME = ".nok";
 
 export const DAEMON_DEFAULT_PORT = 4317;
 
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;

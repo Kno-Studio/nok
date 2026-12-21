@@ -19,6 +19,8 @@ export const AgentStatus = z.object({
   version: z.string().nullable(),
   signedIn: z.boolean(),
   message: z.string().nullable(),
+  /** The one command that fixes `message`, to copy into a terminal. */
+  fix: z.string().nullable(),
   models: z.array(AgentModel),
   plan: z.string().nullable(),
 });
@@ -28,6 +30,7 @@ export const AgentStatuses = z.object({ claude: AgentStatus, codex: AgentStatus 
 export type AgentStatuses = z.infer<typeof AgentStatuses>;
 
 export const AgentSession = z.object({
+  agent: AgentId,
   id: z.string().min(1),
   cwd: z.string(),
   title: z.string(),
@@ -36,6 +39,8 @@ export const AgentSession = z.object({
 export type AgentSession = z.infer<typeof AgentSession>;
 
 export const Resume = z.object({
+  // Threads resumed before Codex sessions were listed have no agent stored.
+  agent: AgentId.default("claude"),
   sessionId: z.string().min(1),
   cwd: z.string(),
   title: z.string(),

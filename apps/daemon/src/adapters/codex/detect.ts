@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import type { AgentModel, AgentStatus } from "@nok/contracts";
 import type { AppServerPool } from "./app-server.ts";
-import { codexCopy } from "./copy.ts";
+import { codexCopy, codexFix } from "./copy.ts";
 import type { ModelListParams } from "./protocol/index.ts";
 import { AccountReply, ModelPage } from "./schema.ts";
 
@@ -81,6 +81,7 @@ export async function detectCodex({
       version: null,
       signedIn: false,
       message: codexCopy.notInstalled,
+      fix: codexFix.install,
       models: [CODEX_DEFAULT],
       plan: null,
     };
@@ -106,6 +107,7 @@ export async function detectCodex({
     version,
     signedIn,
     message: signedIn ? null : message,
+    fix: message === codexCopy.notSignedIn && !signedIn ? codexFix.signIn : null,
     models: [CODEX_DEFAULT, ...models],
     plan,
   };

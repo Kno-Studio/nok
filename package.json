@@ -7,6 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "nok": "node apps/daemon/bin/nok.mjs",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "test": "turbo run test",

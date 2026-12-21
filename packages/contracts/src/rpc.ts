@@ -3,6 +3,7 @@ import { agentMethods } from "./methods/agents.ts";
 import { fileMethods } from "./methods/files.ts";
 import { profileMethods } from "./methods/profiles.ts";
 import { ruleMethods } from "./methods/rules.ts";
+import { setupMethods } from "./methods/setup.ts";
 import { spaceMethods } from "./methods/spaces.ts";
 import { systemMethods } from "./methods/system.ts";
 import { TerminalPush, terminalMethods } from "./methods/terminal.ts";
@@ -21,6 +22,7 @@ export const rpcMethods = {
   ...fileMethods,
   ...profileMethods,
   ...ruleMethods,
+  ...setupMethods,
 } as const;
 
 export type RpcMethod = keyof typeof rpcMethods;

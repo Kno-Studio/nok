@@ -8,6 +8,7 @@ import type { RunTurn, TurnInput } from "../types.ts";
 import { registerApproveTool } from "./approval-tool.ts";
 import { APPROVAL_ENV, buildClaudeArgs } from "./args.ts";
 import { claudeCopy } from "./copy.ts";
+import { createClaudeJobs } from "./jobs.ts";
 import { writeMcpConfig } from "./mcp-config.ts";
 import { createClaudeNormalizer } from "./normalize.ts";
 
@@ -93,12 +94,15 @@ export function createClaudeAdapter({
     systemPrompt,
     signal,
     requestApproval,
+    startJob,
     permission,
     env: turnEnv,
   }: TurnInput): AsyncIterable<AgentEvent> {
     const queue = createAsyncQueue<AgentEvent>();
     const normalizer = createClaudeNormalizer();
     let sawDone = false;
+    // Claude ends its reply, then runs on until its background jobs finish and reports on them.
+    let heldDone: AgentEvent | undefined;
     let aborted = false;
     let stderr = "";
     let killTimer: ReturnType<typeof setTimeout> | undefined;
@@ -152,8 +156,13 @@ export function createClaudeAdapter({
       env: { ...process.env, ...turnEnv, ...(turnMcp ? APPROVAL_ENV : {}) },
     });
 
+    const jobs = createClaudeJobs({ cwd, startJob });
     const lines = createLineSplitter((line) => {
-      for (const event of normalizer.push(line)) emit(event);
+      jobs.push(line);
+      for (const event of normalizer.push(line)) {
+        if (event.type === "done" && event.reason === "completed" && jobs.busy()) heldDone = event;
+        else emit(event);
+      }
     });
     child.stdout.on("data", (chunk: Buffer) => lines.push(chunk));
     child.stderr.on("data", (chunk: Buffer) => {
@@ -161,6 +170,7 @@ export function createClaudeAdapter({
     });
 
     child.on("error", (err: NodeJS.ErrnoException) => {
+      jobs.close();
       const message = err.code === "ENOENT" ? claudeCopy.notInstalled : err.message;
       finish([
         { type: "error", message },
@@ -170,8 +180,10 @@ export function createClaudeAdapter({
 
     child.on("close", (code: number | null) => {
       lines.flush();
+      jobs.close();
       if (sawDone) return finish([]);
       if (aborted) return finish([{ type: "done", reason: "interrupted" }]);
+      if (heldDone) return finish([heldDone]);
       finish([
         { type: "error", message: claudeCopy.crashed(code, stderr) },
         { type: "done", reason: "failed" },

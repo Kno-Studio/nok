@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { basename } from "node:path";
-import type { TerminalInfo, TerminalPush } from "@nok/contracts";
+import type { AgentId, TerminalInfo, TerminalPush } from "@nok/contracts";
+import type { BackgroundJob, JobHandle } from "../adapters/types.ts";
 import { rpcError } from "../rpc-error.ts";
 import { createRing } from "./ring.ts";
 
@@ -35,6 +36,20 @@ export interface OpenTerminal {
   rows: number;
 }
 
+export interface OpenJob extends BackgroundJob {
+  spaceId: string;
+  threadId: string;
+  agent: AgentId;
+}
+
+interface Entry {
+  info: TerminalInfo;
+  ring: ReturnType<typeof createRing>;
+  /** Absent for a background job, which the agent runs. */
+  pty?: Pty;
+  stop?: () => void;
+}
+
 const BUFFER = 256 * 1024;
 
 function cleanEnv(env: NodeJS.ProcessEnv): Record<string, string> {
@@ -52,16 +67,31 @@ export function createTerminals({
   env = process.env,
   bufferSize = BUFFER,
 }: TerminalOptions) {
-  const terminals = new Map<
-    string,
-    { info: TerminalInfo; pty: Pty; ring: ReturnType<typeof createRing> }
-  >();
+  const terminals = new Map<string, Entry>();
 
   const find = (terminalId: string) => {
     const t = terminals.get(terminalId);
     if (!t) throw rpcError("not_found", "That terminal is closed.");
     return t;
   };
+
+  function track(entry: Entry): JobHandle {
+    const { info, ring } = entry;
+    const { terminalId } = info;
+    terminals.set(terminalId, entry);
+    return {
+      output(data) {
+        ring.push(data);
+        if (terminals.has(terminalId)) broadcast({ kind: "terminal_output", terminalId, data });
+      },
+      exit(exitCode) {
+        if (info.exited) return;
+        info.exited = true;
+        info.exitCode = exitCode;
+        if (terminals.has(terminalId)) broadcast({ kind: "terminal_exit", terminalId, exitCode });
+      },
+    };
+  }
 
   return {
     open({ spaceId, threadId, cwd, cols, rows }: OpenTerminal): TerminalInfo {
@@ -75,34 +105,48 @@ export function createTerminals({
         cwd,
         exitCode: null,
         exited: false,
+        job: null,
       };
-      const ring = createRing(bufferSize);
-      terminals.set(terminalId, { info, pty, ring });
-      pty.onData((data) => {
-        ring.push(data);
-        broadcast({ kind: "terminal_output", terminalId, data });
-      });
-      pty.onExit(({ exitCode }) => {
-        info.exited = true;
-        info.exitCode = exitCode;
-        broadcast({ kind: "terminal_exit", terminalId, exitCode });
-      });
+      const handle = track({ info, pty, ring: createRing(bufferSize) });
+      pty.onData(handle.output);
+      pty.onExit(({ exitCode }) => handle.exit(exitCode));
       return { ...info };
+    },
+    openJob({ spaceId, threadId, agent, command, cwd, stop }: OpenJob): JobHandle {
+      const terminalId = randomUUID();
+      const info: TerminalInfo = {
+        terminalId,
+        spaceId,
+        threadId,
+        title: command,
+        cwd,
+        exitCode: null,
+        exited: false,
+        job: { agent, canStop: stop !== undefined },
+      };
+      const handle = track({ info, stop, ring: createRing(bufferSize) });
+      broadcast({ kind: "terminal_opened", terminalId, terminal: { ...info } });
+      return handle;
     },
     list: (): TerminalInfo[] => [...terminals.values()].map((t) => ({ ...t.info })),
     attach: (terminalId: string) => find(terminalId).ring.text(),
     input(terminalId: string, data: string) {
       const t = find(terminalId);
-      if (!t.info.exited) t.pty.write(data);
+      if (!t.info.exited) t.pty?.write(data);
     },
     resize(terminalId: string, cols: number, rows: number) {
       const t = find(terminalId);
-      if (!t.info.exited) t.pty.resize(cols, rows);
+      if (!t.info.exited) t.pty?.resize(cols, rows);
+    },
+    stop(terminalId: string) {
+      const { info, stop } = find(terminalId);
+      if (!stop) throw rpcError("bad_request", "This one can't be stopped from here.");
+      if (!info.exited) stop();
     },
     close(terminalId: string) {
       const t = find(terminalId);
       terminals.delete(terminalId);
-      if (!t.info.exited) t.pty.kill();
+      if (!t.info.exited) t.pty?.kill();
     },
     closeAll() {
       for (const id of [...terminals.keys()]) this.close(id);

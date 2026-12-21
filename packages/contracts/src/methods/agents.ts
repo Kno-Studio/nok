@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AgentSession, AgentStatuses } from "../agent.ts";
+import { AgentId, AgentSession, AgentStatuses } from "../agent.ts";
 import { SpaceId } from "../common.ts";
 
 export const agentMethods = {
@@ -9,7 +9,9 @@ export const agentMethods = {
   },
   "history.summary": {
     params: z.object({}),
-    result: z.object({ sessions: z.number(), projects: z.number() }),
+    result: z.object({
+      agents: z.array(z.object({ agent: AgentId, sessions: z.number(), projects: z.number() })),
+    }),
   },
   "history.sessions": {
     params: z.object({ spaceId: SpaceId }),

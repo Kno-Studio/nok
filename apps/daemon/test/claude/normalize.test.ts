@@ -192,6 +192,20 @@ describe("Claude normaliser: limits and plans", () => {
     ]);
   });
 
+  it("reads usage from the limit's own window, where newer versions put it", () => {
+    const events = createClaudeNormalizer().push(
+      line({
+        type: "rate_limit_event",
+        rate_limit_info: {
+          status: "allowed",
+          rateLimitType: "five_hour",
+          unifiedWindows: { five_hour: { utilization: 0.08 }, seven_day: { utilization: 0.33 } },
+        },
+      }),
+    );
+    expect(events).toMatchObject([{ type: "rate_limit", usedPercent: 8 }]);
+  });
+
   it("shows TodoWrite as a plan, not a tool row", () => {
     const n = createClaudeNormalizer();
     const todos = [
