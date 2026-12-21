@@ -1,6 +1,7 @@
 import { activeSpace, changeCount, type ThreadState } from "@nok/client-runtime";
 import { EmptyState } from "@nok/ui/components/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@nok/ui/components/tabs";
+import { FileDiff, Folder, SquareTerminal } from "lucide-react";
 import { useNok } from "@/state/session";
 import { ui, useUi, type WorkbenchTab } from "@/state/ui";
 import { ChangeList } from "./ChangeList";
@@ -16,9 +17,9 @@ function Changes({ thread }: { thread?: ThreadState }) {
   const branches = [...new Set(thread?.repos.map((r) => r.branch ?? "detached HEAD"))];
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1">
         {thread?.changes && count > 0 ? (
-          <ChangeList repos={thread.changes} mode={thread.mode} />
+          <ChangeList key={thread.id} repos={thread.changes} mode={thread.mode} />
         ) : (
           <EmptyState title="No changes">
             {thread
@@ -64,13 +65,20 @@ export function Workbench({ thread }: { thread?: ThreadState }) {
       className="h-full min-w-0 bg-raised"
       render={<section />}
     >
-      <TabsList className="h-header shrink-0 px-3">
+      <TabsList className="app-drag h-header shrink-0 pr-toggle pl-3">
         <TabsTrigger value="changes">
+          <FileDiff strokeWidth={1.75} />
           Changes
           {count > 0 && <span className="font-mono text-xs font-normal text-fg-3">{count}</span>}
         </TabsTrigger>
-        <TabsTrigger value="terminal">Terminal</TabsTrigger>
-        <TabsTrigger value="files">Files</TabsTrigger>
+        <TabsTrigger value="terminal">
+          <SquareTerminal strokeWidth={1.75} />
+          Terminal
+        </TabsTrigger>
+        <TabsTrigger value="files">
+          <Folder strokeWidth={1.75} />
+          Files
+        </TabsTrigger>
       </TabsList>
       <TabsContent value="changes" className="flex flex-col">
         <Changes thread={thread} />

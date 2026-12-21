@@ -6,6 +6,7 @@ import { Terminal } from "@xterm/xterm";
 import { useEffect, useRef } from "react";
 import { useResolvedTheme } from "@/hooks/useResolvedTheme";
 import { getSession } from "@/state/session";
+import { useUi } from "@/state/ui";
 
 const EXITED = "\r\n\x1b[2m[Process exited]\x1b[0m\r\n";
 
@@ -93,9 +94,23 @@ export function XtermView({
     };
   }, [terminalId, exited, readOnly]);
 
+  // The pane stays mounted while the workbench is closed, so opening it again focuses here.
+  const workbenchOpen = useUi((s) => s.workbenchOpen);
+  const focusTerminal = useUi((s) => s.focusTerminal);
+  useEffect(() => {
+    void focusTerminal;
+    if (workbenchOpen && !readOnly) term.current?.focus();
+  }, [workbenchOpen, focusTerminal, readOnly]);
+
   useEffect(() => {
     if (term.current) term.current.options.theme = terminalTheme(theme);
   }, [theme]);
 
-  return <div ref={host} className="h-full min-h-0 w-full px-2 pt-2" />;
+  // xterm paints its viewport black under the theme background, and the edge shows through.
+  return (
+    <div
+      ref={host}
+      className="h-full min-h-0 w-full px-2 pt-2 [&_.xterm-viewport]:bg-transparent!"
+    />
+  );
 }

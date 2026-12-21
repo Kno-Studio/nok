@@ -14,14 +14,15 @@ import { useState } from "react";
 import { useElapsed } from "@/hooks/useElapsed";
 import { age } from "@/lib/time";
 import { getSession } from "@/state/session";
-import { confirmThen, DELETE_COPY, DISCARD_COPY, ui } from "@/state/ui";
+import { confirmThen, DELETE_COPY, DISCARD_COPY, showThread } from "@/state/ui";
 
-function markFor(thread: ThreadState): StatusMarkKind {
+/** Nothing for a finished, read thread, so the ones that need you stand out. */
+function markFor(thread: ThreadState): StatusMarkKind | null {
   if (thread.status === "running") return "running";
   if (thread.status === "waiting") return "waiting";
   if (thread.status === "paused") return "paused";
   if (thread.status === "failed") return "failed";
-  return thread.unread ? "unread" : "done";
+  return thread.unread ? "unread" : null;
 }
 
 export function ThreadRow({ thread, active }: { thread: ThreadState; active: boolean }) {
@@ -29,6 +30,7 @@ export function ThreadRow({ thread, active }: { thread: ThreadState; active: boo
   const elapsed = useElapsed(thread.status === "running" ? thread.turnStartedAt : null);
   const busy = thread.status === "running" || thread.status === "waiting";
   const session = getSession();
+  const mark = markFor(thread);
   const meta = {
     running: elapsed,
     waiting: "approve",
@@ -66,12 +68,12 @@ export function ThreadRow({ thread, active }: { thread: ThreadState; active: boo
       <ContextMenuTrigger
         render={
           <SidebarRow
-            icon={<StatusMark kind={markFor(thread)} />}
+            icon={mark ? <StatusMark kind={mark} /> : <span />}
             label={thread.title}
             active={active}
             strong={thread.unread && !active}
             onClick={() => {
-              ui.set({ view: "thread" });
+              showThread();
               session.openThread(thread.id);
             }}
             trailing={

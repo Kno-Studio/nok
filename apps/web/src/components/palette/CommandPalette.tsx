@@ -23,7 +23,16 @@ import {
 import type { ReactNode } from "react";
 import { keyLabels, type ShortcutId, shortcut } from "@/shortcuts/registry";
 import { getSession, useNok } from "@/state/session";
-import { findFile, openSettings, showWorkbench, ui, useUi } from "@/state/ui";
+import {
+  findFile,
+  openSettings,
+  showThread,
+  showWorkbench,
+  toggleSidebar,
+  toggleWorkbench,
+  ui,
+  useUi,
+} from "@/state/ui";
 
 function Item({
   icon,
@@ -80,7 +89,7 @@ export function CommandPalette() {
               keys="new-thread"
               onSelect={() => {
                 session.openThread(null);
-                ui.set({ view: "thread" });
+                showThread();
               }}
             />
             <Item
@@ -92,13 +101,13 @@ export function CommandPalette() {
               icon={<PanelLeft />}
               label="Toggle sidebar"
               keys="sidebar"
-              onSelect={() => ui.set({ sidebarOpen: !ui.get().sidebarOpen })}
+              onSelect={() => toggleSidebar()}
             />
             <Item
               icon={<PanelRight />}
               label="Toggle workbench"
               keys="workbench"
-              onSelect={() => ui.set({ workbenchOpen: !ui.get().workbenchOpen })}
+              onSelect={() => toggleWorkbench()}
             />
             <Item
               icon={<SquareTerminal />}
@@ -130,7 +139,7 @@ export function CommandPalette() {
                   label={`Switch to ${profile.name}`}
                   onSelect={() => {
                     session.selectProfile(profile.id);
-                    ui.set({ view: "thread", paletteOpen: false });
+                    showThread();
                   }}
                 />
               ))}
@@ -148,7 +157,7 @@ export function CommandPalette() {
                     icon={<MessageSquare />}
                     label={thread.title}
                     onSelect={() => {
-                      ui.set({ view: "thread" });
+                      showThread();
                       session.openThread(id);
                     }}
                   />
@@ -166,7 +175,7 @@ export function CommandPalette() {
                   label={`New thread in ${space.name}`}
                   onSelect={() => {
                     session.selectSpace(space.id);
-                    ui.set({ view: "thread" });
+                    showThread();
                   }}
                 />
               ))}

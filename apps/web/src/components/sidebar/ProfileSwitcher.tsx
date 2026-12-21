@@ -33,7 +33,7 @@ export function ProfileSwitcher() {
           />
         }
       />
-      <DropdownMenuContent align="start" sideOffset={4} className="w-60">
+      <DropdownMenuContent side="top" align="start" sideOffset={4} className="w-60">
         {profiles.map((profile, index) => (
           <DropdownMenuItem key={profile.id} onClick={() => session.selectProfile(profile.id)}>
             <span className="min-w-0 flex-1 truncate">{profile.name}</span>

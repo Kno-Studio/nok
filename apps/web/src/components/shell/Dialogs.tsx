@@ -8,6 +8,7 @@ import {
   AlertDialogFooter,
   AlertDialogTitle,
 } from "@nok/ui/components/alert-dialog";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { RemoveSpaceDialog } from "@/components/spaces/RemoveSpaceDialog";
 import { SpaceDialog } from "@/components/spaces/SpaceDialog";
 import { getSession, useNok } from "@/state/session";
@@ -25,6 +26,7 @@ export function Dialogs() {
 
   return (
     <>
+      <SettingsDialog />
       <SpaceDialog
         open={spaceDialog.open}
         space={editing}

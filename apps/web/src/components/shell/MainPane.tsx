@@ -1,7 +1,6 @@
 import { activeSpace } from "@nok/client-runtime";
 import { Skeleton } from "@nok/ui/components/skeleton";
 import { useRef } from "react";
-import { SettingsView } from "@/components/settings/SettingsView";
 import { SetupScreen } from "@/components/setup/SetupScreen";
 import { NewThread } from "@/components/thread/NewThread";
 import { ThreadHeader } from "@/components/thread/ThreadHeader";
@@ -43,8 +42,7 @@ export function MainPane() {
   const notice = blocker ?? requestError;
   const canSend = status === "connected" && agentReady;
 
-  const title =
-    view === "setup" ? "Setup" : view === "settings" ? "Settings" : (thread?.title ?? "New thread");
+  const title = view === "setup" ? "Setup" : (thread?.title ?? "New thread");
   const place = view === "thread" ? ((thread ? threadSpace : space)?.name ?? "Nok") : "Nok";
 
   return (
@@ -53,8 +51,6 @@ export function MainPane() {
       <div className="relative min-h-0 flex-1">
         {view === "setup" ? (
           <SetupScreen />
-        ) : view === "settings" ? (
-          <SettingsView />
         ) : spaces === null && status !== "offline" ? (
           <div role="status" aria-busy="true" aria-label="Loading" className="px-8 pt-[18vh]">
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
