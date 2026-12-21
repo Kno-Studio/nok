@@ -30,7 +30,10 @@ function CommandDialog({
     <Dialog {...props}>
       <DialogContent
         showCloseButton={false}
-        className={cn("top-1/4 w-[min(560px,calc(100vw-48px))] translate-y-0 gap-0 p-0", className)}
+        className={cn(
+          "top-[18vh] w-[min(640px,calc(100vw-48px))] translate-y-0 gap-0 overflow-hidden glass p-0",
+          className,
+        )}
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <DialogDescription className="sr-only">{description}</DialogDescription>
@@ -45,12 +48,15 @@ function CommandInput({
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
-    <div data-slot="command-input-wrapper" className="flex h-header items-center gap-2 px-4">
+    <div
+      data-slot="command-input-wrapper"
+      className="flex h-13 shrink-0 items-center gap-3 border-b border-line px-4"
+    >
       <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" strokeWidth={1.75} />
       <CommandPrimitive.Input
         data-slot="command-input"
         className={cn(
-          "h-full w-full bg-transparent text-base text-fg outline-none placeholder:text-fg-4",
+          "h-full w-full bg-transparent text-lg text-fg outline-none placeholder:text-fg-3",
           className,
         )}
         {...props}
@@ -63,7 +69,7 @@ function CommandList({ className, ...props }: React.ComponentProps<typeof Comman
   return (
     <CommandPrimitive.List
       data-slot="command-list"
-      className={cn("max-h-96 scroll-py-2 overflow-y-auto overscroll-contain p-2", className)}
+      className={cn("max-h-[50vh] scroll-py-2 overflow-y-auto overscroll-contain p-2", className)}
       {...props}
     />
   );
@@ -90,7 +96,7 @@ function CommandGroup({
     <CommandPrimitive.Group
       data-slot="command-group"
       className={cn(
-        "pb-2 **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:pt-1 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:text-fg-3",
+        "not-last:pb-2 **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:pt-1 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:text-fg-3",
         className,
       )}
       {...props}
@@ -103,7 +109,7 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "flex h-row cursor-default items-center gap-2 rounded-row px-2 text-sm text-fg-2 outline-none select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40 data-[selected=true]:bg-hover data-[selected=true]:text-fg [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-fg-3",
+        "flex h-9 cursor-default items-center gap-3 rounded-row px-2 text-sm text-fg-2 outline-none select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40 data-[selected=true]:bg-hover data-[selected=true]:text-fg [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-fg-3",
         className,
       )}
       {...props}
@@ -111,11 +117,26 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
   );
 }
 
-function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) {
+/** What the item is about, on its right. */
+function CommandMeta({ className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
-      data-slot="command-shortcut"
-      className={cn("ml-auto font-mono text-xs text-fg-3", className)}
+      data-slot="command-meta"
+      className={cn("ml-auto flex shrink-0 items-center gap-2 text-xs text-fg-3", className)}
+      {...props}
+    />
+  );
+}
+
+/** Keys that work in the list, along the bottom. */
+function CommandFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="command-footer"
+      className={cn(
+        "flex h-9 shrink-0 items-center gap-4 border-t border-line px-4 text-xs text-fg-3 *:flex *:items-center *:gap-1",
+        className,
+      )}
       {...props}
     />
   );
@@ -125,9 +146,10 @@ export {
   Command,
   CommandDialog,
   CommandEmpty,
+  CommandFooter,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
-  CommandShortcut,
+  CommandMeta,
 };

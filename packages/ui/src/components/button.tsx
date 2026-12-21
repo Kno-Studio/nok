@@ -9,6 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-ink text-on-ink hover:bg-ink/85",
+        soft: "bg-hover text-fg hover:bg-selected",
         ghost: "font-normal text-fg-2 hover:bg-hover hover:text-ink aria-expanded:bg-hover",
         quiet:
           "font-normal text-fg-3 hover:bg-hover hover:text-fg aria-expanded:bg-hover aria-expanded:text-fg",
