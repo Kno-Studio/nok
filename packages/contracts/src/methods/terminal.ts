@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AgentId } from "../agent.ts";
 import { Ok, SpaceId, ThreadId } from "../common.ts";
 
 export const TerminalId = z.string().min(1);
@@ -13,6 +14,8 @@ export const TerminalInfo = z.object({
   cwd: z.string(),
   exitCode: z.number().int().nullable(),
   exited: z.boolean(),
+  /** Set for a command an agent left running in the background: output only, no input. */
+  job: z.object({ agent: AgentId, canStop: z.boolean() }).nullable(),
 });
 export type TerminalInfo = z.infer<typeof TerminalInfo>;
 
@@ -39,6 +42,11 @@ export const terminalMethods = {
     params: z.object({ terminalId: TerminalId, ...Size }),
     result: Ok,
   },
+  /** Stops an agent's background job, when `job.canStop`. */
+  "terminal.stop": {
+    params: z.object({ terminalId: TerminalId }),
+    result: Ok,
+  },
   "terminal.close": {
     params: z.object({ terminalId: TerminalId }),
     result: Ok,
@@ -47,6 +55,8 @@ export const terminalMethods = {
 
 /** Live terminal traffic. Not part of the thread log, so it carries no seq. */
 export const TerminalPush = z.discriminatedUnion("kind", [
+  /** A background job started; shells are announced by the reply to `terminal.open`. */
+  z.object({ kind: z.literal("terminal_opened"), terminalId: TerminalId, terminal: TerminalInfo }),
   z.object({ kind: z.literal("terminal_output"), terminalId: TerminalId, data: z.string() }),
   z.object({
     kind: z.literal("terminal_exit"),
