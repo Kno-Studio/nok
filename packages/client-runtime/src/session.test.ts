@@ -117,6 +117,7 @@ describe("createSession", () => {
     expect(daemon.calls.find((c) => c.method === "thread.start")?.params).toEqual({
       spaceId: "a",
       prompt: "Fix the bug",
+      images: [],
       mode: "local",
       model: "opus",
       agent: "claude",
@@ -273,6 +274,27 @@ describe("continueWith", () => {
     expect(session.getState().activeThreadId).toBeNull();
     session.selectProfile("pr_personal");
     expect(session.getState().activeThreadId).toBe("t1");
+  });
+
+  it("reopens the thread that was open before a reload, unless it's gone", async () => {
+    const storage = memoryStorage();
+    const load = async (threadId: string) => {
+      const daemon = fakeDaemon({
+        "spaces.list": { spaces: [space("a")] },
+        "threads.snapshot": {
+          pushes: [{ kind: "thread_space", seq: 1, threadId, spaceId: "a" }],
+          seq: 1,
+        },
+      });
+      const session = createSession({ url: "ws://x", storage, connect: daemon.connect });
+      daemon.open();
+      await flush();
+      return session;
+    };
+    (await load("t1")).openThread("t1");
+    expect((await load("t1")).getState().activeThreadId).toBe("t1");
+    expect((await load("t2")).getState().activeThreadId).toBeNull();
+    expect((await load("t1")).getState().activeThreadId).toBeNull();
   });
 
   it("starts threads in the chosen mode, but Full access only in a trusted space", async () => {

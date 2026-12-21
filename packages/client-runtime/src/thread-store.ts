@@ -3,6 +3,7 @@ import type {
   AgentId,
   Approval,
   Commit,
+  LimitWindow,
   PermissionMode,
   PlanStep,
   RepoChanges,
@@ -30,7 +31,7 @@ export interface ToolCallView {
 }
 
 export type TranscriptItem =
-  | { kind: "user"; id: string; text: string }
+  | { kind: "user"; id: string; text: string; images: string[] }
   | { kind: "assistant"; id: string; text: string; streaming: boolean }
   | { kind: "tools"; id: string; calls: ToolCallView[] }
   | { kind: "approval"; id: string; approval: Approval }
@@ -56,6 +57,8 @@ export interface ThreadState {
   lastCommit: Commit[] | null;
   plan: PlanStep[] | null;
   limit: RateLimitView | null;
+  /** Added up over the thread's turns. Input counts what the agent read from its cache too. */
+  tokens: { input: number; output: number };
   scheduled: { at: number; prompt: string } | null;
   statusAt: number | null;
 }
@@ -64,8 +67,8 @@ export interface ThreadsState {
   order: string[];
   byId: Record<string, ThreadState>;
   seq: number;
-  /** The last limit each agent reported; the plans are separate. */
-  usage: Partial<Record<AgentId, RateLimitView>>;
+  /** Each agent's plan limits, as last reported. */
+  usage: Partial<Record<AgentId, LimitWindow[]>>;
 }
 
 export const emptyThreads: ThreadsState = { order: [], byId: {}, seq: 0, usage: {} };
@@ -88,6 +91,7 @@ function newThread(id: string): ThreadState {
     lastCommit: null,
     plan: null,
     limit: null,
+    tokens: { input: 0, output: 0 },
     scheduled: null,
     statusAt: null,
   };
@@ -115,11 +119,16 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
     case "message": {
       if (event.role === "user") {
         const title =
-          thread.items.length === 0 ? event.text.split("\n")[0]?.slice(0, 80) : undefined;
+          thread.items.length === 0
+            ? event.text.split("\n")[0]?.slice(0, 80) || "Image"
+            : undefined;
         return {
           ...thread,
           title: title ?? thread.title,
-          items: [...items, { kind: "user", id: event.messageId, text: event.text }],
+          items: [
+            ...items,
+            { kind: "user", id: event.messageId, text: event.text, images: event.images ?? [] },
+          ],
         };
       }
       const index = findInTurn(items, event.messageId);
@@ -194,6 +203,14 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
         items: items.some((it) => it.kind === "plan")
           ? items
           : [...items, { kind: "plan", id: `plan-${items.length}` }],
+      };
+    case "usage":
+      return {
+        ...thread,
+        tokens: {
+          input: thread.tokens.input + event.inputTokens,
+          output: thread.tokens.output + event.outputTokens,
+        },
       };
     case "rate_limit": {
       const { type: _, ...limit } = event;
@@ -306,6 +323,14 @@ function applyToThread(
   }
 }
 
+/** One report may name only some of the windows, so the others keep what was last said. */
+function mergeWindows(before: LimitWindow[] = [], limit: RateLimitView): LimitWindow[] {
+  const { window, usedPercent, resetsAt } = limit;
+  const now = limit.windows?.length ? limit.windows : [{ window, usedPercent, resetsAt }];
+  const names = new Set(now.map((w) => w.window));
+  return [...before.filter((w) => w.window !== null && !names.has(w.window)), ...now];
+}
+
 export function applyPush(
   state: ThreadsState,
   msg: ThreadPush,
@@ -320,7 +345,10 @@ export function applyPush(
   const next = applyToThread(existing ?? newThread(msg.threadId), msg, activeThreadId);
   const usage =
     msg.kind === "event" && msg.event.type === "rate_limit" && next.limit
-      ? { ...state.usage, [next.agent]: next.limit }
+      ? {
+          ...state.usage,
+          [next.agent]: mergeWindows(state.usage[next.agent], next.limit),
+        }
       : state.usage;
   return {
     order: existing ? state.order : [msg.threadId, ...state.order],

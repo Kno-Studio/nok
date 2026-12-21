@@ -74,8 +74,8 @@ export interface Session {
   setNewThreadMode(mode: ThreadMode): void;
   /** Picks the model (and agent) for new threads and the open one; another agent takes over. */
   setModel(model: string, agent?: AgentId): void;
-  startThread(prompt: string, resume?: Resume): void;
-  sendMessage(prompt: string): void;
+  startThread(prompt: string, resume?: Resume, images?: string[]): void;
+  sendMessage(prompt: string, images?: string[]): void;
   /** Hands the open thread to another agent (on its default model) and carries on. */
   continueWith(agent: AgentId, prompt: string): void;
   interrupt(): void;
@@ -100,6 +100,7 @@ export interface SessionOptions {
 }
 
 const ACTIVE_SPACE_KEY = "nok.activeSpace";
+const ACTIVE_THREAD_KEY = "nok.activeThread";
 const MODEL_KEY = "nok.model";
 const AGENT_KEY = "nok.agent";
 const PROFILE_KEY = "nok.activeProfile";
@@ -165,7 +166,7 @@ export function createSession({
     activeProfileId: storage.getItem(PROFILE_KEY) ?? DEFAULT_PROFILE,
     threads: emptyThreads,
     activeSpaceId: storage.getItem(ACTIVE_SPACE_KEY),
-    activeThreadId: null,
+    activeThreadId: storage.getItem(ACTIVE_THREAD_KEY) || null,
     requestError: null,
     newThreadModel: storage.getItem(MODEL_KEY) ?? FIRST_MODEL,
     newThreadAgent: storage.getItem(AGENT_KEY) === "codex" ? "codex" : "claude",
@@ -175,7 +176,11 @@ export function createSession({
   const listeners = new Set<() => void>();
   const terminalListeners = new Set<(msg: TerminalPush) => void>();
   const set = (patch: Partial<SessionState>) => {
+    const { activeThreadId } = state;
     state = { ...state, ...patch };
+    if (state.activeThreadId !== activeThreadId) {
+      storage.setItem(ACTIVE_THREAD_KEY, state.activeThreadId ?? "");
+    }
     for (const listener of listeners) listener();
   };
   const setThreads = (update: (threads: ThreadsState) => ThreadsState) => {
@@ -185,6 +190,7 @@ export function createSession({
 
   // Between (re)connecting and the snapshot arriving, live pushes wait here.
   let buffer: ThreadPush[] | null = null;
+  let restored = false;
   const client = connect({
     url,
     token,
@@ -211,6 +217,10 @@ export function createSession({
               fromSnapshot(pushes, seq),
             ),
           });
+          // The thread that was open before a reload, unless it's gone.
+          const open = state.activeThreadId;
+          if (!restored && open) openThread(state.threads.byId[open] ? open : null);
+          restored = true;
         },
         () => {
           buffer = null;
@@ -351,7 +361,7 @@ export function createSession({
       set({ newThreadModel: model, newThreadAgent: agent });
       withThread((threadId) => run(request("thread.model", { threadId, model, agent })));
     },
-    startThread(prompt, resume) {
+    startThread(prompt, resume, images = []) {
       const space = activeSpace(state);
       if (!space) return;
       const agent = resume?.agent ?? state.newThreadAgent;
@@ -359,6 +369,7 @@ export function createSession({
         request("thread.start", {
           spaceId: space.id,
           prompt,
+          images,
           mode: newThreadMode(state),
           // Only the agent that wrote a session can resume it.
           model: agent === state.newThreadAgent ? state.newThreadModel : "default",
@@ -379,8 +390,8 @@ export function createSession({
         );
       });
     },
-    sendMessage: (prompt) =>
-      withThread((threadId) => run(request("thread.send", { threadId, prompt }))),
+    sendMessage: (prompt, images = []) =>
+      withThread((threadId) => run(request("thread.send", { threadId, prompt, images }))),
     interrupt: () => withThread((threadId) => run(request("thread.interrupt", { threadId }))),
     answerApproval: (approvalId, decision, always = false) =>
       withThread((threadId) =>

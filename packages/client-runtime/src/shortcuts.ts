@@ -12,12 +12,14 @@ export type ShortcutId =
   | "allow"
   | "deny";
 
+export const SHORTCUT_GROUPS = ["General", "Thread", "Panes", "Profiles"] as const;
+
 export interface Shortcut {
   id: ShortcutId;
   /** "mod" is ⌘ on macOS and Ctrl elsewhere. */
   keys: string[];
   label: string;
-  group: "General" | "Thread" | "Panes" | "Profiles";
+  group: (typeof SHORTCUT_GROUPS)[number];
 }
 
 /**
