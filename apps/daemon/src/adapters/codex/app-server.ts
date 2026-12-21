@@ -98,7 +98,8 @@ export function createAppServerPool({
 
     const params: InitializeParams = {
       clientInfo: { name: "nok", title: PRODUCT_NAME, version: DAEMON_VERSION },
-      capabilities: null,
+      // Background jobs can only be stopped through the experimental API.
+      capabilities: { experimentalApi: true, requestAttestation: false },
     };
     await Promise.race([
       rpc.request("initialize", params),

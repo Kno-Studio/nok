@@ -18,6 +18,7 @@ export const Item = z.discriminatedUnion("type", [
     id: z.string(),
     command: z.string(),
     cwd: z.string().nullish(),
+    processId: z.string().nullish(),
     status: z.string(),
     aggregatedOutput: z.string().nullish(),
     exitCode: z.number().nullish(),
@@ -45,6 +46,12 @@ export type Item = z.infer<typeof Item>;
 export const ItemNotification = z.looseObject({ threadId: z.string(), item: z.unknown() });
 
 export const MessageDelta = z.looseObject({
+  threadId: z.string(),
+  itemId: z.string(),
+  delta: z.string(),
+});
+
+export const CommandOutput = z.looseObject({
   threadId: z.string(),
   itemId: z.string(),
   delta: z.string(),
@@ -126,3 +133,18 @@ export const ModelPage = z.looseObject({
   ),
   nextCursor: z.string().nullish(),
 });
+
+export const ThreadPage = z.looseObject({
+  data: z.array(
+    z.looseObject({
+      id: z.string(),
+      name: z.string().nullish(),
+      preview: z.string(),
+      cwd: z.string(),
+      updatedAt: z.number(),
+      originator: z.string().nullish(),
+    }),
+  ),
+  nextCursor: z.string().nullish(),
+});
+export type ThreadPage = z.infer<typeof ThreadPage>;

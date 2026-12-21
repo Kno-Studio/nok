@@ -18,6 +18,7 @@ const ROOTS = [
   "v2/ThreadStartParams",
   "v2/ThreadStartResponse",
   "v2/ThreadResumeParams",
+  "v2/ThreadListParams",
   "v2/TurnStartParams",
   "v2/TurnStartResponse",
   "v2/TurnInterruptParams",
@@ -43,7 +44,9 @@ const IMPORT = /from "(\.{1,2}\/[^"]+)"/g;
 
 const raw = mkdtempSync(join(tmpdir(), "nok-codex-types-"));
 try {
-  execFileSync("codex", ["app-server", "generate-ts", "--out", raw], { stdio: "inherit" });
+  execFileSync("codex", ["app-server", "generate-ts", "--out", raw], {
+    stdio: "inherit",
+  });
   const version = execFileSync("codex", ["--version"], { encoding: "utf8" }).trim();
   rmSync(OUT, { recursive: true, force: true });
 

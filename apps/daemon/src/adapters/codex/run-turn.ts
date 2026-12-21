@@ -6,6 +6,7 @@ import type { RunTurn, TurnInput } from "../types.ts";
 import type { AppServer, AppServerPool } from "./app-server.ts";
 import { createApprovalHandler } from "./approvals.ts";
 import { codexCopy } from "./copy.ts";
+import { trackCommands } from "./jobs.ts";
 import { createCodexNormalizer } from "./normalize.ts";
 import { threadParams, turnParams } from "./params.ts";
 import type { TurnInterruptParams } from "./protocol/index.ts";
@@ -118,6 +119,10 @@ export function createCodexAdapter({
           }),
         ),
       );
+      if (input.startJob) {
+        const commands = trackCommands({ server, threadId, cwd, startJob: input.startJob });
+        cleanups.push(commands.release);
+      }
       void server.exited.then((err) => fail(err.message));
 
       let turnId: string | undefined;
