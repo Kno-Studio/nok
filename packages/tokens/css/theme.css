@@ -22,6 +22,9 @@
   --color-add-bg: var(--nok-add-bg);
   --color-del-fg: var(--nok-del-fg);
   --color-del-bg: var(--nok-del-bg);
+  --color-tint-edit: var(--nok-tint-edit);
+  --color-tint-run: var(--nok-tint-run);
+  --color-tint-look: var(--nok-tint-look);
   --color-scrim: var(--nok-scrim);
   --color-glass: var(--nok-glass);
   --color-glass-hover: var(--nok-glass-hover);

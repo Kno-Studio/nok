@@ -31,6 +31,9 @@
   --nok-add-bg: oklch(0.96 0.03 152);
   --nok-del-fg: oklch(0.52 0.18 25);
   --nok-del-bg: oklch(0.96 0.025 20);
+  --nok-tint-edit: oklch(0.52 0.11 65);
+  --nok-tint-run: oklch(0.5 0.17 300);
+  --nok-tint-look: oklch(0.5 0.13 250);
   --nok-scrim: oklch(0 0 0 / 0.25);
   --nok-glass: oklch(0.985 0.004 286 / 0.3);
   --nok-glass-hover: oklch(0 0 0 / 0.06);
@@ -61,6 +64,9 @@
     --nok-add-bg: oklch(0.27 0.05 152);
     --nok-del-fg: oklch(0.75 0.15 25);
     --nok-del-bg: oklch(0.27 0.05 22);
+    --nok-tint-edit: oklch(0.8 0.13 75);
+    --nok-tint-run: oklch(0.76 0.12 300);
+    --nok-tint-look: oklch(0.77 0.1 240);
     --nok-scrim: oklch(0 0 0 / 0.55);
     --nok-glass: oklch(0.26 0.004 286 / 0.3);
     --nok-glass-hover: oklch(1 0 0 / 0.08);
@@ -91,6 +97,9 @@
   --nok-add-bg: oklch(0.27 0.05 152);
   --nok-del-fg: oklch(0.75 0.15 25);
   --nok-del-bg: oklch(0.27 0.05 22);
+  --nok-tint-edit: oklch(0.8 0.13 75);
+  --nok-tint-run: oklch(0.76 0.12 300);
+  --nok-tint-look: oklch(0.77 0.1 240);
   --nok-scrim: oklch(0 0 0 / 0.55);
   --nok-glass: oklch(0.26 0.004 286 / 0.3);
   --nok-glass-hover: oklch(1 0 0 / 0.08);

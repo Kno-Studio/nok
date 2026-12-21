@@ -55,6 +55,14 @@ describe.each(themes)("%s contrast", (theme) => {
     expect(contrast(p.danger, p.canvas)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("keeps the tints readable as text", () => {
+    for (const tint of [p["tint-edit"], p["tint-run"], p["tint-look"]]) {
+      for (const bg of [p.canvas, p.raised, p.hover]) {
+        expect(contrast(tint, bg)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   it("keeps ink and on-ink apart for solid buttons", () => {
     expect(contrast(p.ink, p["on-ink"])).toBeGreaterThanOrEqual(7);
   });
