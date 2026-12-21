@@ -23,7 +23,7 @@ function SidebarRow({
       data-slot="sidebar-row"
       aria-current={active ? "true" : undefined}
       className={cn(
-        "flex h-row w-full min-w-0 items-center gap-2 rounded-row px-2 text-left text-sm text-fg-2 outline-none transition-colors hover:bg-hover hover:text-fg focus-visible:bg-hover",
+        "flex h-row w-full min-w-0 items-center gap-2 rounded-row px-2 text-left text-sm text-fg-2 outline-none transition-colors hover:bg-hover hover:text-fg focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40",
         strong && "font-semibold text-fg",
         active && "bg-selected text-fg hover:bg-selected",
         className,
