@@ -126,7 +126,7 @@ The sidebar has a page per profile, swiped with two fingers or picked from the n
 
 - **Sidebar (left):** a page per profile (swipe, dots, or the menu at the top); spaces, each with its threads; “+ New space”. Bottom: Search (⌘K), Settings, Account. Collapses with ⌘B.
 - **Thread (centre):** messages, the agent’s plan, tool-call cards (collapsed by default), the approval bar, and the composer. The composer carries three chips: agent (Claude / Codex), permission mode, and `@` to attach files.
-- **Workbench (right):** tabs for Changes, Terminal, Browser, Files, Plan and PRs. Closed by default; opens to Changes on the first diff; toggles with ⌘J.
+- **Workbench (right):** closable tabs, kept per thread: Changes, Files, each open file and each terminal, later Browser, Plan and PRs. Closed at first; opens to Changes on the first diff; toggles with ⌘J; can expand over the thread. Tabs, open panes and unsent text survive a restart.
 
 **First run (no setup screens, no tour)**
 
