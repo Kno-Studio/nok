@@ -2,6 +2,7 @@ export const claudeCopy = {
   notInstalled: "Claude Code isn't installed. Install it, then retry.",
   notSignedIn: "Claude isn't logged in. Run `claude auth login`, then retry.",
   noRepos: "This space has no repos. Add one, then retry.",
+  imageMissing: "Nok couldn’t read an image sent with this message. Send it again.",
   crashed: (code: number | null, stderr: string) => {
     const detail = stderr.trim().split("\n").filter(Boolean).at(-1);
     return detail

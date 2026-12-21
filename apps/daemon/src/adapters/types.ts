@@ -28,6 +28,8 @@ export interface JobHandle {
 
 export interface TurnInput {
   prompt: string;
+  /** Images sent with the prompt, as files on this computer. */
+  images?: { path: string; mime: string }[];
   repos: RepoRef[];
   resumeSessionId?: string;
   model?: string;

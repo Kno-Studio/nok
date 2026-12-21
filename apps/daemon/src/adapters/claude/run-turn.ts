@@ -8,6 +8,7 @@ import type { RunTurn, TurnInput } from "../types.ts";
 import { registerApproveTool } from "./approval-tool.ts";
 import { APPROVAL_ENV, buildClaudeArgs } from "./args.ts";
 import { claudeCopy } from "./copy.ts";
+import { claudeStdin } from "./input.ts";
 import { createClaudeJobs } from "./jobs.ts";
 import { writeMcpConfig } from "./mcp-config.ts";
 import { createClaudeNormalizer } from "./normalize.ts";
@@ -88,6 +89,7 @@ export function createClaudeAdapter({
 }: ClaudeAdapterOptions): RunTurn {
   return function runTurn({
     prompt,
+    images = [],
     repos,
     resumeSessionId,
     model: turnModel,
@@ -150,6 +152,7 @@ export function createClaudeAdapter({
       appendSystemPrompt: systemPrompt,
       mcpConfigPath: turnMcp?.configPath,
       permission,
+      streamInput: images.length > 0,
     });
     const child = spawn(command, args, {
       cwd,
@@ -201,7 +204,15 @@ export function createClaudeAdapter({
     child.stdin.on("error", () => {
       // The process exited before reading stdin; `close` reports why.
     });
-    child.stdin.end(prompt);
+    claudeStdin(prompt, images).then(
+      (input) => child.stdin.end(input),
+      () => {
+        // Ending the queue is left to `close`, which runs once the process is gone.
+        emit({ type: "error", message: claudeCopy.imageMissing });
+        emit({ type: "done", reason: "failed" });
+        child.kill("SIGTERM");
+      },
+    );
 
     return queue;
   };

@@ -18,6 +18,8 @@ export interface ClaudeTurnArgs {
   addDirs?: string[];
   appendSystemPrompt?: string;
   mcpConfigPath?: string;
+  /** The prompt arrives as a stream-json message, as it must when it carries images. */
+  streamInput?: boolean;
 }
 
 /**
@@ -31,6 +33,7 @@ export function buildClaudeArgs({
   appendSystemPrompt,
   mcpConfigPath,
   permission = "supervised",
+  streamInput = false,
 }: ClaudeTurnArgs = {}): string[] {
   const permissions = mcpConfigPath
     ? [
@@ -50,6 +53,7 @@ export function buildClaudeArgs({
     "stream-json",
     "--verbose",
     "--include-partial-messages",
+    ...(streamInput ? ["--input-format", "stream-json"] : []),
     "--permission-mode",
     CLAUDE_MODES[permission],
     ...permissions,

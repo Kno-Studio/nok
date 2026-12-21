@@ -48,12 +48,14 @@ export function threadParams({
 export function turnParams({
   threadId,
   prompt,
+  images = [],
   repos,
   model,
   permission = "supervised",
 }: {
   threadId: string;
   prompt: string;
+  images?: { path: string }[];
   repos: RepoRef[];
   model?: string;
   permission?: PermissionMode;
@@ -64,7 +66,8 @@ export function turnParams({
       ...(permission === "plan"
         ? [{ type: "text" as const, text: PLAN_INSTRUCTIONS, text_elements: [] }]
         : []),
-      { type: "text", text: prompt, text_elements: [] },
+      ...images.map(({ path }) => ({ type: "localImage" as const, path })),
+      ...(prompt ? [{ type: "text" as const, text: prompt, text_elements: [] }] : []),
     ],
     cwd: repos[0]?.path ?? null,
     model: pickModel(model),

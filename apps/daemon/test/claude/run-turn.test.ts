@@ -93,3 +93,18 @@ describe("Claude adapter", () => {
     expect(spawn.calls).toHaveLength(0);
   });
 });
+
+describe("Claude adapter with images", () => {
+  it("fails the turn when an image can't be read", async () => {
+    const spawn = fakeSpawn({ hang: true });
+    const run = createClaudeAdapter({ spawn });
+    const events = await collect(
+      run({ repos: REPOS, prompt: "look", images: [{ path: "/nope.png", mime: "image/png" }] }),
+    );
+    expect(events).toEqual([
+      { type: "error", message: claudeCopy.imageMissing },
+      { type: "done", reason: "failed" },
+    ]);
+    expect(spawn.calls[0]?.args).toContain("--input-format");
+  });
+});

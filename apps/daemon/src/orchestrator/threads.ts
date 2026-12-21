@@ -24,6 +24,7 @@ import type {
   RunTurn,
   ApprovalDecision as TurnDecision,
 } from "../adapters/types.ts";
+import { createAttachments } from "../files/attachments.ts";
 import { readChanges } from "../git/changes.ts";
 import { commitAll, commitPaths, discardChanges } from "../git/commit.ts";
 import { currentBranch } from "../git/exec.ts";
@@ -93,6 +94,8 @@ export interface ThreadManagerOptions {
   /** Shows a command an agent left running in the background. */
   startJob?: (job: OpenJob) => JobHandle;
   worktreesDir?: string;
+  /** Where an image sent with a message lives; defaults to ~/.nok/attachments. */
+  locateImage?: (id: string) => { path: string; mime: string };
   newId?: () => string;
   now?: () => number;
 }
@@ -118,6 +121,7 @@ export function createThreadManager({
   startJob,
   reposFor = () => [],
   worktreesDir = join(nokHome(), "worktrees"),
+  locateImage = createAttachments().locate,
   newId = () => randomUUID().slice(0, 8),
   now = Date.now,
 }: ThreadManagerOptions) {
@@ -267,7 +271,7 @@ export function createThreadManager({
     });
   }
 
-  async function runInThread(thread: Thread, prompt: string): Promise<void> {
+  async function runInThread(thread: Thread, prompt: string, images: string[] = []): Promise<void> {
     const controller = new AbortController();
     thread.controller = controller;
     thread.turnStartedAt = now();
@@ -282,6 +286,7 @@ export function createThreadManager({
       messageId: `msg_${newId()}`,
       role: "user",
       text: prompt,
+      ...(images.length > 0 && { images }),
     });
 
     thread.messages = remember(thread.messages, {
@@ -303,6 +308,7 @@ export function createThreadManager({
       if (!run) throw new Error(`${AGENT_NAMES[thread.agent]} isn't available in this daemon.`);
       for await (const event of run({
         prompt: handoffPrompt(thread, prompt),
+        images: images.map(locateImage),
         repos: repos.map((r) => ({ name: r.name, path: r.path })),
         resumeSessionId: thread.sessionId,
         model: thread.model,
@@ -580,6 +586,7 @@ export function createThreadManager({
       resume?: Resume,
       agent: AgentId = "claude",
       permission: PermissionMode = "supervised",
+      images: string[] = [],
     ): string {
       checkPermission(spaceId, permission);
       const thread: Thread = {
@@ -593,7 +600,7 @@ export function createThreadManager({
         // A resumed session continues in the folder it ran in, so it can't move to a worktree.
         mode: resume ? "local" : mode,
         model,
-        title: resume?.title ?? firstLine(prompt),
+        title: resume?.title ?? (firstLine(prompt) || "Image"),
         sessionId: resume?.sessionId,
         resumeCwd: resume?.cwd,
         repos: [],
@@ -611,7 +618,7 @@ export function createThreadManager({
       publish({ kind: "thread_agent", threadId: thread.id, agent: thread.agent, from: null });
       publish({ kind: "thread_model", threadId: thread.id, model });
       publish({ kind: "thread_permission", threadId: thread.id, mode: permission });
-      void runInThread(thread, prompt);
+      void runInThread(thread, prompt, images);
       return thread.id;
     },
     hasSession: (sessionId: string): boolean =>
@@ -630,10 +637,10 @@ export function createThreadManager({
       thread.model = model;
       publish({ kind: "thread_model", threadId, model });
     },
-    send(threadId: string, prompt: string): void {
+    send(threadId: string, prompt: string, images: string[] = []): void {
       const thread = get(threadId);
       assertIdle(thread);
-      void runInThread(thread, prompt);
+      void runInThread(thread, prompt, images);
     },
     async changes(threadId: string): Promise<RepoChanges[]> {
       return readThreadChanges(get(threadId));

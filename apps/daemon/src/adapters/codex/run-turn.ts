@@ -147,6 +147,7 @@ export function createCodexAdapter({
           turnParams({
             threadId,
             prompt: input.prompt,
+            images: input.images,
             repos,
             model: input.model,
             permission: input.permission,
