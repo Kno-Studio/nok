@@ -1,11 +1,16 @@
 import type { ToolCallView } from "@nok/client-runtime";
 import { Button } from "@nok/ui/components/button";
+import { CommandBlock } from "@nok/ui/components/command-block";
+import { DiffLines } from "@nok/ui/components/diff-lines";
+import { LineCounts } from "@nok/ui/components/line-counts";
 import { ToolRow } from "@nok/ui/components/tool-row";
+import { cn } from "cn";
 import { FileSearch } from "lucide-react";
-import { type RepoScope, repoOf, summarizeTool } from "@/lib/tool-summary";
-import { showFile } from "@/state/ui";
+import { capped, editLines, type RepoScope, repoOf, summarizeTool } from "@/lib/tool-summary";
+import { showFile } from "@/state/workbench";
 import { Markdown } from "./Markdown";
-import { toolIcons } from "./toolIcons";
+import { PathName } from "./PathName";
+import { toolIcons, toolTints } from "./toolIcons";
 
 const FILE_TOOLS = new Set(["Read", "Edit", "MultiEdit", "Write", "ApplyPatch"]);
 
@@ -38,15 +43,20 @@ export function ToolCall({ call, repos }: { call: ToolCallView; repos?: RepoScop
       </section>
     );
   }
-  const summary = summarizeTool(call.name, call.input, call.result, repos);
+  const { kind, verb, target, counts, meta, tone } = summarizeTool(
+    call.name,
+    call.input,
+    call.result,
+    repos,
+  );
   const file = fileOf(call, repos);
   return (
     <ToolRow
-      icon={toolIcons[summary.kind]}
-      label={summary.label}
-      meta={summary.meta}
-      tone={summary.tone}
-      output={call.result?.output}
+      icon={toolIcons[kind]}
+      tint={toolTints[kind]}
+      meta={counts ? <LineCounts {...counts} /> : meta}
+      tone={tone}
+      details={detailsOf(call)}
       nested={call.parentToolUseId !== null}
       action={
         file && (
@@ -56,6 +66,32 @@ export function ToolCall({ call, repos }: { call: ToolCallView; repos?: RepoScop
           </Button>
         )
       }
-    />
+    >
+      {verb && <span className="text-fg-3">{verb} </span>}
+      {kind === "read" || kind === "edit" ? (
+        <PathName path={target} />
+      ) : (
+        <span className={cn(kind === "run" && "font-mono text-xs")}>{target}</span>
+      )}
+    </ToolRow>
+  );
+}
+
+/** What opens under the row: an edit's diff, a command with its output, or the plain output. */
+function detailsOf({ name, input, result }: ToolCallView) {
+  if (!result) return null;
+  const output = result.output.trim() ? result.output : null;
+  const command = (input as { command?: unknown } | null)?.command;
+  if (name === "Bash" && typeof command === "string") {
+    return <CommandBlock command={command} output={output} />;
+  }
+  const lines = result.isError ? null : capped(editLines(name, input), 400);
+  if (lines) return <DiffLines lines={lines} />;
+  return (
+    output && (
+      <pre className="max-h-80 overflow-auto rounded-row bg-inset px-3 py-2 font-mono text-xs whitespace-pre-wrap text-fg-2">
+        {output}
+      </pre>
+    )
   );
 }

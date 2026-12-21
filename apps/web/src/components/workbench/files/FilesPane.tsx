@@ -3,13 +3,12 @@ import { EmptyState } from "@nok/ui/components/empty-state";
 import { Input } from "@nok/ui/components/input";
 import { Skeleton } from "@nok/ui/components/skeleton";
 import { FileText } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { matchFiles } from "@/lib/file-match";
-import { ancestors } from "@/lib/file-tree";
 import { getSession, useNok } from "@/state/session";
-import { showFile, ui, useUi } from "@/state/ui";
+import { useUi } from "@/state/ui";
+import { setFolders, showFile, useFolders } from "@/state/workbench";
 import { FileTree } from "./FileTree";
-import { FileView } from "./FileView";
 
 interface FilesPaneProps {
   space: Space;
@@ -20,12 +19,16 @@ interface FilesPaneProps {
 
 export function FilesPane({ space, threadId, version }: FilesPaneProps) {
   const connected = useNok((s) => s.status === "connected");
-  const openFile = useUi((s) => s.openFile);
   const findFile = useUi((s) => s.findFile);
   const [files, setFiles] = useState<RepoFile[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  // One repo opens at its root; with several, each root is a row to expand.
+  const saved = useFolders(space.id);
+  const expanded = useMemo(
+    () => new Set(saved ?? (space.repos.length === 1 ? [`${space.repos[0]?.name}:`] : [])),
+    [saved, space.repos],
+  );
   const filter = useRef<HTMLInputElement>(null);
   const multiRepo = space.repos.length > 1;
 
@@ -43,32 +46,9 @@ export function FilesPane({ space, threadId, version }: FilesPaneProps) {
       );
   }, [connected, space.id, threadId, version]);
 
-  // One repo opens at its root; with several, each root is a row to expand.
   useEffect(() => {
-    if (space.repos.length === 1) setExpanded(new Set([`${space.repos[0]?.name}:`]));
-  }, [space.repos]);
-
-  // Reveal the open file in the tree when coming back to it.
-  useEffect(() => {
-    if (!openFile) return;
-    setExpanded((s) => new Set([...s, ...ancestors(openFile.repo, openFile.path)]));
-  }, [openFile]);
-
-  useEffect(() => {
-    if (findFile > 0 && !openFile) filter.current?.focus();
-  }, [findFile, openFile]);
-
-  if (openFile) {
-    return (
-      <FileView
-        spaceId={space.id}
-        threadId={threadId}
-        file={openFile}
-        showRepo={multiRepo}
-        onBack={() => ui.set({ openFile: null })}
-      />
-    );
-  }
+    if (findFile > 0) filter.current?.focus();
+  }, [findFile]);
 
   const matches = query && files ? matchFiles(files, query, 200) : null;
   return (
@@ -121,13 +101,11 @@ export function FilesPane({ space, threadId, version }: FilesPaneProps) {
           <FileTree
             files={files}
             open={expanded}
-            onToggle={(key) =>
-              setExpanded((s) => {
-                const next = new Set(s);
-                if (!next.delete(key)) next.add(key);
-                return next;
-              })
-            }
+            onToggle={(key) => {
+              const next = new Set(expanded);
+              if (!next.delete(key)) next.add(key);
+              setFolders(space.id, [...next]);
+            }}
             onPick={(f) => showFile(f)}
           />
         )}

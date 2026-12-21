@@ -1,10 +1,10 @@
 import type { ChangedFile } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
+import { LineCounts } from "@nok/ui/components/line-counts";
 import { cn } from "cn";
 import { ChevronRight, FileSearch } from "lucide-react";
-import { showFile } from "@/state/ui";
+import { showFile } from "@/state/workbench";
 import { FilePatch } from "./FilePatch";
-import { LineCounts } from "./LineCounts";
 
 const STATUS: Record<ChangedFile["status"], { letter: string; name: string }> = {
   added: { letter: "A", name: "Added" },

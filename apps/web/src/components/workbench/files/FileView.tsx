@@ -1,11 +1,9 @@
 import type { FileContent } from "@nok/contracts";
-import { Button } from "@nok/ui/components/button";
 import { EmptyState } from "@nok/ui/components/empty-state";
 import { Skeleton } from "@nok/ui/components/skeleton";
-import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { FileTarget } from "@/lib/workbench-tabs";
 import { getSession } from "@/state/session";
-import type { FileTarget } from "@/state/ui";
 import { ImageView } from "./ImageView";
 import { OpenInEditor } from "./OpenInEditor";
 import { TextView } from "./TextView";
@@ -15,12 +13,11 @@ interface FileViewProps {
   threadId: string | null;
   file: FileTarget;
   showRepo: boolean;
-  onBack: () => void;
 }
 
 const kb = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
-export function FileView({ spaceId, threadId, file, showRepo, onBack }: FileViewProps) {
+export function FileView({ spaceId, threadId, file, showRepo }: FileViewProps) {
   const [content, setContent] = useState<FileContent | { kind: "error"; message: string } | null>(
     null,
   );
@@ -36,10 +33,7 @@ export function FileView({ spaceId, threadId, file, showRepo, onBack }: FileView
   const name = path.split("/").pop() ?? path;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-row shrink-0 items-center gap-1 pr-2 pl-1">
-        <Button variant="ghost" size="icon-sm" aria-label="Back to files" onClick={onBack}>
-          <ArrowLeft className="size-3.5" strokeWidth={1.75} />
-        </Button>
+      <div className="flex h-row shrink-0 items-center gap-1 pr-2 pl-4">
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-2" title={path}>
           {showRepo && <span className="text-fg-3">{repo}/</span>}
           {path}

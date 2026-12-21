@@ -1,10 +1,10 @@
 import type { RepoChanges, ThreadMode } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
+import { LineCounts } from "@nok/ui/components/line-counts";
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useState } from "react";
 import { changeTotals } from "@/lib/change-totals";
 import { ChangedFileSection } from "./ChangedFileSection";
-import { LineCounts } from "./LineCounts";
 
 /** Past this many files, diffs start closed so the list of files is what you see. */
 const OPEN_UP_TO = 6;

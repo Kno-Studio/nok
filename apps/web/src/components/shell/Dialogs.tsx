@@ -11,6 +11,7 @@ import {
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { RemoveSpaceDialog } from "@/components/spaces/RemoveSpaceDialog";
 import { SpaceDialog } from "@/components/spaces/SpaceDialog";
+import { TrustDialog } from "@/components/spaces/TrustDialog";
 import { getSession, useNok } from "@/state/session";
 import { ui, useUi } from "@/state/ui";
 
@@ -46,6 +47,7 @@ export function Dialogs() {
         onOpenChange={(open) => !open && ui.set({ removingSpace: null })}
         onRemove={(s) => session.removeSpace(s.id)}
       />
+      <TrustDialog />
       <AlertDialog
         open={confirm !== null}
         onOpenChange={(open) => !open && ui.set({ confirm: null })}

@@ -1,55 +1,49 @@
+import type { ThreadState } from "@nok/client-runtime";
 import {
   Command,
   CommandDialog,
   CommandEmpty,
+  CommandFooter,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
-  CommandShortcut,
+  CommandMeta,
 } from "@nok/ui/components/command";
-import {
-  FileSearch,
-  Folder,
-  Keyboard,
-  MessageSquare,
-  PanelLeft,
-  PanelRight,
-  Settings,
-  SquarePen,
-  SquareTerminal,
-  UserRound,
-} from "lucide-react";
-import type { ReactNode } from "react";
-import { keyLabels, type ShortcutId, shortcut } from "@/shortcuts/registry";
+import { Kbd } from "@nok/ui/components/kbd";
+import { StatusMark } from "@nok/ui/components/status-mark";
+import { MessageSquare, UserRound } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { paletteScore } from "@/lib/palette-match";
+import { markFor } from "@/lib/thread-mark";
+import { age } from "@/lib/time";
+import { Keys } from "@/shortcuts/Keys";
 import { getSession, useNok } from "@/state/session";
-import {
-  findFile,
-  openSettings,
-  showThread,
-  showWorkbench,
-  toggleSidebar,
-  toggleWorkbench,
-  ui,
-  useUi,
-} from "@/state/ui";
+import { showThread, ui, useUi } from "@/state/ui";
+import { usePaletteCommands } from "./commands";
+
+/** Shown before you type; searching looks through all of them. */
+const RECENT = 5;
 
 function Item({
+  id,
   icon,
   label,
-  keys,
-  value,
+  keywords = "",
+  meta,
   onSelect,
 }: {
+  id: string;
   icon: ReactNode;
   label: string;
-  keys?: ShortcutId;
-  value?: string;
+  keywords?: string;
+  meta?: ReactNode;
   onSelect: () => void;
 }) {
   return (
     <CommandItem
-      value={value ?? label}
+      value={id}
+      keywords={[label, keywords]}
       onSelect={() => {
         ui.set({ paletteOpen: false });
         onSelect();
@@ -57,20 +51,38 @@ function Item({
     >
       {icon}
       <span className="truncate">{label}</span>
-      {keys && <CommandShortcut>{keyLabels(shortcut(keys).keys).join(" ")}</CommandShortcut>}
+      {meta && <CommandMeta>{meta}</CommandMeta>}
     </CommandItem>
   );
 }
 
-/** ⌘K: every command and every thread and space, one list. */
+function ThreadItem({ thread, space }: { thread: ThreadState; space: string }) {
+  const mark = markFor(thread);
+  return (
+    <Item
+      id={`thread-${thread.id}`}
+      icon={mark ? <StatusMark kind={mark} /> : <MessageSquare strokeWidth={1.75} />}
+      label={thread.title}
+      keywords={space}
+      meta={
+        <>
+          <span className="max-w-40 truncate">{space}</span>
+          <span className="w-8 text-right font-mono">
+            {thread.statusAt ? age(thread.statusAt) : ""}
+          </span>
+        </>
+      }
+      onSelect={() => {
+        showThread();
+        getSession().openThread(thread.id);
+      }}
+    />
+  );
+}
+
+/** ⌘K: recent threads, every command, and a search through both. */
 export function CommandPalette() {
   const open = useUi((s) => s.paletteOpen);
-  const spaces = useNok((s) => s.spaces);
-  const threads = useNok((s) => s.threads);
-  const profiles = useNok((s) => s.profiles);
-  const session = getSession();
-  const spaceName = (id: string | null) => spaces?.find((s) => s.id === id)?.name ?? "";
-
   return (
     <CommandDialog
       open={open}
@@ -78,111 +90,87 @@ export function CommandPalette() {
       title="Command palette"
       description="Search threads, spaces and commands"
     >
-      <Command loop>
-        <CommandInput placeholder="Search threads, spaces and commands" />
-        <CommandList>
-          <CommandEmpty>Nothing matches.</CommandEmpty>
-          <CommandGroup heading="Commands">
-            <Item
-              icon={<SquarePen />}
-              label="New thread"
-              keys="new-thread"
-              onSelect={() => {
-                session.openThread(null);
-                showThread();
-              }}
-            />
-            <Item
-              icon={<Folder />}
-              label="New space"
-              onSelect={() => ui.set({ spaceDialog: { open: true } })}
-            />
-            <Item
-              icon={<PanelLeft />}
-              label="Toggle sidebar"
-              keys="sidebar"
-              onSelect={() => toggleSidebar()}
-            />
-            <Item
-              icon={<PanelRight />}
-              label="Toggle workbench"
-              keys="workbench"
-              onSelect={() => toggleWorkbench()}
-            />
-            <Item
-              icon={<SquareTerminal />}
-              label="Terminal"
-              keys="terminal"
-              onSelect={() => showWorkbench("terminal")}
-            />
-            <Item icon={<FileSearch />} label="Go to file" keys="find-file" onSelect={findFile} />
-            <Item
-              icon={<Settings />}
-              label="Settings"
-              keys="settings"
-              onSelect={() => openSettings()}
-            />
-            <Item
-              icon={<Keyboard />}
-              label="Keyboard shortcuts"
-              keys="shortcuts"
-              onSelect={() => ui.set({ shortcutsOpen: true })}
-            />
-          </CommandGroup>
-          {profiles && profiles.length > 1 && (
-            <CommandGroup heading="Profiles">
-              {profiles.map((profile) => (
-                <Item
-                  key={profile.id}
-                  value={`profile ${profile.id} ${profile.name}`}
-                  icon={<UserRound />}
-                  label={`Switch to ${profile.name}`}
-                  onSelect={() => {
-                    session.selectProfile(profile.id);
-                    showThread();
-                  }}
-                />
-              ))}
-            </CommandGroup>
-          )}
-          {threads.order.length > 0 && (
-            <CommandGroup heading="Threads">
-              {threads.order.map((id) => {
-                const thread = threads.byId[id];
-                if (!thread) return null;
-                return (
-                  <Item
-                    key={id}
-                    value={`thread ${id} ${thread.title} ${spaceName(thread.spaceId)}`}
-                    icon={<MessageSquare />}
-                    label={thread.title}
-                    onSelect={() => {
-                      showThread();
-                      session.openThread(id);
-                    }}
-                  />
-                );
-              })}
-            </CommandGroup>
-          )}
-          {spaces && spaces.length > 0 && (
-            <CommandGroup heading="Spaces">
-              {spaces.map((space) => (
-                <Item
-                  key={space.id}
-                  value={`space ${space.id} ${space.name}`}
-                  icon={<Folder />}
-                  label={`New thread in ${space.name}`}
-                  onSelect={() => {
-                    session.selectSpace(space.id);
-                    showThread();
-                  }}
-                />
-              ))}
-            </CommandGroup>
-          )}
-        </CommandList>
-      </Command>
+      <Palette />
     </CommandDialog>
+  );
+}
+
+function Palette() {
+  const [search, setSearch] = useState("");
+  const spaces = useNok((s) => s.spaces);
+  const threads = useNok((s) => s.threads);
+  const profiles = useNok((s) => s.profiles);
+  const commands = usePaletteCommands();
+  const session = getSession();
+
+  const recent = threads.order
+    .flatMap((id) => threads.byId[id] ?? [])
+    .sort((a, b) => (b.statusAt ?? 0) - (a.statusAt ?? 0));
+  const shown = search ? recent : recent.slice(0, RECENT);
+
+  return (
+    <Command loop filter={(_, query, keywords) => paletteScore(keywords?.join(" ") ?? "", query)}>
+      <CommandInput
+        placeholder="Search threads and commands"
+        value={search}
+        onValueChange={setSearch}
+      />
+      <CommandList>
+        <CommandEmpty>Nothing matches “{search}”.</CommandEmpty>
+        {shown.length > 0 && (
+          <CommandGroup heading={search ? "Threads" : "Recent threads"}>
+            {shown.map((thread) => (
+              <ThreadItem
+                key={thread.id}
+                thread={thread}
+                space={spaces?.find((s) => s.id === thread.spaceId)?.name ?? ""}
+              />
+            ))}
+          </CommandGroup>
+        )}
+        <CommandGroup heading="Commands">
+          {commands.map(({ id, icon: Icon, label, keywords, keys, run }) => (
+            <Item
+              key={id}
+              id={id}
+              icon={<Icon strokeWidth={1.75} />}
+              label={label}
+              keywords={keywords}
+              meta={keys && <Keys id={keys} />}
+              onSelect={run}
+            />
+          ))}
+        </CommandGroup>
+        {profiles && profiles.length > 1 && (
+          <CommandGroup heading="Profiles">
+            {profiles.map((profile) => (
+              <Item
+                key={profile.id}
+                id={`profile-${profile.id}`}
+                icon={<UserRound strokeWidth={1.75} />}
+                label={`Switch to ${profile.name}`}
+                keywords="profile"
+                onSelect={() => {
+                  session.selectProfile(profile.id);
+                  showThread();
+                }}
+              />
+            ))}
+          </CommandGroup>
+        )}
+      </CommandList>
+      <CommandFooter>
+        <span>
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd> Move
+        </span>
+        <span>
+          <Kbd>↵</Kbd> Open
+        </span>
+        <span className="ml-auto">
+          <Kbd>Esc</Kbd> Close
+        </span>
+      </CommandFooter>
+    </Command>
   );
 }

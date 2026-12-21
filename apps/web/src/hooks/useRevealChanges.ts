@@ -1,6 +1,7 @@
 import { changeCount, type ThreadState } from "@nok/client-runtime";
 import { useEffect, useRef } from "react";
 import { ui } from "@/state/ui";
+import { showTab } from "@/state/workbench";
 
 /**
  * Opens the workbench once per thread, when a turn you're watching first changes files. Opening
@@ -20,6 +21,6 @@ export function useRevealChanges(thread: ThreadState | undefined) {
     }
     if (!watched.current.has(id) || revealed.current.has(id)) return;
     revealed.current.add(id);
-    if (!ui.get().workbenchOpen) ui.set({ workbenchOpen: true, workbenchTab: "changes" });
+    if (!ui.get().workbenchOpen) showTab({ kind: "changes" });
   }, [id, count, running]);
 }

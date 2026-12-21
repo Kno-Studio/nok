@@ -6,7 +6,7 @@ import { Terminal } from "@xterm/xterm";
 import { useEffect, useRef } from "react";
 import { useResolvedTheme } from "@/hooks/useResolvedTheme";
 import { getSession } from "@/state/session";
-import { useUi } from "@/state/ui";
+import { ui, useUi } from "@/state/ui";
 
 const EXITED = "\r\n\x1b[2m[Process exited]\x1b[0m\r\n";
 
@@ -82,7 +82,6 @@ export function XtermView({
       }, 80);
     });
     resize.observe(el);
-    if (!readOnly) t.focus();
 
     return () => {
       clearTimeout(timer);
@@ -94,13 +93,13 @@ export function XtermView({
     };
   }, [terminalId, exited, readOnly]);
 
-  // The pane stays mounted while the workbench is closed, so opening it again focuses here.
-  const workbenchOpen = useUi((s) => s.workbenchOpen);
-  const focusTerminal = useUi((s) => s.focusTerminal);
+  // Only when asked to, so a reload with a terminal open leaves the cursor in the composer.
+  const focus = useUi((s) => s.focusTerminal);
   useEffect(() => {
-    void focusTerminal;
-    if (workbenchOpen && !readOnly) term.current?.focus();
-  }, [workbenchOpen, focusTerminal, readOnly]);
+    if (!focus || readOnly) return;
+    term.current?.focus();
+    ui.set({ focusTerminal: false });
+  }, [focus, readOnly]);
 
   useEffect(() => {
     if (term.current) term.current.options.theme = terminalTheme(theme);

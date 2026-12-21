@@ -1,16 +1,39 @@
-export function UsageMeter({ plan, percentLeft }: { plan: string; percentLeft: number }) {
-  const pct = Math.max(0, Math.min(100, Math.round(percentLeft)));
+import type { AgentId } from "@nok/contracts";
+import { Button } from "@nok/ui/components/button";
+import { Meter } from "@nok/ui/components/meter";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@nok/ui/components/tooltip";
+import { liveWindows, planName } from "@/lib/agents";
+import { useNok } from "@/state/session";
+import { openSettings } from "@/state/ui";
+
+/** What's left of the agent's tightest limit. Opens Settings › Usage & details. */
+export function UsageMeter({ agent }: { agent: AgentId }) {
+  const plan = useNok((s) => planName(s.agents, agent));
+  const reported = useNok((s) => s.threads.usage[agent]);
+  const tightest = liveWindows(reported)[0];
+  const left = tightest ? 100 - (tightest.usedPercent ?? 0) : null;
   return (
-    <span
-      role="img"
-      aria-label={`${plan} usage: ${pct} percent left in this window`}
-      className="flex shrink-0 items-center gap-2 font-mono text-xs whitespace-nowrap text-fg-3"
-    >
-      {plan}
-      <span className="flex h-1 w-12 overflow-hidden rounded-full bg-selected">
-        <span className="bg-fg-3" style={{ width: `${pct}%` }} />
-      </span>
-      {pct}% left
-    </span>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="quiet"
+            className="app-no-drag ml-auto gap-2"
+            onClick={() => openSettings("usage")}
+          />
+        }
+      >
+        {plan}
+        {left !== null && (
+          <>
+            <Meter label={`${plan} usage`} left={left} className="w-14" />
+            <span className="font-mono">{Math.round(left)}%</span>
+          </>
+        )}
+      </TooltipTrigger>
+      <TooltipContent>
+        {tightest?.window ? `Left of the ${tightest.window} limit` : "Usage & details"}
+      </TooltipContent>
+    </Tooltip>
   );
 }

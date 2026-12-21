@@ -1,6 +1,7 @@
 import { AGENT_IDS, type AgentId, type PermissionMode, type Space } from "@nok/contracts";
 import { isReady } from "@/lib/agents";
 import { getSession, useNok } from "@/state/session";
+import { ui } from "@/state/ui";
 import { ModelChip, type ModelGroup } from "./ModelChip";
 import { PermissionChip } from "./PermissionChip";
 import { RepoChip } from "./RepoChip";
@@ -27,15 +28,16 @@ export function ComposerOptions({
   const groups: ModelGroup[] = AGENT_IDS.filter((id) => id === agent || isReady(agents?.[id])).map(
     (id) => ({ agent: id, models: agents?.[id]?.models ?? [] }),
   );
+  const trusted = !!space && space.repos.length > 0 && space.repos.every((r) => r.trusted);
+  const setPermission = (mode: PermissionMode) => {
+    if (mode === "full_access" && !trusted && space) ui.set({ trusting: space });
+    else getSession().setPermission(mode);
+  };
   return (
     <>
       {space && <RepoChip space={space} />}
       <ModelChip groups={groups} agent={agent} model={model} onChange={getSession().setModel} />
-      <PermissionChip
-        mode={permission}
-        trusted={!!space && space.repos.length > 0 && space.repos.every((r) => r.trusted)}
-        onChange={getSession().setPermission}
-      />
+      <PermissionChip mode={permission} asksTrust={!trusted} onChange={setPermission} />
       {worktree && <WorktreeToggle on={worktree.on} onChange={worktree.onChange} />}
     </>
   );

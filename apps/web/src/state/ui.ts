@@ -1,18 +1,11 @@
 import type { AgentSession, EditorId, Space } from "@nok/contracts";
 import { type PaneWidths, SIDEBAR, WORKBENCH } from "@/lib/pane-layout";
-import { createStore, useStore } from "@/lib/store";
+import { createStore, readJson, useStore, writeJson } from "@/lib/store";
 
 export type Theme = "system" | "light" | "dark";
 export type View = "thread" | "setup";
-export type SettingsSection = "general" | "profiles" | "permissions" | "agents" | "shortcuts";
-export type WorkbenchTab = "changes" | "terminal" | "files";
-
-/** A file to show in the Files tab; `line` scrolls to and marks it. */
-export interface FileTarget {
-  repo: string;
-  path: string;
-  line?: number;
-}
+export type SettingsSection =
+  "general" | "profiles" | "permissions" | "agents" | "usage" | "shortcuts";
 
 export interface ConfirmCopy {
   title: string;
@@ -23,6 +16,8 @@ export interface ConfirmCopy {
 export interface UiState {
   sidebarOpen: boolean;
   workbenchOpen: boolean;
+  /** Takes the thread's place too. */
+  workbenchExpanded: boolean;
   /** What was dragged; the shell fits it to the window. */
   paneWidths: PaneWidths;
   view: View;
@@ -34,39 +29,36 @@ export interface UiState {
   shortcutsOpen: boolean;
   spaceDialog: { open: false } | { open: true; space?: Space };
   removingSpace: Space | null;
+  /** The space whose folders Full access is asking about. */
+  trusting: Space | null;
   confirm: { copy: ConfirmCopy; run: () => void } | null;
   resume: AgentSession | null;
   theme: Theme;
   collapsed: Record<string, boolean>;
-  workbenchTab: WorkbenchTab;
-  openFile: FileTarget | null;
   /** Bumped to move focus into the Files filter (⌘P). */
   findFile: number;
-  /** Bumped to move focus into the terminal (⌘'). */
-  focusTerminal: number;
+  /** Asks the terminal on screen to take focus; it answers by clearing this. */
+  focusTerminal: boolean;
   editor: EditorId | null;
 }
 
 const THEME_KEY = "nok.theme";
 const COLLAPSED_KEY = "nok.collapsedSpaces";
-const SIDEBAR_KEY = "nok.sidebar";
+const PANE_KEYS = {
+  sidebarOpen: "nok.sidebar",
+  workbenchOpen: "nok.workbench",
+  workbenchExpanded: "nok.workbenchExpanded",
+};
 const WIDTHS_KEY = "nok.paneWidths";
 const EDITOR_KEY = "nok.editor";
 export const SETUP_KEY = "nok.setup";
 
 const DEFAULT_WIDTHS: PaneWidths = { sidebar: SIDEBAR.initial, workbench: WORKBENCH.initial };
 
-function readJson<T>(key: string, fallback: T): T {
-  try {
-    return (JSON.parse(localStorage.getItem(key) ?? "null") as T | null) ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 export const ui = createStore<UiState>({
-  sidebarOpen: readJson(SIDEBAR_KEY, true),
-  workbenchOpen: false,
+  sidebarOpen: readJson(PANE_KEYS.sidebarOpen, true),
+  workbenchOpen: readJson(PANE_KEYS.workbenchOpen, false),
+  workbenchExpanded: readJson(PANE_KEYS.workbenchExpanded, false),
   paneWidths: { ...DEFAULT_WIDTHS, ...readJson<Partial<PaneWidths>>(WIDTHS_KEY, {}) },
   view: localStorage.getItem(SETUP_KEY) ? "thread" : "setup",
   settingsOpen: false,
@@ -76,14 +68,13 @@ export const ui = createStore<UiState>({
   shortcutsOpen: false,
   spaceDialog: { open: false },
   removingSpace: null,
+  trusting: null,
   confirm: null,
   resume: null,
   theme: (localStorage.getItem(THEME_KEY) as Theme | null) ?? "system",
   collapsed: readJson(COLLAPSED_KEY, {}),
-  workbenchTab: "changes",
-  openFile: null,
   findFile: 0,
-  focusTerminal: 0,
+  focusTerminal: false,
   editor: (localStorage.getItem(EDITOR_KEY) as EditorId | null) ?? null,
 });
 
@@ -94,60 +85,43 @@ export function setTheme(theme: Theme) {
   ui.set({ theme });
 }
 
-export function toggleSidebar() {
-  const sidebarOpen = !ui.get().sidebarOpen;
-  localStorage.setItem(SIDEBAR_KEY, JSON.stringify(sidebarOpen));
-  ui.set({ sidebarOpen });
+/** Shows, hides or expands panes, and remembers it. */
+export function setPanes(patch: Partial<Pick<UiState, keyof typeof PANE_KEYS>>) {
+  for (const [pane, on] of Object.entries(patch)) {
+    writeJson(PANE_KEYS[pane as keyof typeof PANE_KEYS], on);
+  }
+  ui.set(patch);
 }
 
-export function toggleWorkbench() {
-  ui.set({ workbenchOpen: !ui.get().workbenchOpen });
-}
+export const toggleSidebar = () => setPanes({ sidebarOpen: !ui.get().sidebarOpen });
+
+export const toggleExpanded = () => setPanes({ workbenchExpanded: !ui.get().workbenchExpanded });
 
 /** Sets a pane's width, or puts back its default. */
 export function setPaneWidth(pane: keyof PaneWidths, width = DEFAULT_WIDTHS[pane]) {
   const paneWidths = { ...ui.get().paneWidths, [pane]: width };
-  localStorage.setItem(WIDTHS_KEY, JSON.stringify(paneWidths));
+  writeJson(WIDTHS_KEY, paneWidths);
   ui.set({ paneWidths });
 }
 
 /** Brings the thread pane up, whatever was in front of it. */
 export function showThread() {
-  ui.set({ view: "thread", settingsOpen: false });
+  finishSetup();
+  setPanes({ workbenchExpanded: false });
+  ui.set({ settingsOpen: false });
 }
 
 /** An empty thread in the current space. */
 export function showNewThread() {
-  ui.set({ view: "thread", settingsOpen: false, resume: null });
+  finishSetup();
+  setPanes({ workbenchExpanded: false });
+  ui.set({ settingsOpen: false, resume: null });
 }
 
 export function toggleSpaceCollapsed(spaceId: string) {
   const collapsed = { ...ui.get().collapsed, [spaceId]: !ui.get().collapsed[spaceId] };
-  localStorage.setItem(COLLAPSED_KEY, JSON.stringify(collapsed));
+  writeJson(COLLAPSED_KEY, collapsed);
   ui.set({ collapsed });
-}
-
-export function showWorkbench(workbenchTab: WorkbenchTab) {
-  ui.set({
-    workbenchOpen: true,
-    settingsOpen: false,
-    workbenchTab,
-    focusTerminal: ui.get().focusTerminal + (workbenchTab === "terminal" ? 1 : 0),
-  });
-}
-
-export function showFile(openFile: FileTarget) {
-  ui.set({ workbenchOpen: true, workbenchTab: "files", openFile });
-}
-
-export function findFile() {
-  ui.set({
-    workbenchOpen: true,
-    workbenchTab: "files",
-    openFile: null,
-    settingsOpen: false,
-    findFile: ui.get().findFile + 1,
-  });
 }
 
 export function setEditor(editor: EditorId) {
@@ -155,6 +129,7 @@ export function setEditor(editor: EditorId) {
   ui.set({ editor });
 }
 
+/** Leaving Setup in any way finishes it, so a reload doesn't bring it back. */
 export function finishSetup() {
   localStorage.setItem(SETUP_KEY, "done");
   ui.set({ view: "thread" });

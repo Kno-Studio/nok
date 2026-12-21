@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { currentUsage } from "./agents";
+import { liveWindows } from "./agents";
 
-describe("currentUsage", () => {
-  const limit = { status: "allowed" as const, window: "5-hour", usedPercent: 38, resetsAt: 100 };
+describe("liveWindows", () => {
+  const window = (name: string, usedPercent: number | null, resetsAt: number | null) => ({
+    window: name,
+    usedPercent,
+    resetsAt,
+  });
 
-  it("counts only while its window lasts", () => {
-    expect(currentUsage(limit, 99)).toBe(38);
-    expect(currentUsage(limit, 100)).toBeNull();
-    expect(currentUsage({ ...limit, resetsAt: null }, 100)).toBe(38);
-    expect(currentUsage(undefined)).toBeNull();
+  it("puts the fullest window first and drops those that reset or say nothing", () => {
+    const windows = [
+      window("5-hour", 38, 100),
+      window("weekly", 60, null),
+      window("weekly Opus", null, 200),
+      window("monthly", 90, 50),
+    ];
+    expect(liveWindows(windows, 99).map((w) => w.window)).toEqual(["weekly", "5-hour"]);
+    expect(liveWindows(windows, 100).map((w) => w.window)).toEqual(["weekly"]);
+    expect(liveWindows(undefined)).toEqual([]);
   });
 });

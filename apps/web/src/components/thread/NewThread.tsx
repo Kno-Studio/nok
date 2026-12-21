@@ -10,7 +10,6 @@ import { ui, useUi } from "@/state/ui";
 import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
 import { PickUp, ResumeChip } from "./PickUp";
-import { StatusLine } from "./StatusLine";
 import { COLUMN } from "./Transcript";
 
 interface NewThreadProps {
@@ -53,7 +52,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
     if (resume && resume.agent !== agent) ui.set({ resume: null });
   }, [resume, agent]);
 
-  const start = (text: string) => {
+  const start = (text: string, images: string[]) => {
     session.startThread(
       text,
       resume
@@ -65,6 +64,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
             updatedAt: resume.updatedAt,
           }
         : undefined,
+      images,
     );
     ui.set({ resume: null });
   };
@@ -91,8 +91,9 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
         ) : (
           <div className="flex flex-col gap-2">
             {resume && <ResumeChip session={resume} onClear={() => ui.set({ resume: null })} />}
-            <StatusLine />
             <Composer
+              key={space?.id}
+              draft={`space:${space?.id}`}
               onSubmit={canSend && space ? start : undefined}
               files={
                 space

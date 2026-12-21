@@ -1,5 +1,6 @@
 import { Toaster } from "@nok/ui/components/sonner";
 import { CommandPalette } from "@/components/palette/CommandPalette";
+import { SetupScreen } from "@/components/setup/SetupScreen";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { Workbench } from "@/components/workbench/Workbench";
 import { useAttention } from "@/hooks/useAttention";
@@ -10,17 +11,9 @@ import { useThreadToasts } from "@/hooks/useThreadToasts";
 import { digitIndex } from "@/shortcuts/registry";
 import { useShortcuts } from "@/shortcuts/useShortcuts";
 import { getSession, useNok } from "@/state/session";
-import {
-  findFile,
-  openSettings,
-  showNewThread,
-  showThread,
-  showWorkbench,
-  toggleSidebar,
-  toggleWorkbench,
-  ui,
-  useUi,
-} from "@/state/ui";
+import { useTerminalFeed } from "@/state/terminals";
+import { openSettings, showNewThread, showThread, toggleSidebar, ui, useUi } from "@/state/ui";
+import { findFile, showTerminal, toggleWorkbench } from "@/state/workbench";
 import { Dialogs } from "./Dialogs";
 import { MainPane } from "./MainPane";
 import { PaneFrame } from "./PaneFrame";
@@ -31,6 +24,7 @@ const anyDialogOpen = () => document.querySelector("[role=dialog], [role=alertdi
 export function Shell() {
   const session = getSession();
   const theme = useUi((s) => s.theme);
+  const view = useUi((s) => s.view);
   const thread = useNok((s) => (s.activeThreadId ? s.threads.byId[s.activeThreadId] : undefined));
   const waiting = useNok(
     (s) => s.threads.order.filter((id) => s.threads.byId[id]?.status === "waiting").length,
@@ -40,6 +34,7 @@ export function Shell() {
   useThreadToasts();
   useSystemNotifications();
   useRevealChanges(thread);
+  useTerminalFeed();
 
   const running = thread?.status === "running" || thread?.status === "waiting";
   useShortcuts({
@@ -52,8 +47,8 @@ export function Shell() {
     },
     sidebar: toggleSidebar,
     workbench: toggleWorkbench,
-    terminal: () => showWorkbench("terminal"),
-    "find-file": () => findFile(),
+    terminal: () => void showTerminal(),
+    "find-file": findFile,
     "switch-profile": (e) => {
       const profile = e ? session.getState().profiles?.[digitIndex(e)] : undefined;
       if (!profile) return false;
@@ -68,11 +63,21 @@ export function Shell() {
 
   return (
     <>
-      <PaneFrame
-        sidebar={<Sidebar />}
-        main={<MainPane />}
-        workbench={<Workbench thread={thread} />}
-      />
+      {view === "setup" ? (
+        // Setup stands alone: no panes until there's something to put in them.
+        <main className="flex h-full flex-col bg-canvas">
+          <div className="app-drag h-header shrink-0" />
+          <div className="min-h-0 flex-1">
+            <SetupScreen />
+          </div>
+        </main>
+      ) : (
+        <PaneFrame
+          sidebar={<Sidebar />}
+          main={<MainPane />}
+          workbench={<Workbench thread={thread} />}
+        />
+      )}
       <CommandPalette />
       <ShortcutSheet />
       <Dialogs />

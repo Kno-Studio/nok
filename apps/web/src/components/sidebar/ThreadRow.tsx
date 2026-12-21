@@ -7,23 +7,15 @@ import {
   ContextMenuTrigger,
 } from "@nok/ui/components/context-menu";
 import { SidebarMeta, SidebarRow } from "@nok/ui/components/sidebar-row";
-import { StatusMark, type StatusMarkKind } from "@nok/ui/components/status-mark";
+import { StatusMark } from "@nok/ui/components/status-mark";
 import { cn } from "cn";
 import { Pencil, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { useElapsed } from "@/hooks/useElapsed";
+import { markFor } from "@/lib/thread-mark";
 import { age } from "@/lib/time";
 import { getSession } from "@/state/session";
 import { confirmThen, DELETE_COPY, DISCARD_COPY, showThread } from "@/state/ui";
-
-/** Nothing for a finished, read thread, so the ones that need you stand out. */
-function markFor(thread: ThreadState): StatusMarkKind | null {
-  if (thread.status === "running") return "running";
-  if (thread.status === "waiting") return "waiting";
-  if (thread.status === "paused") return "paused";
-  if (thread.status === "failed") return "failed";
-  return thread.unread ? "unread" : null;
-}
 
 export function ThreadRow({ thread, active }: { thread: ThreadState; active: boolean }) {
   const [renaming, setRenaming] = useState(false);
