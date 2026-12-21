@@ -31,6 +31,7 @@ Not in V1: mobile, relay, cloud, code signing, auto-update, ACP agents. Don't ad
 ## Commands
 - `pnpm install`
 - `pnpm dev`: daemon + web
+- `pnpm nok export <file>` / `pnpm nok import <file>`: back up and restore `~/.nok`
 - `pnpm test`
 - `pnpm typecheck`
 - `pnpm lint`
