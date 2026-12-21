@@ -252,6 +252,29 @@ describe("continueWith", () => {
     expect(storage.map.get("nok.activeProfile")).toBe("pr_work");
   });
 
+  it("comes back to the thread that was open in a profile", async () => {
+    const daemon = fakeDaemon({
+      "spaces.list": { spaces: [space("a"), space("w", "pr_work")] },
+      "profiles.list": { profiles: [profile("pr_personal"), profile("pr_work")] },
+      "threads.snapshot": {
+        pushes: [{ kind: "thread_space", seq: 1, threadId: "t1", spaceId: "a" }],
+        seq: 1,
+      },
+    });
+    const session = createSession({
+      url: "ws://x",
+      storage: memoryStorage(),
+      connect: daemon.connect,
+    });
+    daemon.open();
+    await flush();
+    session.openThread("t1");
+    session.selectProfile("pr_work");
+    expect(session.getState().activeThreadId).toBeNull();
+    session.selectProfile("pr_personal");
+    expect(session.getState().activeThreadId).toBe("t1");
+  });
+
   it("starts threads in the chosen mode, but Full access only in a trusted space", async () => {
     const daemon = fakeDaemon({
       "spaces.list": { spaces: [space("a"), space("t", "pr_personal", true)] },

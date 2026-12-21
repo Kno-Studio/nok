@@ -59,7 +59,7 @@ export interface Session {
   /** Looks for the agents again, e.g. after installing or signing in to one. */
   checkAgents(): Promise<void>;
   clearError(): void;
-  /** Shows that profile's spaces; new threads start on its preferred agent. */
+  /** Shows that profile's spaces and the thread last open in it; new ones start on its agent. */
   selectProfile(profileId: string): void;
   createProfile(params: RpcInput<"profile.create">): Promise<Profile>;
   updateProfile(params: RpcInput<"profile.update">): Promise<Profile>;
@@ -252,9 +252,15 @@ export function createSession({
     });
   };
 
+  const lastThreads = new Map<string, string | null>();
+
   const selectProfile = (profileId: string) => {
+    if (profileId === state.activeProfileId) return;
+    lastThreads.set(state.activeProfileId, state.activeThreadId);
     storage.setItem(PROFILE_KEY, profileId);
     set({ activeProfileId: profileId, activeThreadId: null });
+    const last = lastThreads.get(profileId);
+    if (last && state.threads.byId[last]) openThread(last);
     const agent = activeProfile(state)?.agent;
     if (agent && agent !== state.newThreadAgent) {
       // Models belong to an agent, so the new agent starts on its default one.
