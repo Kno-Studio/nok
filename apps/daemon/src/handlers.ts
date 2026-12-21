@@ -14,7 +14,7 @@ import type { ThreadManager } from "./orchestrator/threads.ts";
 import { readRules, removeRule } from "./permissions/rules.ts";
 import type { ProfileStore } from "./profiles/store.ts";
 import type { Terminals } from "./pty/terminals.ts";
-import { rpcError } from "./rpc-error.ts";
+import { rpcError, unhandled } from "./rpc-error.ts";
 import { listRepoFiles } from "./spaces/files.ts";
 import { inspectRepo } from "./spaces/git.ts";
 import type { SpaceStore } from "./spaces/store.ts";
@@ -221,11 +221,14 @@ export function createHandler({
       case "terminal.attach":
       case "terminal.input":
       case "terminal.resize":
+      case "terminal.stop":
       case "terminal.close":
       case "repo.read":
       case "editors.list":
       case "editor.open":
         return workbench(req);
+      default:
+        return unhandled(req);
     }
   };
 }

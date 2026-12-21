@@ -143,6 +143,14 @@ describe("daemon server", () => {
     ws.close();
   });
 
+  it("routes terminal.stop", async () => {
+    const ws = await connect();
+    const params = { terminalId: "gone" };
+    const reply = await request(ws, JSON.stringify({ id: "8", method: "terminal.stop", params }));
+    expect(reply).toMatchObject({ kind: "error", id: "8", error: { code: "not_found" } });
+    ws.close();
+  });
+
   it("answers not_found for an unknown thread", async () => {
     const ws = await connect();
     const reply = await request(
