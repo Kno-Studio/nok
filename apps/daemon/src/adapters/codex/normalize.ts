@@ -40,19 +40,26 @@ function windowName(mins: number | null | undefined): string | null {
 }
 
 export function rateLimit(limits: RateLimits): AgentEvent {
-  const windows = [limits.primary, limits.secondary].filter((w) => w != null);
+  const windows = [limits.primary, limits.secondary]
+    .filter((w) => w != null)
+    .map((w) => ({
+      window: windowName(w.windowDurationMins),
+      usedPercent: Math.min(100, Math.max(0, w.usedPercent)),
+      resetsAt: w.resetsAt ? w.resetsAt * 1000 : null,
+    }));
   const top = windows.reduce<(typeof windows)[number] | undefined>(
     (a, w) => (!a || w.usedPercent > a.usedPercent ? w : a),
     undefined,
   );
-  const used = top ? Math.min(100, Math.max(0, top.usedPercent)) : null;
+  const used = top?.usedPercent ?? null;
   const limited = Boolean(limits.rateLimitReachedType) || used === 100;
   return {
     type: "rate_limit",
     status: limited ? "limited" : used !== null && used >= 80 ? "warning" : "allowed",
-    window: windowName(top?.windowDurationMins),
+    window: top?.window ?? null,
     usedPercent: used,
-    resetsAt: top?.resetsAt ? top.resetsAt * 1000 : null,
+    resetsAt: top?.resetsAt ?? null,
+    windows,
   };
 }
 

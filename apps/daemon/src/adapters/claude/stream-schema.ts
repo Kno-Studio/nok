@@ -95,7 +95,10 @@ export const RateLimitMessage = z.looseObject({
     utilization: z.number().optional(),
     // Where newer versions put it, by window type.
     unifiedWindows: z
-      .record(z.string(), z.looseObject({ utilization: z.number().optional() }))
+      .record(
+        z.string(),
+        z.looseObject({ utilization: z.number().optional(), resetsAt: z.number().optional() }),
+      )
       .optional(),
   }),
 });

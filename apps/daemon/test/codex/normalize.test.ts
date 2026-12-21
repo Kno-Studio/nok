@@ -66,7 +66,7 @@ describe("Codex normalizer", () => {
     });
     expect(plans[0]).toMatchObject({ steps: [{ status: "in_progress" }, {}, {}] });
     expect(events).toContainEqual({ type: "usage", inputTokens: 5120, outputTokens: 148 });
-    expect(events).toContainEqual({
+    expect(events.find((e) => e.type === "rate_limit")).toMatchObject({
       type: "rate_limit",
       status: "allowed",
       window: "5-hour",
