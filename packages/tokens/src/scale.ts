@@ -14,6 +14,8 @@ export const fonts = {
   mono: '"Geist Mono", ui-monospace, "SF Mono", Menlo, monospace',
 } as const;
 
+export const blur = { glass: 16 } as const;
+
 export const radius = { control: 6, row: 8, panel: 10, full: 9999 } as const;
 
 /** Fixed sizes for repeated controls, usable as h-*, w-*, size-*. */

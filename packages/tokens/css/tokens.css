@@ -15,6 +15,9 @@
   --nok-raised: oklch(0.983 0.004 286);
   --nok-hover: oklch(0.962 0.004 286);
   --nok-selected: oklch(0.94 0.004 286);
+  --nok-group: oklch(0.962 0.004 286);
+  --nok-group-hover: oklch(0.94 0.004 286);
+  --nok-group-selected: oklch(0.918 0.004 286);
   --nok-inset: oklch(0.962 0.004 286);
   --nok-line: oklch(0.918 0.004 286);
   --nok-line-strong: oklch(0.86 0.004 286);
@@ -29,6 +32,8 @@
   --nok-del-fg: oklch(0.52 0.18 25);
   --nok-del-bg: oklch(0.96 0.025 20);
   --nok-scrim: oklch(0 0 0 / 0.25);
+  --nok-glass: oklch(0.985 0.004 286 / 0.3);
+  --nok-glass-hover: oklch(0 0 0 / 0.06);
   --nok-danger: oklch(0.52 0.18 25);
   --nok-shadow-float: 0 4px 12px oklch(0 0 0 / 0.08), 0 16px 40px oklch(0 0 0 / 0.1);
 }
@@ -40,6 +45,9 @@
     --nok-raised: oklch(0.195 0.004 286);
     --nok-hover: oklch(0.225 0.004 286);
     --nok-selected: oklch(0.255 0.004 286);
+    --nok-group: oklch(0.225 0.004 286);
+    --nok-group-hover: oklch(0.255 0.004 286);
+    --nok-group-selected: oklch(0.285 0.004 286);
     --nok-inset: oklch(0.225 0.004 286);
     --nok-line: oklch(0.285 0.004 286);
     --nok-line-strong: oklch(0.385 0.004 286);
@@ -54,6 +62,8 @@
     --nok-del-fg: oklch(0.75 0.15 25);
     --nok-del-bg: oklch(0.27 0.05 22);
     --nok-scrim: oklch(0 0 0 / 0.55);
+    --nok-glass: oklch(0.26 0.004 286 / 0.3);
+    --nok-glass-hover: oklch(1 0 0 / 0.08);
     --nok-danger: oklch(0.75 0.15 25);
     --nok-shadow-float: 0 4px 12px oklch(0 0 0 / 0.4), 0 16px 40px oklch(0 0 0 / 0.5);
   }
@@ -65,6 +75,9 @@
   --nok-raised: oklch(0.195 0.004 286);
   --nok-hover: oklch(0.225 0.004 286);
   --nok-selected: oklch(0.255 0.004 286);
+  --nok-group: oklch(0.225 0.004 286);
+  --nok-group-hover: oklch(0.255 0.004 286);
+  --nok-group-selected: oklch(0.285 0.004 286);
   --nok-inset: oklch(0.225 0.004 286);
   --nok-line: oklch(0.285 0.004 286);
   --nok-line-strong: oklch(0.385 0.004 286);
@@ -79,6 +92,14 @@
   --nok-del-fg: oklch(0.75 0.15 25);
   --nok-del-bg: oklch(0.27 0.05 22);
   --nok-scrim: oklch(0 0 0 / 0.55);
+  --nok-glass: oklch(0.26 0.004 286 / 0.3);
+  --nok-glass-hover: oklch(1 0 0 / 0.08);
   --nok-danger: oklch(0.75 0.15 25);
   --nok-shadow-float: 0 4px 12px oklch(0 0 0 / 0.4), 0 16px 40px oklch(0 0 0 / 0.5);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root:root {
+    --nok-glass: var(--nok-raised);
+  }
 }

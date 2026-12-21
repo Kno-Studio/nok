@@ -20,6 +20,10 @@ export interface Palette {
   raised: Oklch;
   hover: Oklch;
   selected: Oklch;
+  /** A card of sidebar rows, and its rows when hovered and selected. */
+  group: Oklch;
+  "group-hover": Oklch;
+  "group-selected": Oklch;
   inset: Oklch;
   line: Oklch;
   "line-strong": Oklch;
@@ -36,9 +40,12 @@ export interface Palette {
   danger: Oklch;
   /** Dims the page behind a dialog. */
   scrim: Oklch;
+  /** Menus and popovers: see-through, over a blur. Rows on it highlight with `glass-hover`. */
+  glass: Oklch;
+  "glass-hover": Oklch;
 }
 
-type OwnPerTheme = "add-fg" | "add-bg" | "del-fg" | "del-bg" | "scrim";
+type OwnPerTheme = "add-fg" | "add-bg" | "del-fg" | "del-bg" | "scrim" | "glass" | "glass-hover";
 
 function semantic(g: Oklch[], own: Pick<Palette, OwnPerTheme>) {
   const step = (n: number) => g[n - 1] as Oklch;
@@ -47,6 +54,9 @@ function semantic(g: Oklch[], own: Pick<Palette, OwnPerTheme>) {
     raised: step(2),
     hover: step(3),
     selected: step(4),
+    group: step(3),
+    "group-hover": step(4),
+    "group-selected": step(5),
     inset: step(3),
     line: step(5),
     "line-strong": step(7),
@@ -68,6 +78,8 @@ export const palettes: Record<ThemeName, Palette> = {
     "del-fg": oklch(0.75, 0.15, 25),
     "del-bg": oklch(0.27, 0.05, 22),
     scrim: oklch(0, 0, 0, 0.55),
+    glass: oklch(0.26, CHROMA, HUE, 0.3),
+    "glass-hover": oklch(1, 0, 0, 0.08),
   }),
   light: semantic(grays.light, {
     "add-fg": oklch(0.5, 0.13, 150),
@@ -75,6 +87,8 @@ export const palettes: Record<ThemeName, Palette> = {
     "del-fg": oklch(0.52, 0.18, 25),
     "del-bg": oklch(0.96, 0.025, 20),
     scrim: oklch(0, 0, 0, 0.25),
+    glass: oklch(0.985, CHROMA, HUE, 0.3),
+    "glass-hover": oklch(0, 0, 0, 0.06),
   }),
 };
 
