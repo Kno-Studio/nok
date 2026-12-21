@@ -2,6 +2,8 @@ appId: app.nok.desktop
 productName: Nok
 copyright: Copyright © Kno Studio
 directories:
+  # Holds icon.icns and icon.png, which scripts/icon.mjs draws from icon.svg.
+  buildResources: build
   output: release
 files:
   - dist/**
