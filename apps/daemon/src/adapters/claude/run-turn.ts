@@ -12,6 +12,7 @@ import { claudeStdin } from "./input.ts";
 import { createClaudeJobs } from "./jobs.ts";
 import { writeMcpConfig } from "./mcp-config.ts";
 import { createClaudeNormalizer } from "./normalize.ts";
+import { createClaudeSubagents } from "./subagents.ts";
 
 export type ClaudeProcess = Pick<
   ChildProcessWithoutNullStreams,
@@ -97,6 +98,7 @@ export function createClaudeAdapter({
     signal,
     requestApproval,
     startJob,
+    startSubagent,
     permission,
     env: turnEnv,
   }: TurnInput): AsyncIterable<AgentEvent> {
@@ -114,6 +116,9 @@ export function createClaudeAdapter({
       if (event.type === "done") sawDone = true;
       queue.push(event);
     };
+    const subagents = createClaudeSubagents(startSubagent);
+    const approve: TurnInput["requestApproval"] =
+      requestApproval && ((request) => (subagents.approver(request) ?? requestApproval)(request));
     let turnMcp: TurnMcp | undefined;
     const finish = (events: AgentEvent[]) => {
       for (const event of events) emit(event);
@@ -133,7 +138,7 @@ export function createClaudeAdapter({
     const cwd = workdir.path;
 
     try {
-      turnMcp = mcp ? setUpMcp(mcp, repos, requestApproval) : undefined;
+      turnMcp = mcp ? setUpMcp(mcp, repos, approve) : undefined;
     } catch (err) {
       finish([
         {
@@ -162,6 +167,7 @@ export function createClaudeAdapter({
     const jobs = createClaudeJobs({ cwd, startJob });
     const lines = createLineSplitter((line) => {
       jobs.push(line);
+      if (subagents.push(line)) return;
       for (const event of normalizer.push(line)) {
         if (event.type === "done" && event.reason === "completed" && jobs.busy()) heldDone = event;
         else emit(event);
@@ -174,6 +180,7 @@ export function createClaudeAdapter({
 
     child.on("error", (err: NodeJS.ErrnoException) => {
       jobs.close();
+      subagents.close();
       const message = err.code === "ENOENT" ? claudeCopy.notInstalled : err.message;
       finish([
         { type: "error", message },
@@ -184,6 +191,7 @@ export function createClaudeAdapter({
     child.on("close", (code: number | null) => {
       lines.flush();
       jobs.close();
+      subagents.close();
       if (sawDone) return finish([]);
       if (aborted) return finish([{ type: "done", reason: "interrupted" }]);
       if (heldDone) return finish([heldDone]);

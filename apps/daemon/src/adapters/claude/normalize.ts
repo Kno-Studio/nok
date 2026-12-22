@@ -186,7 +186,10 @@ export function createClaudeNormalizer() {
       stats.invalid += 1;
       return [];
     }
+    return pushMessage(data);
+  }
 
+  function pushMessage(data: unknown): AgentEvent[] {
     const init = InitMessage.safeParse(data);
     if (init.success) {
       return [{ type: "session_started", provider: "claude", sessionId: init.data.session_id }];
@@ -220,5 +223,5 @@ export function createClaudeNormalizer() {
     return [];
   }
 
-  return { push, stats };
+  return { push, pushMessage, stats };
 }

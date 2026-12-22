@@ -47,6 +47,8 @@ export type TranscriptItem =
 export interface ThreadState {
   id: string;
   spaceId: string | null;
+  /** Set when an agent started it: the thread it belongs to and the call that started it. */
+  parent: { id: string; toolCallId: string; canStop: boolean } | null;
   title: string;
   status: ThreadStatus;
   turnStartedAt: number | null;
@@ -81,6 +83,7 @@ function newThread(id: string): ThreadState {
   return {
     id,
     spaceId: null,
+    parent: null,
     title: "New thread",
     status: "running",
     turnStartedAt: null,
@@ -282,6 +285,11 @@ function applyToThread(
   switch (msg.kind) {
     case "event":
       return applyEvent(thread, msg.event);
+    case "thread_parent":
+      return {
+        ...thread,
+        parent: { id: msg.parentId, toolCallId: msg.toolCallId, canStop: msg.canStop },
+      };
     case "thread_space":
       return { ...thread, spaceId: msg.spaceId };
     case "thread_workspace":
@@ -335,6 +343,7 @@ function applyToThread(
         statusAt: msg.at ?? thread.statusAt,
         items: msg.workedMs === undefined ? thread.items : withWorked(thread.items, msg.workedMs),
         unread:
+          thread.parent === null &&
           (msg.status === "idle" || msg.status === "failed" || msg.status === "paused") &&
           msg.threadId !== activeThreadId,
       };
@@ -395,6 +404,16 @@ export function fromSnapshot(pushes: ThreadPush[], seq: number): ThreadsState {
   // Passing each push's own thread as "active" keeps applyPush from marking it unread.
   const state = pushes.reduce((acc, push) => applyPush(acc, push, push.threadId), emptyThreads);
   return { ...state, seq };
+}
+
+/** The threads its agents started, oldest first. */
+export function subthreadsOf(state: ThreadsState, threadId: string): ThreadState[] {
+  return state.order
+    .flatMap((id) => {
+      const thread = state.byId[id];
+      return thread?.parent?.id === threadId ? [thread] : [];
+    })
+    .reverse();
 }
 
 export function pendingApproval(thread: ThreadState): Approval | undefined {

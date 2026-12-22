@@ -18,6 +18,16 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     /** How long the turn took, when this status ends one. */
     workedMs: z.number().nonnegative().optional(),
   }),
+  /** Sent first for a thread an agent started: `toolCallId` is the call in the parent that did. */
+  z.object({
+    kind: z.literal("thread_parent"),
+    seq: Seq,
+    threadId: ThreadId,
+    parentId: ThreadId,
+    toolCallId: z.string(),
+    /** False when it can only be stopped along with its parent. */
+    canStop: z.boolean(),
+  }),
   z.object({ kind: z.literal("thread_space"), seq: Seq, threadId: ThreadId, spaceId: SpaceId }),
   z.object({
     kind: z.literal("thread_workspace"),

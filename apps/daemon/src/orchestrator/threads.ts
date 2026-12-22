@@ -22,6 +22,8 @@ import type {
   ApprovalRequest,
   JobHandle,
   RunTurn,
+  Subagent,
+  SubagentHandle,
   ApprovalDecision as TurnDecision,
 } from "../adapters/types.ts";
 import { createAttachments } from "../files/attachments.ts";
@@ -42,6 +44,7 @@ import {
   type RuleStore,
   rememberCommand,
 } from "./permissions.ts";
+import { runSubthread } from "./subthreads.ts";
 
 type ResolvedBy = "user" | "stopped" | "ended";
 
@@ -52,6 +55,10 @@ interface PendingApproval {
 
 interface Thread {
   id: string;
+  /** The thread whose agent started this one. Always a main thread, however deep it started. */
+  parentId?: string;
+  /** Stops a sub-thread's agent; missing when only stopping its parent does. */
+  stop?: () => void;
   spaceId?: string;
   status: ThreadStatus;
   turnStartedAt: number | null;
@@ -199,14 +206,34 @@ export function createThreadManager({
     return thread.changesRun;
   }
 
-  function recordEdit(thread: Thread, path: string) {
-    thread.edited.add(path);
-    void refreshChanges(thread);
+  const rootId = (thread: Thread) => thread.parentId ?? thread.id;
+  const childrenOf = (thread: Thread) =>
+    [...threads.values()].filter((t) => t.parentId === thread.id);
+
+  /** A sub-thread's edits are its parent's too, so the parent can show and commit them. */
+  async function recordEdit(thread: Thread, path: string) {
+    const parent = thread.parentId ? threads.get(thread.parentId) : undefined;
+    for (const t of parent ? [thread, parent] : [thread]) {
+      t.edited.add(path);
+      void refreshChanges(t);
+    }
+    // Or a command running in one would be credited with what another changed.
+    for (const t of threads.values()) {
+      if (t !== thread && rootId(t) === rootId(thread)) await t.commandEdits?.edited(path);
+    }
   }
 
   /** Another thread working in the same checkout may have made the change. */
   const beingEditedElsewhere = (thread: Thread, path: string) =>
-    [...threads.values()].some((t) => t !== thread && t.controller && t.edited.has(path));
+    [...threads.values()].some(
+      (t) => rootId(t) !== rootId(thread) && t.controller && t.edited.has(path),
+    );
+
+  function assertMain(thread: Thread) {
+    if (thread.parentId) {
+      throw rpcError("bad_request", "An agent runs this thread. Write in its main thread instead.");
+    }
+  }
 
   function assertIdle(thread: Thread) {
     if (thread.controller) {
@@ -272,16 +299,7 @@ export function createThreadManager({
     });
   }
 
-  async function runInThread(thread: Thread, prompt: string, images: string[] = []): Promise<void> {
-    const controller = new AbortController();
-    thread.controller = controller;
-    const startedAt = now();
-    thread.turnStartedAt = startedAt;
-    // Trust can be taken back after a thread was given full access.
-    if (thread.permission === "full_access" && !canFullAccess(thread.spaceId ?? "")) {
-      thread.permission = "supervised";
-      publish({ kind: "thread_permission", threadId: thread.id, mode: "supervised" });
-    }
+  function beginTurn(thread: Thread, prompt: string, images: string[] = []) {
     setStatus(thread, "running");
     publishEvent(thread, {
       type: "message",
@@ -290,12 +308,111 @@ export function createThreadManager({
       text: prompt,
       ...(images.length > 0 && { images }),
     });
-
     thread.messages = remember(thread.messages, {
       role: "user",
       agent: thread.agent,
       text: prompt,
     });
+  }
+
+  async function endTurn(thread: Thread, status: ThreadStatus) {
+    const workedMs = Math.max(0, now() - (thread.turnStartedAt ?? now()));
+    thread.controller = undefined;
+    thread.commandEdits = undefined;
+    denyAll(thread, "ended");
+    thread.turnStartedAt = null;
+    await refreshChanges(thread);
+    setStatus(thread, status, workedMs);
+  }
+
+  async function applyEvent(thread: Thread, event: AgentEvent) {
+    if (event.type === "message" && event.role === "assistant") {
+      const { text } = event;
+      thread.messages = remember(thread.messages, { role: "assistant", agent: thread.agent, text });
+    }
+    if (event.type === "plan") thread.plan = event.steps;
+    publishEvent(thread, event);
+    if (event.type === "file_edit") {
+      await recordEdit(thread, event.path);
+      await thread.commandEdits?.edited(event.path);
+    }
+    if (event.type === "tool_call") {
+      thread.commandEdits?.toolStarted(event.toolCallId, event.name);
+    }
+    if (event.type === "tool_result") {
+      const { toolCallId } = event;
+      const changed = (await thread.commandEdits?.toolFinished(toolCallId)) ?? [];
+      for (const { path, counts } of changed) {
+        if (beingEditedElsewhere(thread, path)) continue;
+        publishEvent(thread, { type: "file_edit", toolCallId, path, counts });
+        await recordEdit(thread, path);
+      }
+    }
+  }
+
+  /** Gives an agent started inside `starter` a thread of its own, under the main thread. */
+  function startSubthread(starter: Thread, subagent: Subagent): SubagentHandle {
+    const parent = threads.get(rootId(starter)) ?? starter;
+    const { spaceId, agent, mode, permission, repos } = parent;
+    const model = subagent.model ?? parent.model;
+    const thread: Thread = {
+      id: `th_${newId()}`,
+      parentId: parent.id,
+      stop: subagent.stop,
+      spaceId,
+      status: "idle",
+      turnStartedAt: null,
+      pending: new Map(),
+      mode,
+      permission,
+      model,
+      title: subagent.title,
+      repos,
+      edited: new Set(),
+      changesRun: Promise.resolve(),
+      agent,
+      messages: [],
+      plan: null,
+    };
+    threads.set(thread.id, thread);
+    const threadId = thread.id;
+    const canStop = subagent.stop !== undefined;
+    const { toolCallId } = subagent;
+    publish({ kind: "thread_parent", threadId, parentId: parent.id, toolCallId, canStop });
+    if (spaceId) publish({ kind: "thread_space", threadId, spaceId });
+    publish({ kind: "thread_workspace", threadId, mode, repos });
+    publish({ kind: "thread_agent", threadId, agent, from: null });
+    publish({ kind: "thread_model", threadId, model });
+    publish({ kind: "thread_permission", threadId, mode: permission });
+
+    return runSubthread(subagent.prompt, {
+      async begin(prompt) {
+        const controller = new AbortController();
+        controller.signal.addEventListener("abort", () => thread.stop?.(), { once: true });
+        thread.controller = controller;
+        thread.turnStartedAt = now();
+        beginTurn(thread, prompt);
+        // After the prompt, which would otherwise name the thread.
+        publish({ kind: "thread_renamed", threadId, title: thread.title });
+        thread.commandEdits = createCommandEdits(repos.map((r) => r.path));
+        await thread.commandEdits.begin();
+      },
+      event: (event) => applyEvent(thread, event),
+      end: (reason) => endTurn(thread, reason === "failed" ? "failed" : "idle"),
+      requestApproval: (request) => requestApproval(thread, request),
+    });
+  }
+
+  async function runInThread(thread: Thread, prompt: string, images: string[] = []): Promise<void> {
+    const controller = new AbortController();
+    thread.controller = controller;
+    thread.turnStartedAt = now();
+    // Trust can be taken back after a thread was given full access.
+    if (thread.permission === "full_access" && !canFullAccess(thread.spaceId ?? "")) {
+      thread.permission = "supervised";
+      publish({ kind: "thread_permission", threadId: thread.id, mode: "supervised" });
+    }
+    beginTurn(thread, prompt, images);
 
     let reason: "completed" | "interrupted" | "failed" = "failed";
     let limited = false;
@@ -322,38 +439,14 @@ export function createThreadManager({
           startJob &&
           ((job) =>
             startJob({ ...job, agent, threadId: thread.id, spaceId: thread.spaceId ?? "" })),
+        startSubagent: (subagent) => startSubthread(thread, subagent),
       })) {
         if (event.type === "session_started") sessionStarted(thread, event.sessionId);
-        if (event.type === "message" && event.role === "assistant") {
-          const text = event.text;
-          thread.messages = remember(thread.messages, {
-            role: "assistant",
-            agent: thread.agent,
-            text,
-          });
-        }
-        if (event.type === "plan") thread.plan = event.steps;
         if (event.type === "done") reason = event.reason;
         if (event.type === "rate_limit") limited = event.status === "limited";
         // The limit notice already says why the turn stopped.
         if (limited && event.type === "error") continue;
-        publishEvent(thread, event);
-        if (event.type === "file_edit") {
-          recordEdit(thread, event.path);
-          await thread.commandEdits?.edited(event.path);
-        }
-        if (event.type === "tool_call") {
-          thread.commandEdits?.toolStarted(event.toolCallId, event.name);
-        }
-        if (event.type === "tool_result") {
-          const { toolCallId } = event;
-          const changed = (await thread.commandEdits?.toolFinished(toolCallId)) ?? [];
-          for (const { path, counts } of changed) {
-            if (beingEditedElsewhere(thread, path)) continue;
-            publishEvent(thread, { type: "file_edit", toolCallId, path, counts });
-            recordEdit(thread, path);
-          }
-        }
+        await applyEvent(thread, event);
       }
     } catch (err) {
       publishEvent(thread, {
@@ -362,16 +455,9 @@ export function createThreadManager({
       });
       publishEvent(thread, { type: "done", reason: "failed" });
     } finally {
-      thread.controller = undefined;
-      thread.commandEdits = undefined;
-      denyAll(thread, "ended");
-      thread.turnStartedAt = null;
-      const workedMs = Math.max(0, now() - startedAt);
-      await refreshChanges(thread);
-      setStatus(
+      await endTurn(
         thread,
         limited && reason !== "interrupted" ? "paused" : reason === "failed" ? "failed" : "idle",
-        workedMs,
       );
     }
   }
@@ -483,7 +569,9 @@ export function createThreadManager({
         open.set(thread.id, new Set());
       }
       const ids = open.get(thread.id) as Set<string>;
-      if (push.kind === "thread_space") {
+      if (push.kind === "thread_parent") {
+        thread.parentId = push.parentId;
+      } else if (push.kind === "thread_space") {
         thread.spaceId = push.spaceId;
       } else if (push.kind === "thread_status") {
         thread.status = push.status;
@@ -517,6 +605,7 @@ export function createThreadManager({
         thread.plan = push.event.steps;
       } else if (push.kind === "event" && push.event.type === "file_edit") {
         thread.edited.add(push.event.path);
+        if (thread.parentId) threads.get(thread.parentId)?.edited.add(push.event.path);
       } else if (push.kind === "event" && push.event.type === "message") {
         const { role, text } = push.event;
         if (!thread.title) thread.title = firstLine(text);
@@ -645,6 +734,7 @@ export function createThreadManager({
     },
     send(threadId: string, prompt: string, images: string[] = []): void {
       const thread = get(threadId);
+      assertMain(thread);
       assertIdle(thread);
       void runInThread(thread, prompt, images);
     },
@@ -694,6 +784,7 @@ export function createThreadManager({
     },
     schedule(threadId: string, prompt: string, at: number): void {
       const thread = get(threadId);
+      assertMain(thread);
       assertIdle(thread);
       if (thread.schedule) clearTimeout(thread.schedule.timer);
       arm(thread, at, prompt);
@@ -711,15 +802,23 @@ export function createThreadManager({
     },
     delete(threadId: string): void {
       const thread = get(threadId);
-      assertIdle(thread);
+      const children = childrenOf(thread);
+      for (const t of [thread, ...children]) assertIdle(t);
       if (thread.schedule) clearTimeout(thread.schedule.timer);
-      threads.delete(threadId);
-      publish({ kind: "thread_deleted", threadId });
+      for (const { id } of [...children, thread]) {
+        threads.delete(id);
+        publish({ kind: "thread_deleted", threadId: id });
+      }
     },
     interrupt(threadId: string): void {
       const thread = get(threadId);
-      denyAll(thread, "stopped");
-      thread.controller?.abort();
+      if (thread.parentId && !thread.stop) {
+        throw rpcError("bad_request", "This one stops with its main thread. Stop that instead.");
+      }
+      for (const t of [thread, ...childrenOf(thread)]) {
+        denyAll(t, "stopped");
+        t.controller?.abort();
+      }
     },
     approve(
       threadId: string,

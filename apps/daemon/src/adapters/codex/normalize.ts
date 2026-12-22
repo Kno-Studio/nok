@@ -84,6 +84,12 @@ function mcpOutput(item: Extract<Item, { type: "mcpToolCall" }>): string {
     .join("\n");
 }
 
+/** "/root/check_auth" → "Check auth". */
+export function subagentTitle(agentPath: string): string {
+  const name = (agentPath.split("/").at(-1) ?? "").replace(/[_-]+/g, " ").trim();
+  return name ? name.charAt(0).toUpperCase() + name.slice(1) : "Sub-agent";
+}
+
 function started(item: Item, cwd: string): AgentEvent[] {
   const call = (name: string, input: unknown): AgentEvent[] => [
     { type: "tool_call", toolCallId: item.id, name, input, parentToolUseId: null },
@@ -97,6 +103,10 @@ function started(item: Item, cwd: string): AgentEvent[] {
       return call(`mcp__${item.server}__${item.tool}`, item.arguments ?? {});
     case "webSearch":
       return call("WebSearch", { query: item.query ?? "" });
+    case "subAgentActivity":
+      return item.kind === "started"
+        ? call("Agent", { description: subagentTitle(item.agentPath) })
+        : [];
     default:
       return [];
   }
@@ -138,6 +148,8 @@ function completed(item: Item, cwd: string): AgentEvent[] {
       return [result(mcpOutput(item), item.status === "failed" || Boolean(item.error))];
     case "webSearch":
       return [result("", false)];
+    case "subAgentActivity":
+      return item.kind === "started" ? [result("", false)] : [];
   }
 }
 

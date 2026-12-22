@@ -26,6 +26,26 @@ export interface JobHandle {
   exit: (exitCode: number | null) => void;
 }
 
+/** Another agent the running one started, such as a Claude or Codex sub-agent. */
+export interface Subagent {
+  /** The call that started it. */
+  toolCallId: string;
+  title: string;
+  /** What it was asked to do, or its title when the provider doesn't say. */
+  prompt: string;
+  model?: string;
+  /** Only when it can be stopped without stopping the agent that started it. */
+  stop?: () => void;
+}
+
+export interface SubagentHandle {
+  /** Its events, in the same form as a turn's. `done` ends its turn. */
+  push: (event: AgentEvent) => void;
+  /** Starts another turn, when it's given more work after `done`. */
+  begin: (prompt: string) => void;
+  requestApproval: (request: ApprovalRequest) => Promise<ApprovalDecision>;
+}
+
 export interface TurnInput {
   prompt: string;
   /** Images sent with the prompt, as files on this computer. */
@@ -46,6 +66,8 @@ export interface TurnInput {
   requestApproval?: (request: ApprovalRequest) => Promise<ApprovalDecision>;
   /** Shows a background job to the user. It may outlive the turn. */
   startJob?: (job: BackgroundJob) => JobHandle;
+  /** Gives an agent started by this one its own thread. It may outlive the turn. */
+  startSubagent?: (subagent: Subagent) => SubagentHandle;
 }
 
 export type RunTurn = (input: TurnInput) => AsyncIterable<AgentEvent>;

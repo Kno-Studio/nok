@@ -11,6 +11,7 @@ import { createCodexNormalizer } from "./normalize.ts";
 import { threadParams, turnParams } from "./params.ts";
 import type { TurnInterruptParams } from "./protocol/index.ts";
 import { ThreadStarted, TurnStarted } from "./schema.ts";
+import { createCodexSubagents } from "./subagents.ts";
 
 export interface CodexAdapterOptions {
   pool: AppServerPool;
@@ -32,6 +33,7 @@ export function createCodexAdapter({
   killAfterMs = 5_000,
 }: CodexAdapterOptions): RunTurn {
   const loaded = new Map<string, Loaded>();
+  const subagents = createCodexSubagents(pool);
 
   /** Starts or resumes the Codex thread in this app-server; MCP and memory go in here. */
   async function openThread(server: AppServer, input: TurnInput, repos: RepoRef[]) {
@@ -119,6 +121,9 @@ export function createCodexAdapter({
           }),
         ),
       );
+      if (input.startSubagent) {
+        subagents.follow(server, threadId, { cwd, startSubagent: input.startSubagent });
+      }
       if (input.startJob) {
         const commands = trackCommands({ server, threadId, cwd, startJob: input.startJob });
         cleanups.push(commands.release);

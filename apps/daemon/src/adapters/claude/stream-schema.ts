@@ -114,8 +114,27 @@ export const TaskNotification = z.looseObject({
   type: z.literal("system"),
   subtype: z.literal("task_notification"),
   task_id: z.string(),
+  status: z.string().optional(),
   summary: z.string().optional(),
 });
+
+/** A sub-agent starting work. Background commands send this too, with another task type. */
+export const AgentTaskStarted = z.looseObject({
+  type: z.literal("system"),
+  subtype: z.literal("task_started"),
+  task_type: z.literal("local_agent"),
+  task_id: z.string(),
+  tool_use_id: z.string(),
+  description: z.string().optional(),
+  prompt: z.string().optional(),
+});
+
+/** A message from inside a sub-agent. */
+export const NestedMessage = z.looseObject({ parent_tool_use_id: z.string() });
+
+/** How a sub-agent may give its report: through this tool, not as a reply. */
+export const HANDBACK_TOOL = "SubagentHandback";
+export const HandbackInput = z.looseObject({ message: z.string().trim().min(1) });
 
 export const TodoWriteInput = z.looseObject({
   todos: z.array(
@@ -126,6 +145,8 @@ export const TodoWriteInput = z.looseObject({
   ),
 });
 
+export type AgentTaskStarted = z.infer<typeof AgentTaskStarted>;
+export type TaskNotification = z.infer<typeof TaskNotification>;
 export type AssistantMessage = z.infer<typeof AssistantMessage>;
 export type UserMessage = z.infer<typeof UserMessage>;
 export type ResultMessage = z.infer<typeof ResultMessage>;
