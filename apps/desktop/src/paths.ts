@@ -19,4 +19,4 @@ export function bundlePaths(distDir: string) {
   };
 }
 
-export const nokDir = () => join(app.getPath("home"), DATA_DIR_NAME);
+export const nokDir = () => process.env.NOK_HOME || join(app.getPath("home"), DATA_DIR_NAME);
