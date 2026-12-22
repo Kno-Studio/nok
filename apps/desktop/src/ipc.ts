@@ -1,6 +1,6 @@
 import type { DesktopBridge } from "@nok/client-runtime";
 import type { Logger } from "@nok/daemon/log";
-import { type BrowserWindow, ipcMain, Notification, shell } from "electron";
+import { type BrowserWindow, dialog, ipcMain, Notification, shell } from "electron";
 import { CHANNELS } from "./channels.ts";
 import { ExternalUrl, Notice, RevealPath } from "./ipc-schema.ts";
 import { isAppUrl } from "./web-path.ts";
@@ -36,6 +36,16 @@ function notify(ctx: IpcContext, raw: unknown): void {
   n.show();
 }
 
+async function pickFolder(ctx: IpcContext): Promise<string | null> {
+  const options: Electron.OpenDialogOptions = {
+    buttonLabel: "Open",
+    properties: ["openDirectory", "createDirectory"],
+  };
+  const win = ctx.window();
+  const picked = await (win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
+  return picked.canceled ? null : (picked.filePaths[0] ?? null);
+}
+
 export function registerIpc(ctx: IpcContext): void {
   const trusted = (url: string | undefined) => isAppUrl(url, ctx.appOrigins);
   const guard =
@@ -54,6 +64,10 @@ export function registerIpc(ctx: IpcContext): void {
   ipcMain.handle(
     CHANNELS.reveal,
     guard("reveal", (raw: unknown) => shell.showItemInFolder(RevealPath.parse(raw))),
+  );
+  ipcMain.handle(
+    CHANNELS.pickFolder,
+    guard("pickFolder", () => pickFolder(ctx)),
   );
   ipcMain.handle(
     CHANNELS.openExternal,

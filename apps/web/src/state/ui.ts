@@ -28,6 +28,7 @@ export interface UiState {
   paletteOpen: boolean;
   shortcutsOpen: boolean;
   spaceDialog: { open: false } | { open: true; space?: Space };
+  folderDialog: boolean;
   removingSpace: Space | null;
   /** The space whose folders Full access is asking about. */
   trusting: Space | null;
@@ -67,6 +68,7 @@ export const ui = createStore<UiState>({
   paletteOpen: false,
   shortcutsOpen: false,
   spaceDialog: { open: false },
+  folderDialog: false,
   removingSpace: null,
   trusting: null,
   confirm: null,

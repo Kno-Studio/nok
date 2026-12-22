@@ -1,6 +1,7 @@
 export const CHANNELS = {
   info: "nok:info",
   reveal: "nok:reveal",
+  pickFolder: "nok:pick-folder",
   notify: "nok:notify",
   openExternal: "nok:open-external",
   openThread: "nok:open-thread",

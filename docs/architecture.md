@@ -139,7 +139,7 @@ The sidebar has a page per profile, swiped with two fingers or picked from the n
 
 **Panes**
 
-- **Sidebar (left):** a page per profile (swipe, dots, or the menu at the top); spaces, each with its threads; “+ New space”. Bottom: Search (⌘K), Settings. Collapses with ⌘B.
+- **Sidebar (left):** a page per profile (swipe, dots, or the menu at the top); projects and spaces, each with its threads; “Open folder” (⌘O), or drop a folder on it. Bottom: Search (⌘K), Settings. Collapses with ⌘B.
 - **Thread (centre):** messages, the agent’s plan, one “Working / Worked for” row per turn with its steps inside, a changed-files card, approval cards, and the composer. Under the composer: repo, agent and model, permission mode, and the worktree toggle. `@` names files; images can be attached.
 - **Workbench (right):** closable tabs, kept per thread: Changes, Files, each open file and each terminal, later Browser. Closed at first; opens to Changes on the first diff; toggles with ⌘J; can expand over the thread. Tabs, open panes and unsent text survive a restart.
 
@@ -147,7 +147,7 @@ The sidebar has a page per profile, swiped with two fingers or picked from the n
 
 1. A full-window setup page checks for `claude` and `codex` and shows a command to copy for anything missing or signed out.
 2. It lists recent sessions, repo instructions (`CLAUDE.md`, `AGENTS.md`) and skills to import. Every part is optional.
-3. The first space is made from recent repos, and the user lands in a new thread with the composer focused.
+3. The user opens a folder and lands in a new thread with the composer focused. A project is a space with that one folder; it needn’t be a git repo, but changes, commits and worktrees do.
 4. ⌘K works everywhere: switch space, thread or repo, change agent or mode, run any command.
 
 ### Tools and permissions

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { COLUMN } from "@/components/thread/Transcript";
 import { AGENT_APPS, isReady } from "@/lib/agents";
 import { getSession, useNok } from "@/state/session";
-import { finishSetup, ui } from "@/state/ui";
+import { finishSetup } from "@/state/ui";
 import { AgentLine } from "./AgentLine";
 import { CheckAgents } from "./CheckAgents";
 import { SetupSection } from "./SetupSection";
@@ -17,11 +17,9 @@ const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** First run, and later from Settings: what Nok found, laid out like the start screen. */
 export function SetupScreen() {
   const agents = useNok((s) => s.agents);
-  const spaces = useNok((s) => s.spaces);
   const connected = useNok((s) => s.status === "connected");
   const [history, setHistory] = useState<RpcResult<"history.summary">["agents"] | null>(null);
   const [found, setFound] = useState<RpcResult<"setup.scan">>({ memory: [], skills: [] });
-  const hasSpaces = (spaces?.length ?? 0) > 0;
   const ready = AGENT_IDS.some((id) => isReady(agents?.[id]));
 
   useEffect(() => {
@@ -103,14 +101,8 @@ export function SetupScreen() {
         )}
 
         <div className="flex items-center gap-2">
-          <Button
-            disabled={!ready}
-            onClick={() => {
-              finishSetup();
-              if (!hasSpaces) ui.set({ spaceDialog: { open: true } });
-            }}
-          >
-            {hasSpaces ? "Continue" : "Continue: add a space"}
+          <Button disabled={!ready} onClick={finishSetup}>
+            Continue
           </Button>
           <Button variant="ghost" onClick={finishSetup}>
             Skip for now

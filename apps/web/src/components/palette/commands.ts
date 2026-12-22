@@ -1,6 +1,7 @@
 import {
   FileDiff,
   FileSearch,
+  FolderOpen,
   FolderPlus,
   Gauge,
   Keyboard,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { useResolvedTheme } from "@/hooks/useResolvedTheme";
 import type { ShortcutId } from "@/shortcuts/registry";
+import { openFolder } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
 import { openSettings, setTheme, showThread, toggleSidebar, ui } from "@/state/ui";
 import { findFile, showTab, showTerminal, toggleWorkbench } from "@/state/workbench";
@@ -89,10 +91,18 @@ export function usePaletteCommands(): PaletteCommand[] {
       run: () => setTheme(dark ? "light" : "dark"),
     },
     {
+      id: "open-folder",
+      label: "Open folder",
+      icon: FolderOpen,
+      keywords: "add new project repo",
+      keys: "open-folder",
+      run: () => void openFolder(),
+    },
+    {
       id: "new-space",
       label: "New space",
       icon: FolderPlus,
-      keywords: "add repo folder project",
+      keywords: "group combine repos folders",
       run: () => ui.set({ spaceDialog: { open: true } }),
     },
     {

@@ -1,10 +1,11 @@
-import { newThreadPermission } from "@nok/client-runtime";
+import { hasGit, newThreadPermission } from "@nok/client-runtime";
 import type { AgentSession, Space } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { NoticeRow } from "@nok/ui/components/notice-row";
-import { FolderPlus } from "lucide-react";
+import { FolderOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useProfileSpaces } from "@/hooks/useProfileSpaces";
+import { openFolder } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
 import { ui, useUi } from "@/state/ui";
 import { Composer } from "./Composer";
@@ -74,18 +75,17 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
       <div className={`${COLUMN} mx-auto flex flex-col gap-6 pt-[18vh] pb-8`}>
         {notice && <NoticeRow tone="danger">{notice}</NoticeRow>}
         <h1 className="text-xl font-semibold text-fg">
-          {needsSpace ? "Add a repo to start" : "What should we work on?"}
+          {needsSpace ? "Open a folder to start" : "What should we work on?"}
         </h1>
 
         {needsSpace ? (
-          <div className="flex flex-col items-start gap-4">
-            <p className="max-w-lg text-base text-fg-2">
-              A space is one or more repos that make up a system, like an API and its web app.
-              Threads in it can read, search and edit all of them.
-            </p>
-            <Button onClick={() => ui.set({ spaceDialog: { open: true } })}>
-              <FolderPlus className="size-3.5" strokeWidth={1.75} />
-              Add space
+          <div className="flex items-center gap-2">
+            <Button onClick={() => void openFolder()}>
+              <FolderOpen className="size-3.5" strokeWidth={1.75} />
+              Open folder
+            </Button>
+            <Button variant="ghost" onClick={() => ui.set({ spaceDialog: { open: true } })}>
+              New space
             </Button>
           </div>
         ) : (
@@ -108,7 +108,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
                   agent={agent}
                   permission={permission}
                   worktree={
-                    resume
+                    resume || !space || !hasGit(space)
                       ? null
                       : {
                           on: worktree,

@@ -1,5 +1,5 @@
 import type { DesktopBridge, ShortcutId } from "@nok/client-runtime";
-import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
+import { contextBridge, type IpcRendererEvent, ipcRenderer, webUtils } from "electron";
 import { CHANNELS } from "./channels.ts";
 
 const info = ipcRenderer.sendSync(CHANNELS.info) as Pick<DesktopBridge, "daemon" | "app"> | null;
@@ -21,6 +21,8 @@ if (info) {
     daemon: info.daemon,
     app: info.app,
     revealInFinder: (path) => ipcRenderer.invoke(CHANNELS.reveal, path),
+    pickFolder: () => ipcRenderer.invoke(CHANNELS.pickFolder),
+    pathForFile: (file) => webUtils.getPathForFile(file),
     notify: (notice) => ipcRenderer.send(CHANNELS.notify, notice),
     openExternal: (url) => ipcRenderer.invoke(CHANNELS.openExternal, url),
     onOpenThread: (listener) => listen<string>(CHANNELS.openThread, listener),
