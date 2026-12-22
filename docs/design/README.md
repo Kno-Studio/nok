@@ -21,7 +21,7 @@ Design canvas: https://claude.ai/artifact/GX3VtTAT8pAXtxpX4bChmS
 - No dividers and no outlined cards, except the `AskCard`. Separate with space. No bars down the left of a block either: notices are soft filled blocks with an icon (`NoticeRow`), and anything waiting on the user is an `AskCard`.
 - A turn's steps fold into one `WorkRow` under the prompt: "Working 12s", then "Worked for 34s". Replies, plans, approvals and errors are never folded.
 - Threads with more than one prompt get a `MessageDial` in the left gutter: a line per prompt, a preview on hover, and a click, drag or scroll to go there.
-- Sidebar: plain background, no gradient wash and no film grain. One page per profile, swiped with two fingers (`SwipePages`), with dots at the bottom and the profile's name beside the window buttons. Each open space is a filled `SidebarGroup`.
+- Sidebar: plain background, no gradient wash and no film grain. One page per profile, swiped with two fingers (`SwipePages`), with dots at the bottom and the profile's name beside the window buttons. Each open space is a filled `SidebarGroup`. Busy threads of every profile are listed under “Working” at the bottom, the ones waiting for approval first.
 - System UI font for text, Geist Mono for code, paths and numbers.
 - The header row is the window's title bar (`app-drag`); on macOS the window buttons sit in it (`window-inset`). Only the two pane toggles are pinned to its ends.
 - Side panes are `SidePane`: fixed pixel widths, one pane never resizes the other, and content doesn't reflow while a pane slides.
