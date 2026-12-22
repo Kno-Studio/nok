@@ -1,9 +1,8 @@
 # Nok design references
 
-Static HTML mockups exported from the design canvas. They are the visual spec for the web UI.
-Rebuild them with the real stack (React + shadcn on Base UI + Tailwind v4). Don't copy the inline styles as they are.
+The rules below describe the app as it is. `screens/` holds the first HTML mockups, kept for reference: the app has moved on from them, so don't copy from them.
 
-Live canvas (newest version): https://claude.ai/artifact/GX3VtTAT8pAXtxpX4bChmS
+Design canvas: https://claude.ai/artifact/GX3VtTAT8pAXtxpX4bChmS
 
 ## Screens
 | File | What it shows | Phase |
@@ -15,13 +14,13 @@ Live canvas (newest version): https://claude.ai/artifact/GX3VtTAT8pAXtxpX4bChmS
 | screens/CommandPalette.html | ⌘K palette over first run | V1 |
 | screens/Settings.html | Settings > Agents, default mode | V1 |
 
-## Rules taken from the designs
-- Monochrome only. Ink for emphasis, four text greys (`fg` to `fg-4`), lines only where a control needs an edge.
-- Red and green only in diffs (and red for a failed thread).
+## Rules
+- Greys first. Ink for emphasis, four text greys (`fg` to `fg-4`), lines only where a control needs an edge.
+- Colour only where it means something: green and red in diffs, red for failures, and the three tints under Tokens. No brand accent.
 - Menus and popovers are glass: `glass` over a 16px blur, solid when the system asks for less transparency.
-- No dividers and no outlined cards. Separate with space. No bars down the left of a block either: notices are soft filled blocks with an icon (`NoticeRow`), and anything waiting on the user is an `AskCard`.
+- No dividers and no outlined cards, except the `AskCard`. Separate with space. No bars down the left of a block either: notices are soft filled blocks with an icon (`NoticeRow`), and anything waiting on the user is an `AskCard`.
 - A turn's steps fold into one `WorkRow` under the prompt: "Working 12s", then "Worked for 34s". Replies, plans, approvals and errors are never folded.
-- Threads with more than one prompt get a `MessageRail` in the left gutter: a line per prompt, a preview on hover, a click to go there.
+- Threads with more than one prompt get a `MessageDial` in the left gutter: a line per prompt, a preview on hover, and a click, drag or scroll to go there.
 - Sidebar: plain background, no gradient wash and no film grain. One page per profile, swiped with two fingers (`SwipePages`), with dots at the bottom and the profile's name beside the window buttons. Each open space is a filled `SidebarGroup`.
 - System UI font for text, Geist Mono for code, paths and numbers.
 - The header row is the window's title bar (`app-drag`); on macOS the window buttons sit in it (`window-inset`). Only the two pane toggles are pinned to its ends.
@@ -44,7 +43,7 @@ Values live in TypeScript (`packages/tokens/src`) and `pnpm --filter @nok/tokens
 - Tailwind's own palette, sizes and radii are reset, so only these names exist. `pnpm lint` also runs `scripts/check-styles.mjs`, which rejects raw colours, raw lengths and off-grid spacing.
 
 ## Components (`@nok/ui`)
-shadcn primitives (added with the shadcn CLI, restyled with tokens) plus Nok's own: `NoticeRow`, `AskCard`, `MessageDial`, `DiffLines`, `CommandBlock`, `LineCounts`, `Meter`, `SettingGroup` and `SettingRow`, `Segmented`, `Switch`, `TabStrip`, `EdgeFade`, `SidebarRow`, `SidebarGroup`, `SidePane`, `SwipePages`, `PageDots`, `StatusMark`, `ToolRow`, `WorkRow`, `EmptyState`, `Skeleton`. The app adds no new look of its own: a new look is a token or a component here.
+shadcn primitives (added with the shadcn CLI, restyled with tokens) plus Nok's own: `NoticeRow`, `AskCard`, `MessageDial`, `DiffLines`, `CommandBlock`, `LineCounts`, `Meter`, `SettingGroup` and `SettingRow`, `Segmented`, `Switch`, `TabStrip`, `EdgeFade`, `SidebarRow`, `SidebarGroup`, `SidePane`, `SwipePages`, `PageDots`, `ImageThumb`, `ImagePreview`, `StatusMark`, `ToolRow`, `WorkRow`, `EmptyState`, `Skeleton`. The app adds no new look of its own: a new look is a token or a component here.
 
 ## Logo
 logo/nok-mark.svg (black) and logo/nok-mark-white.svg. The app icon is the white mark on a near-black rounded square: `apps/desktop/build/icon.svg`. After changing it, run `pnpm --filter @nok/desktop icon` and commit the files it writes.
