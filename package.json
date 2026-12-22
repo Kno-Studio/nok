@@ -9,6 +9,7 @@
   "scripts": {
     "nok": "node apps/daemon/bin/nok.mjs",
     "dev": "turbo run dev",
+    "dev:try": "NOK_HOME=$HOME/.nok-try NOK_PORT=4401 NOK_WEB_PORT=5191 VITE_NOK_DAEMON_URL=ws://127.0.0.1:4401 turbo run dev --filter=@nok/daemon --filter=@nok/web",
     "build": "turbo run build",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",

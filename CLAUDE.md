@@ -31,6 +31,7 @@ Not in V1: mobile, relay, cloud, code signing, auto-update, ACP agents. Don't ad
 ## Commands
 - `pnpm install`
 - `pnpm dev`: daemon + web
+- `pnpm dev:try`: the same on http://localhost:5191 with its own data in `~/.nok-try`; delete that folder to start over
 - `pnpm nok export <file>` / `pnpm nok import <file>`: back up and restore `~/.nok`
 - `pnpm test`
 - `pnpm typecheck`
