@@ -132,6 +132,25 @@ describe("thread store", () => {
     expect(first?.kind === "tools" && first.calls[1]?.result?.denied).toBe(true);
   });
 
+  it("attaches changed files to the latest call with that id", () => {
+    const call: AgentEvent = {
+      type: "tool_call",
+      toolCallId: "c1",
+      name: "Bash",
+      input: {},
+      parentToolUseId: null,
+    };
+    const counts = { additions: 1, deletions: 0 };
+    const items = run([
+      call,
+      { type: "message", messageId: "u2", role: "user", text: "again" },
+      call,
+      { type: "file_edit", toolCallId: "c1", path: "/r/a.ts", counts },
+    ]).byId.t1?.items;
+    expect(items?.[0]).not.toHaveProperty("calls.0.edits");
+    expect(items?.[2]).toHaveProperty("calls.0.edits", [{ path: "/r/a.ts", counts }]);
+  });
+
   it("marks tool calls that never reported back as stopped when the turn ends", () => {
     const state = run([
       { type: "tool_call", toolCallId: "c1", name: "Bash", input: {}, parentToolUseId: null },

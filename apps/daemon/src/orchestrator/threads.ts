@@ -300,9 +300,8 @@ export function createThreadManager({
     try {
       const space = thread.spaceId ? reposFor(thread.spaceId) : [];
       const repos = sessionRepoFirst(await prepareRepos(thread, space), thread.resumeCwd);
-      thread.commandEdits =
-        thread.mode === "local" ? createCommandEdits(repos.map((r) => r.path)) : undefined;
-      await thread.commandEdits?.begin();
+      thread.commandEdits = createCommandEdits(repos.map((r) => r.path));
+      await thread.commandEdits.begin();
       const { agent } = thread;
       const run = adapters[agent] ?? runTurn;
       if (!run) throw new Error(`${AGENT_NAMES[thread.agent]} isn't available in this daemon.`);
@@ -337,16 +336,19 @@ export function createThreadManager({
         // The limit notice already says why the turn stopped.
         if (limited && event.type === "error") continue;
         publishEvent(thread, event);
-        if (event.type === "file_edit") recordEdit(thread, event.path);
+        if (event.type === "file_edit") {
+          recordEdit(thread, event.path);
+          await thread.commandEdits?.edited(event.path);
+        }
         if (event.type === "tool_call") {
           thread.commandEdits?.toolStarted(event.toolCallId, event.name);
         }
         if (event.type === "tool_result") {
           const { toolCallId } = event;
           const changed = (await thread.commandEdits?.toolFinished(toolCallId)) ?? [];
-          for (const path of changed) {
-            if (thread.edited.has(path) || beingEditedElsewhere(thread, path)) continue;
-            publishEvent(thread, { type: "file_edit", toolCallId, path });
+          for (const { path, counts } of changed) {
+            if (beingEditedElsewhere(thread, path)) continue;
+            publishEvent(thread, { type: "file_edit", toolCallId, path, counts });
             recordEdit(thread, path);
           }
         }

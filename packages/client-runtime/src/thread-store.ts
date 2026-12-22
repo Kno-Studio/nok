@@ -4,6 +4,7 @@ import type {
   Approval,
   Commit,
   LimitWindow,
+  LineCount,
   PermissionMode,
   PlanStep,
   RepoChanges,
@@ -28,6 +29,8 @@ export interface ToolCallView {
   input: unknown;
   parentToolUseId: string | null;
   result?: ToolResultView;
+  /** Files it changed, as the daemon saw them; counts come only with a command's. */
+  edits?: { path: string; counts: LineCount | null }[];
 }
 
 export type TranscriptItem =
@@ -191,6 +194,25 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
             ? {
                 ...it,
                 calls: it.calls.map((c) => (c.id === event.toolCallId ? { ...c, result } : c)),
+              }
+            : it,
+        ),
+      };
+    }
+    case "file_edit": {
+      const edit = { path: event.path, counts: event.counts ?? null };
+      const at = items.findLastIndex(
+        (it) => it.kind === "tools" && it.calls.some((c) => c.id === event.toolCallId),
+      );
+      return {
+        ...thread,
+        items: items.map((it, i) =>
+          i === at && it.kind === "tools"
+            ? {
+                ...it,
+                calls: it.calls.map((c) =>
+                  c.id === event.toolCallId ? { ...c, edits: [...(c.edits ?? []), edit] } : c,
+                ),
               }
             : it,
         ),
