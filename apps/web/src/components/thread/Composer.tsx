@@ -54,7 +54,7 @@ export function Composer({
   const [picker, setPicker] = useState<{ start: number; query: string } | null>(null);
   const [all, setAll] = useState<RepoFile[] | null>(null);
   const [selected, setSelected] = useState(0);
-  const images = useComposerImages();
+  const images = useComposerImages(draft);
   const imagePicker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);

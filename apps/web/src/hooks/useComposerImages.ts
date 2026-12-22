@@ -1,9 +1,11 @@
 import { MAX_IMAGES } from "@nok/contracts";
 import { toast } from "@nok/ui/components/sonner";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { asMime, imageProblem, toBase64 } from "@/lib/images";
+import { useStore } from "@/lib/store";
+import { drafts, takeImages } from "@/state/drafts";
 import { getSession } from "@/state/session";
-import { rememberImage } from "./useImage";
+import { loadImage, rememberImage } from "./useImage";
 
 export interface PendingImage {
   key: string;
@@ -14,15 +16,34 @@ export interface PendingImage {
 }
 
 /** Images waiting to go with the next message; each is stored as soon as it's added. */
-export function useComposerImages() {
+export function useComposerImages(draft: string) {
   const [images, setImages] = useState<PendingImage[]>([]);
   const count = useRef(0);
-  const update = (next: (prev: PendingImage[]) => PendingImage[]) =>
-    setImages((prev) => {
-      const value = next(prev);
-      count.current = value.length;
-      return value;
-    });
+  const update = useCallback(
+    (next: (prev: PendingImage[]) => PendingImage[]) =>
+      setImages((prev) => {
+        const value = next(prev);
+        count.current = value.length;
+        return value;
+      }),
+    [],
+  );
+
+  const restored = useStore(drafts, (d) => d.images[draft]);
+  useEffect(() => {
+    if (!restored) return;
+    for (const id of takeImages(draft)) {
+      loadImage(id).then(
+        (url) =>
+          update((prev) =>
+            prev.length < MAX_IMAGES && !prev.some((i) => i.id === id)
+              ? [...prev, { key: id, name: "Image", url, id }]
+              : prev,
+          ),
+        () => toast("Couldn't bring back an image."),
+      );
+    }
+  }, [restored, draft, update]);
 
   const remove = (key: string) =>
     update((prev) => {

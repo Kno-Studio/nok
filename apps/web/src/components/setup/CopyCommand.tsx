@@ -1,12 +1,8 @@
 import { Button } from "@nok/ui/components/button";
-import { toast } from "@nok/ui/components/sonner";
 import { Copy } from "lucide-react";
+import { copyText } from "@/lib/copy";
 
-export const copyCommand = (command: string) =>
-  navigator.clipboard.writeText(command).then(
-    () => toast("Command copied"),
-    () => toast("Couldn't copy the command"),
-  );
+export const copyCommand = (command: string) => copyText(command, "Command");
 
 /** A terminal command with a button that copies it. Nok never runs it itself. */
 export function CopyCommand({ command }: { command: string }) {

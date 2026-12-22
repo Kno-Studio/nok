@@ -12,6 +12,7 @@ import { SubthreadRows } from "./SubthreadRows";
 import { ThreadDial } from "./ThreadDial";
 import { TranscriptRow } from "./TranscriptRow";
 import { TurnWorkRow } from "./TurnWorkRow";
+import type { MessageActions } from "./UserMessage";
 
 interface TranscriptProps {
   items: TranscriptItem[];
@@ -24,6 +25,8 @@ interface TranscriptProps {
   running: boolean;
   /** When the current turn started; null when none is running. */
   startedAt: number | null;
+  /** Missing where the messages aren't the user's. */
+  actions?: MessageActions;
   onAnswer: (approvalId: string, decision: ApprovalDecision, always?: boolean) => void;
 }
 
@@ -38,6 +41,7 @@ export function Transcript({
   dockHeight,
   running,
   startedAt,
+  actions,
   onAnswer,
 }: TranscriptProps) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -46,6 +50,7 @@ export function Transcript({
   const [behind, setBehind] = useState(false);
   const turns = useMemo(() => turnsOf(items), [items]);
   const work = useMemo(() => workByTurn(items), [items]);
+  const lastMessage = items.findLastIndex((it) => it.kind === "user");
   const edits = useMemo(() => editsByTurn(items, running), [items, running]);
 
   // Follow new output while the reader is at the bottom; leave them alone if they scrolled up.
@@ -93,7 +98,7 @@ export function Transcript({
         <div className={`${COLUMN} mx-auto flex flex-col gap-4`} aria-live="polite">
           {items.map((item, index) => {
             // Position + id: unique even if a provider reuses ids across turns. Items only append
-            // (approvals leave from the end), so keys stay stable.
+            // and leave from the end, so keys stay stable.
             const key = `${index}-${item.id}`;
             const files = edits.get(index);
             const all = work.get(index);
@@ -105,7 +110,15 @@ export function Transcript({
                 : item;
             return (
               <Fragment key={key}>
-                <TranscriptRow item={shown} plan={plan} repos={repos} onAnswer={onAnswer} />
+                <TranscriptRow
+                  item={shown}
+                  plan={plan}
+                  repos={repos}
+                  actions={actions}
+                  running={running}
+                  latest={index === lastMessage}
+                  onAnswer={onAnswer}
+                />
                 {turn && <TurnWorkRow work={turn} startedAt={startedAt} repos={repos} />}
                 {started.length > 0 && <SubthreadRows threads={started} />}
                 {files && <EditedFiles files={files} repos={repos} />}

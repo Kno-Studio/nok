@@ -5,6 +5,7 @@ import { NoticeRow } from "@nok/ui/components/notice-row";
 import { useMemo, useRef } from "react";
 import { useHeight } from "@/hooks/useHeight";
 import { otherReady, planName } from "@/lib/agents";
+import { messageActions } from "@/state/messages";
 import { getSession, useNok } from "@/state/session";
 import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
@@ -35,9 +36,14 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
   const repos = thread.repos.length
     ? thread.repos.map((r) => ({ name: r.name, path: r.path }))
     : space.repos;
+  const isMain = thread.parent === null;
+  const actions = useMemo(
+    () => (isMain && canSend ? messageActions(thread.id) : undefined),
+    [isMain, canSend, thread.id],
+  );
   const running = thread.status === "running" || thread.status === "waiting";
   const planReady =
-    thread.parent === null &&
+    isMain &&
     thread.permission === "plan" &&
     thread.status === "idle" &&
     thread.items.some((it) => it.kind === "assistant" || it.kind === "tools");
@@ -53,6 +59,7 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
         dockHeight={dockHeight}
         running={running}
         startedAt={running ? thread.turnStartedAt : null}
+        actions={actions}
         onAnswer={session.answerApproval}
       />
       <EdgeFade side="top" />

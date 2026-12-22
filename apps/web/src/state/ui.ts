@@ -160,6 +160,13 @@ export const DISCARD_COPY: ConfirmCopy = {
   action: "Discard changes",
 };
 
+export const REWIND_COPY: ConfirmCopy = {
+  title: "Rewind to before this message?",
+  description:
+    "It goes back in the message box. Everything after it leaves the thread, and files stay as they are.",
+  action: "Rewind",
+};
+
 export const DELETE_COPY: ConfirmCopy = {
   title: "Delete this thread?",
   description:
