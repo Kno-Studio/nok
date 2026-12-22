@@ -31,7 +31,11 @@ function TreeRow({
 }: React.ComponentProps<"div"> & { lines: readonly TreeLine[] }) {
   const levels = LEVELS.slice(0, lines.length);
   return (
-    <div data-slot="tree-row" className={cn("relative", levels.at(-1)?.row, className)} {...props}>
+    <div
+      data-slot="tree-row"
+      className={cn("relative pt-px", levels.at(-1)?.row, className)}
+      {...props}
+    >
       {levels.map((level, index) => {
         const line = lines[index] ?? "none";
         return (
@@ -39,7 +43,10 @@ function TreeRow({
             <span
               key={level.line}
               aria-hidden="true"
-              className={cn("pointer-events-none absolute -top-px bottom-0 w-3", level.line)}
+              className={cn(
+                "pointer-events-none absolute inset-y-0 w-3 in-data-[tree-lines=off]:hidden",
+                level.line,
+              )}
             >
               <svg
                 viewBox="0 0 12 29"

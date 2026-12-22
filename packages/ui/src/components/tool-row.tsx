@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { Reveal } from "./reveal";
 import { type Tint, tintText } from "./tint";
 
 export type ToolTone = "default" | "pending" | "denied" | "failed";
@@ -74,7 +75,11 @@ function ToolRow({
           {tone === "pending" ? "…" : meta}
         </span>
       </button>
-      {open && details && <div className="mt-1 mb-2">{details}</div>}
+      {details && (
+        <Reveal open={open} className="pt-1 pb-2">
+          {details}
+        </Reveal>
+      )}
     </div>
   );
 }
