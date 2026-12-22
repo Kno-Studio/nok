@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 import { createLogger } from "@nok/daemon/log";
 import { type RunningDaemon, startDaemon } from "@nok/daemon/start";
 import { app, type BrowserWindow, dialog, Menu } from "electron";
+import { createBrowserHost } from "./browser/host.ts";
 import { CHANNELS } from "./channels.ts";
+import { watchFingers } from "./fingers.ts";
 import { registerIpc } from "./ipc.ts";
 import { buildMenu } from "./menu.ts";
 import { APP_ORIGIN, bundlePaths, nokDir } from "./paths.ts";
@@ -22,6 +24,12 @@ const paths = bundlePaths(dirname(fileURLToPath(import.meta.url)));
 const log = createLogger({ name: "desktop.log" });
 let daemon: RunningDaemon | undefined;
 let win: BrowserWindow | undefined;
+const appOrigins = devUrl ? [new URL(devUrl).origin] : [APP_ORIGIN];
+const browser = createBrowserHost({
+  window: () => win,
+  appOrigins,
+  onPage: (page) => win?.webContents.send(CHANNELS.browserPage, page),
+});
 const statePath = () => windowStatePath(nokDir());
 
 registerScheme();
@@ -34,9 +42,14 @@ function openWindow(info: { url: string; token: string }) {
     url: devUrl ?? `${APP_ORIGIN}/`,
     preload: paths.preload,
     statePath: statePath(),
-    appOrigins: devUrl ? [new URL(devUrl).origin] : [APP_ORIGIN],
+    appOrigins,
+  });
+  // A reload forgets where the pages were.
+  win.webContents.on("did-start-navigation", (e) => {
+    if (e.isMainFrame && !e.isSameDocument) browser.hideAll();
   });
   win.on("closed", () => {
+    browser.closeAll();
     win = undefined;
   });
   log.info("window opened", { dev: Boolean(devUrl), daemonPort: new URL(info.url).port });
@@ -72,7 +85,8 @@ async function start() {
       },
     },
     window: () => win,
-    appOrigins: devUrl ? [new URL(devUrl).origin] : [APP_ORIGIN],
+    appOrigins,
+    browser,
     log,
   });
   app.setAboutPanelOptions({
@@ -84,6 +98,7 @@ async function start() {
   Menu.setApplicationMenu(
     buildMenu((id) => win?.webContents.send(CHANNELS.shortcut, id), !app.isPackaged),
   );
+  watchFingers(paths.fingers, (down) => win?.webContents.send(CHANNELS.fingers, down));
   openWindow(info);
   app.on("activate", () => {
     if (!win) openWindow(info);

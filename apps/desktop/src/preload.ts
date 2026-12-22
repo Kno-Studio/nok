@@ -1,4 +1,4 @@
-import type { DesktopBridge, ShortcutId } from "@nok/client-runtime";
+import type { BrowserPage, DesktopBridge, ShortcutId } from "@nok/client-runtime";
 import { contextBridge, type IpcRendererEvent, ipcRenderer, webUtils } from "electron";
 import { CHANNELS } from "./channels.ts";
 
@@ -30,6 +30,16 @@ if (info) {
     onFullScreen: (listener) => {
       listener(fullScreen);
       return listen<boolean>(CHANNELS.fullScreen, listener);
+    },
+    onFingers: (listener) => listen<boolean>(CHANNELS.fingers, listener),
+    browser: {
+      place: (tab, area) => ipcRenderer.send(CHANNELS.browserPlace, tab, area),
+      open: (tab, url) => ipcRenderer.invoke(CHANNELS.browserOpen, tab, url),
+      move: (tab, move) => ipcRenderer.send(CHANNELS.browserMove, tab, move),
+      close: (tab) => ipcRenderer.send(CHANNELS.browserClose, tab),
+      still: (tab) => ipcRenderer.invoke(CHANNELS.browserStill, tab),
+      run: (tab, command) => ipcRenderer.invoke(CHANNELS.browserRun, tab, command),
+      onPage: (listener) => listen<BrowserPage>(CHANNELS.browserPage, listener),
     },
   };
   contextBridge.exposeInMainWorld("nok", bridge);

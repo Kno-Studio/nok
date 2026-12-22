@@ -7,4 +7,12 @@ export const CHANNELS = {
   openThread: "nok:open-thread",
   shortcut: "nok:shortcut",
   fullScreen: "nok:full-screen",
+  fingers: "nok:fingers",
+  browserPlace: "nok:browser-place",
+  browserOpen: "nok:browser-open",
+  browserMove: "nok:browser-move",
+  browserClose: "nok:browser-close",
+  browserStill: "nok:browser-still",
+  browserRun: "nok:browser-run",
+  browserPage: "nok:browser-page",
 } as const;

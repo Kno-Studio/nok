@@ -1,8 +1,18 @@
 import type { DesktopBridge } from "@nok/client-runtime";
+import { BrowserCommand } from "@nok/contracts";
 import type { Logger } from "@nok/daemon/log";
 import { type BrowserWindow, dialog, ipcMain, Notification, shell } from "electron";
+import type { BrowserHost } from "./browser/host.ts";
 import { CHANNELS } from "./channels.ts";
-import { ExternalUrl, Notice, RevealPath } from "./ipc-schema.ts";
+import {
+  Area,
+  BrowserMove,
+  ExternalUrl,
+  Notice,
+  RevealPath,
+  TabKey,
+  WebAddress,
+} from "./ipc-schema.ts";
 import { isAppUrl } from "./web-path.ts";
 
 export interface IpcContext {
@@ -10,6 +20,7 @@ export interface IpcContext {
   window: () => BrowserWindow | undefined;
   /** Only pages from these origins may call in. */
   appOrigins: string[];
+  browser: BrowserHost;
   log: Logger;
 }
 
@@ -76,5 +87,39 @@ export function registerIpc(ctx: IpcContext): void {
   ipcMain.on(
     CHANNELS.notify,
     guard("notify", (raw: unknown) => notify(ctx, raw)),
+  );
+
+  const { browser } = ctx;
+  ipcMain.on(
+    CHANNELS.browserPlace,
+    guard("browserPlace", (tab: unknown, area: unknown) =>
+      browser.place(TabKey.parse(tab), Area.nullable().parse(area)),
+    ),
+  );
+  ipcMain.handle(
+    CHANNELS.browserOpen,
+    guard("browserOpen", (tab: unknown, url: unknown) =>
+      browser.open(TabKey.parse(tab), WebAddress.parse(url)),
+    ),
+  );
+  ipcMain.on(
+    CHANNELS.browserMove,
+    guard("browserMove", (tab: unknown, move: unknown) =>
+      browser.move(TabKey.parse(tab), BrowserMove.parse(move)),
+    ),
+  );
+  ipcMain.on(
+    CHANNELS.browserClose,
+    guard("browserClose", (tab: unknown) => browser.close(TabKey.parse(tab))),
+  );
+  ipcMain.handle(
+    CHANNELS.browserStill,
+    guard("browserStill", (tab: unknown) => browser.still(TabKey.parse(tab))),
+  );
+  ipcMain.handle(
+    CHANNELS.browserRun,
+    guard("browserRun", (tab: unknown, command: unknown) =>
+      browser.run(TabKey.parse(tab), BrowserCommand.parse(command)),
+    ),
   );
 }
