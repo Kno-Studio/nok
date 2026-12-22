@@ -19,7 +19,11 @@ describe("Codex sub-agents", () => {
   it("follows each one past the end of the turn that started it", async () => {
     const { turn, subagents } = setUp();
     const main = await turn();
-    expect(main.at(-1)).toEqual({ type: "done", reason: "completed" });
+    expect(main.at(-1)).toEqual({
+      type: "done",
+      reason: "completed",
+      checkpoint: expect.any(String),
+    });
     expect(replies(main)).toEqual(["Both agents are spawned."]);
     expect(subagents.map((s) => s.title)).toEqual(["Touch file", "Notes total"]);
     const calls = main.flatMap((e) => (e.type === "tool_call" ? [e.toolCallId] : []));

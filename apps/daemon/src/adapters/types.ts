@@ -52,6 +52,8 @@ export interface TurnInput {
   images?: { path: string; mime: string }[];
   repos: RepoRef[];
   resumeSessionId?: string;
+  /** Leaves that session as it is and goes on from this checkpoint of it in a new one. */
+  branchAt?: string;
   model?: string;
   systemPrompt?: string;
   /** Defaults to supervised. Read again each turn, so a change applies from the next one. */

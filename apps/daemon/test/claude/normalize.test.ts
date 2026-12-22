@@ -18,7 +18,11 @@ describe("Claude normaliser on a recorded turn", () => {
 
   it("starts with the session and ends with done", () => {
     expect(events[0]).toMatchObject({ type: "session_started", provider: "claude" });
-    expect(events.at(-1)).toEqual({ type: "done", reason: "completed" });
+    expect(events.at(-1)).toEqual({
+      type: "done",
+      reason: "completed",
+      checkpoint: expect.any(String),
+    });
   });
 
   it("emits every tool call, in order, at the top level", () => {

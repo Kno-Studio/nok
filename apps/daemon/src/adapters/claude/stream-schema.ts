@@ -41,6 +41,7 @@ const OtherBlock = z.looseObject({ type: z.string() });
 
 export const AssistantMessage = z.looseObject({
   type: z.literal("assistant"),
+  uuid: z.string().optional(),
   parent_tool_use_id: ParentToolUseId,
   message: z.looseObject({
     id: z.string(),

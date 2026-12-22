@@ -136,6 +136,11 @@ export function createHandler({
       case "thread.send":
         threads.send(req.params.threadId, req.params.prompt, req.params.images);
         return { ok: true };
+      case "thread.rewind":
+        threads.rewind(req.params.threadId, req.params.messageId);
+        return { ok: true };
+      case "thread.fork":
+        return { threadId: threads.fork(req.params.threadId, req.params.messageId) };
       case "thread.interrupt":
         threads.interrupt(req.params.threadId);
         return { ok: true };

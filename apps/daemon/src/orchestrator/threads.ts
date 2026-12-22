@@ -9,7 +9,6 @@ import {
   type Commit,
   type GitIdentity,
   type PermissionMode,
-  type PlanStep,
   type RepoChanges,
   type Resume,
   type ThreadMode,
@@ -36,7 +35,7 @@ import { nokHome } from "../paths.ts";
 import type { OpenJob } from "../pty/terminals.ts";
 import { rpcError } from "../rpc-error.ts";
 import { type CommandEdits, createCommandEdits } from "./command-edits.ts";
-import { buildHandoff, type HandoffMessage, remember, withHandoff } from "./handoff.ts";
+import { buildHandoff, remember, withHandoff } from "./handoff.ts";
 import {
   gitEnv,
   PLAN_APPROVED,
@@ -44,6 +43,15 @@ import {
   type RuleStore,
   rememberCommand,
 } from "./permissions.ts";
+import {
+  findPoint,
+  markPoint,
+  moveTo,
+  type Rewindable,
+  resumeFrom,
+  rewind,
+  turnDone,
+} from "./rewind.ts";
 import { runSubthread } from "./subthreads.ts";
 
 type ResolvedBy = "user" | "stopped" | "ended";
@@ -53,16 +61,17 @@ interface PendingApproval {
   resolve: (decision: TurnDecision) => void;
 }
 
-interface Thread {
+interface Thread extends Rewindable {
   id: string;
   /** The thread whose agent started this one. Always a main thread, however deep it started. */
   parentId?: string;
+  /** The message in the main thread whose turn started it. */
+  startedBy?: string;
   /** Stops a sub-thread's agent; missing when only stopping its parent does. */
   stop?: () => void;
   spaceId?: string;
   status: ThreadStatus;
   turnStartedAt: number | null;
-  sessionId?: string;
   systemPrompt?: string;
   controller?: AbortController;
   /** Only for local threads: every change in a worktree is the thread's. */
@@ -76,13 +85,8 @@ interface Thread {
   edited: Set<string>;
   /** Serialises change reads so pushes arrive in order. */
   changesRun: Promise<unknown>;
-  resumeCwd?: string;
-  agent: AgentId;
-  /** Set after a switch: the next turn starts a new session, seeded with a handoff. */
-  handoffFrom?: AgentId;
-  parked?: { agent: AgentId; sessionId?: string; resumeCwd?: string };
-  messages: HandoffMessage[];
-  plan: PlanStep[] | null;
+  /** Every session it has used, so none is offered as one to pick up. */
+  sessions: Set<string>;
   schedule?: { at: number; prompt: string; timer: ReturnType<typeof setTimeout> };
 }
 
@@ -301,9 +305,11 @@ export function createThreadManager({
 
   function beginTurn(thread: Thread, prompt: string, images: string[] = []) {
     setStatus(thread, "running");
+    const messageId = `msg_${newId()}`;
+    markPoint(thread, messageId);
     publishEvent(thread, {
       type: "message",
-      messageId: `msg_${newId()}`,
+      messageId,
       role: "user",
       text: prompt,
       ...(images.length > 0 && { images }),
@@ -331,6 +337,7 @@ export function createThreadManager({
       thread.messages = remember(thread.messages, { role: "assistant", agent: thread.agent, text });
     }
     if (event.type === "plan") thread.plan = event.steps;
+    if (event.type === "done") turnDone(thread, event.checkpoint);
     publishEvent(thread, event);
     if (event.type === "file_edit") {
       await recordEdit(thread, event.path);
@@ -358,6 +365,7 @@ export function createThreadManager({
     const thread: Thread = {
       id: `th_${newId()}`,
       parentId: parent.id,
+      startedBy: parent.points.at(-1)?.messageId,
       stop: subagent.stop,
       spaceId,
       status: "idle",
@@ -372,6 +380,8 @@ export function createThreadManager({
       changesRun: Promise.resolve(),
       agent,
       messages: [],
+      points: [],
+      sessions: new Set(),
       plan: null,
     };
     threads.set(thread.id, thread);
@@ -429,6 +439,7 @@ export function createThreadManager({
         images: images.map(locateImage),
         repos: repos.map((r) => ({ name: r.name, path: r.path })),
         resumeSessionId: thread.sessionId,
+        branchAt: thread.branching ? thread.checkpoint : undefined,
         model: thread.model,
         systemPrompt: thread.systemPrompt,
         permission: thread.permission,
@@ -453,6 +464,7 @@ export function createThreadManager({
         type: "error",
         message: err instanceof Error ? err.message : String(err),
       });
+      turnDone(thread);
       publishEvent(thread, { type: "done", reason: "failed" });
     } finally {
       await endTurn(
@@ -488,20 +500,28 @@ export function createThreadManager({
     thread.agent = agent;
     if (from === null) return;
     if (thread.parked?.agent === agent) {
-      thread.sessionId = thread.parked.sessionId;
-      thread.resumeCwd = thread.parked.resumeCwd;
-      thread.parked = undefined;
-      thread.handoffFrom = undefined;
+      moveTo(thread, { ...thread.parked, messages: thread.messages, plan: thread.plan });
       return;
     }
-    thread.parked ??= { agent: from, sessionId: thread.sessionId, resumeCwd: thread.resumeCwd };
-    thread.sessionId = undefined;
-    thread.resumeCwd = undefined;
-    thread.handoffFrom = thread.messages.length > 0 ? thread.parked.agent : undefined;
+    const { sessionId, resumeCwd, checkpoint, branching, handoffFrom, messages, plan } = thread;
+    const parked = thread.parked ?? {
+      agent: from,
+      sessionId,
+      resumeCwd,
+      checkpoint,
+      branching,
+      handoffFrom,
+    };
+    const seeded = messages.length > 0 ? (parked.handoffFrom ?? parked.agent) : undefined;
+    moveTo(thread, { agent, messages, plan, handoffFrom: seeded });
+    thread.parked = parked;
   }
 
   function sessionStarted(thread: Thread, sessionId: string) {
     thread.sessionId = sessionId;
+    thread.sessions.add(sessionId);
+    thread.checkpoint = undefined;
+    thread.branching = undefined;
     thread.handoffFrom = undefined;
     thread.parked = undefined;
   }
@@ -544,9 +564,39 @@ export function createThreadManager({
     return thread;
   }
 
+  /** A copy of `from` as it was before the message. It works in the same folders. */
+  function copyThread(from: Thread, id: string, messageId: string, title: string): Thread {
+    const point = findPoint(from, messageId);
+    return {
+      ...resumeFrom(point, from.agent),
+      id,
+      spaceId: from.spaceId,
+      status: "idle",
+      turnStartedAt: null,
+      systemPrompt: from.systemPrompt,
+      pending: new Map(),
+      mode: from.mode,
+      permission: from.permission,
+      model: from.model,
+      title,
+      repos: from.repos,
+      edited: new Set(from.edited),
+      changesRun: Promise.resolve(),
+      points: from.points.slice(0, from.points.indexOf(point)),
+      sessions: new Set(),
+    };
+  }
+
   function replay(history: ThreadPush[]) {
     const open = new Map<string, Set<string>>();
     for (const push of history) {
+      if (push.kind === "thread_forked") {
+        const from = threads.get(push.fromId);
+        if (!from) continue;
+        threads.set(push.threadId, copyThread(from, push.threadId, push.messageId, push.title));
+        open.set(push.threadId, new Set());
+        continue;
+      }
       let thread = threads.get(push.threadId);
       if (!thread) {
         thread = {
@@ -563,6 +613,8 @@ export function createThreadManager({
           changesRun: Promise.resolve(),
           agent: "claude",
           messages: [],
+          points: [],
+          sessions: new Set(),
           plan: null,
         };
         threads.set(thread.id, thread);
@@ -571,6 +623,9 @@ export function createThreadManager({
       const ids = open.get(thread.id) as Set<string>;
       if (push.kind === "thread_parent") {
         thread.parentId = push.parentId;
+        thread.startedBy = threads.get(push.parentId)?.points.at(-1)?.messageId;
+      } else if (push.kind === "thread_rewound") {
+        rewind(thread, push.messageId);
       } else if (push.kind === "thread_space") {
         thread.spaceId = push.spaceId;
       } else if (push.kind === "thread_status") {
@@ -603,11 +658,14 @@ export function createThreadManager({
         sessionStarted(thread, push.event.sessionId);
       } else if (push.kind === "event" && push.event.type === "plan") {
         thread.plan = push.event.steps;
+      } else if (push.kind === "event" && push.event.type === "done") {
+        turnDone(thread, push.event.checkpoint);
       } else if (push.kind === "event" && push.event.type === "file_edit") {
         thread.edited.add(push.event.path);
         if (thread.parentId) threads.get(thread.parentId)?.edited.add(push.event.path);
       } else if (push.kind === "event" && push.event.type === "message") {
-        const { role, text } = push.event;
+        const { role, text, messageId } = push.event;
+        if (role === "user") markPoint(thread, messageId);
         if (!thread.title) thread.title = firstLine(text);
         thread.messages = remember(thread.messages, { role, agent: thread.agent, text });
       } else if (push.kind === "approval_requested") {
@@ -649,6 +707,7 @@ export function createThreadManager({
             by: "ended",
           });
         }
+        turnDone(thread);
         publishEvent(thread, { type: "error", message: RESTARTED_MESSAGE });
         publishEvent(thread, { type: "done", reason: "failed" });
         thread.turnStartedAt = null;
@@ -704,6 +763,8 @@ export function createThreadManager({
         // Only the agent that wrote a session can resume it.
         agent: resume?.agent ?? agent,
         messages: [],
+        points: [],
+        sessions: new Set(),
         plan: null,
       };
       threads.set(thread.id, thread);
@@ -718,7 +779,10 @@ export function createThreadManager({
     },
     hasSession: (sessionId: string): boolean =>
       [...threads.values()].some(
-        (t) => t.sessionId === sessionId || t.parked?.sessionId === sessionId,
+        (t) =>
+          t.sessionId === sessionId ||
+          t.parked?.sessionId === sessionId ||
+          t.sessions.has(sessionId),
       ),
     /** A new agent takes over on the next turn; the running turn, if any, finishes first. */
     setModel(threadId: string, model: string, agent?: AgentId): void {
@@ -737,6 +801,45 @@ export function createThreadManager({
       assertMain(thread);
       assertIdle(thread);
       void runInThread(thread, prompt, images);
+    },
+    /** Drops the message and all that came after it, sub-threads included. Files stay. */
+    rewind(threadId: string, messageId: string): void {
+      const thread = get(threadId);
+      assertMain(thread);
+      const { plan } = findPoint(thread, messageId);
+      const kept = new Set<string | undefined>();
+      for (const point of thread.points) {
+        if (point.messageId === messageId) break;
+        kept.add(point.messageId);
+      }
+      const dropped = childrenOf(thread).filter((t) => !kept.has(t.startedBy));
+      for (const t of [thread, ...dropped]) assertIdle(t);
+      clearSchedule(thread);
+      for (const { id } of dropped) {
+        threads.delete(id);
+        publish({ kind: "thread_deleted", threadId: id });
+      }
+      rewind(thread, messageId);
+      publish({ kind: "thread_rewound", threadId, messageId, plan });
+      setStatus(thread, "idle");
+    },
+    /** The original thread, even one still working, isn't touched. */
+    fork(threadId: string, messageId: string): string {
+      const from = get(threadId);
+      assertMain(from);
+      const title = `Fork: ${from.title.replace(/^Fork: /, "")}`;
+      const thread = copyThread(from, `th_${newId()}`, messageId, title);
+      threads.set(thread.id, thread);
+      publish({
+        kind: "thread_forked",
+        threadId: thread.id,
+        fromId: threadId,
+        messageId,
+        title,
+        plan: thread.plan,
+        at: now(),
+      });
+      return thread.id;
     },
     async changes(threadId: string): Promise<RepoChanges[]> {
       return readThreadChanges(get(threadId));

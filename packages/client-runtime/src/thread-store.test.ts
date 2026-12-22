@@ -345,3 +345,52 @@ describe("thread_agent", () => {
     expect(state.byId.t1?.tokens).toEqual({ input: 300, output: 15 });
   });
 });
+
+describe("rewinding and forking", () => {
+  const stamp = sequencer();
+  const event = (e: AgentEvent) => stamp({ kind: "event", threadId: "t1", event: e });
+  const said = (messageId: string, role: "user" | "assistant") =>
+    event({ type: "message", messageId, role, text: messageId });
+  const running = (turnStartedAt: number) =>
+    stamp({ kind: "thread_status", threadId: "t1", status: "running", turnStartedAt });
+  const plan = [{ text: "Read", status: "completed" as const }];
+  const before = [
+    running(10),
+    said("u1", "user"),
+    said("a1", "assistant"),
+    running(20),
+    said("u2", "user"),
+    event({ type: "plan", toolCallId: "p", steps: [{ text: "Later", status: "pending" }] }),
+    said("a2", "assistant"),
+  ].reduce((s, push) => applyPush(s, push, "t1"), emptyThreads);
+  const ids = (state: ThreadsState, id: string) => state.byId[id]?.items.map((it) => it.id);
+
+  it("notes when each message was sent", () => {
+    const sent = before.byId.t1?.items.flatMap((it) => (it.kind === "user" ? [it.at] : []));
+    expect(sent).toEqual([10, 20]);
+  });
+
+  it("drops the message and everything after it", () => {
+    const push = stamp({ kind: "thread_rewound", threadId: "t1", messageId: "u2", plan });
+    const state = applyPush(before, push, "t1");
+    expect(ids(state, "t1")).toEqual(["u1", "a1"]);
+    expect(state.byId.t1?.plan).toEqual(plan);
+  });
+
+  it("starts the fork with what came before, and leaves the original", () => {
+    const push = stamp({
+      kind: "thread_forked",
+      threadId: "t2",
+      fromId: "t1",
+      messageId: "u2",
+      title: "Fork: u1",
+      plan: null,
+      at: 30,
+    });
+    const state = applyPush(before, push, "t1");
+    expect(ids(state, "t2")).toEqual(["u1", "a1"]);
+    expect(state.byId.t2).toMatchObject({ title: "Fork: u1", status: "idle", plan: null });
+    expect(ids(state, "t1")).toEqual(ids(before, "t1"));
+    expect(state.order).toEqual(["t2", "t1"]);
+  });
+});

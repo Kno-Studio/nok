@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AgentId, ModelId, Resume } from "./agent.ts";
 import { Commit, RepoChanges, ThreadMode, ThreadRepo } from "./changes.ts";
 import { Seq, SpaceId, ThreadId } from "./common.ts";
-import { AgentEvent } from "./events.ts";
+import { AgentEvent, PlanStep } from "./events.ts";
 import { PermissionMode } from "./permissions.ts";
 import { Approval, ApprovalDecision, ThreadStatus } from "./thread.ts";
 
@@ -53,6 +53,25 @@ export const ThreadPush = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("thread_resumed"), seq: Seq, threadId: ThreadId, ...Resume.shape }),
   z.object({ kind: z.literal("thread_renamed"), seq: Seq, threadId: ThreadId, title: z.string() }),
+  /** Drops this message and everything after it. `plan` is the one from before it. */
+  z.object({
+    kind: z.literal("thread_rewound"),
+    seq: Seq,
+    threadId: ThreadId,
+    messageId: z.string(),
+    plan: z.array(PlanStep).nullable(),
+  }),
+  /** Sent first for a thread that starts as a copy of another, up to but without `messageId`. */
+  z.object({
+    kind: z.literal("thread_forked"),
+    seq: Seq,
+    threadId: ThreadId,
+    fromId: ThreadId,
+    messageId: z.string(),
+    title: z.string(),
+    plan: z.array(PlanStep).nullable(),
+    at: z.number(),
+  }),
   z.object({ kind: z.literal("thread_deleted"), seq: Seq, threadId: ThreadId }),
   z.object({
     kind: z.literal("thread_scheduled"),

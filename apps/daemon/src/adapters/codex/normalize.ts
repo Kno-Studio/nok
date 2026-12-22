@@ -231,7 +231,11 @@ export function createCodexNormalizer({ threadId, cwd }: { threadId: string; cwd
         return [
           ...background,
           ...(reason === "failed" && error ? errorEvents(error) : []),
-          { type: "done", reason },
+          {
+            type: "done",
+            reason,
+            ...(reason === "completed" && { checkpoint: done.data.turn.id }),
+          },
         ];
       }
       default:

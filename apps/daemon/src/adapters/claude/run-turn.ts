@@ -93,6 +93,7 @@ export function createClaudeAdapter({
     images = [],
     repos,
     resumeSessionId,
+    branchAt,
     model: turnModel,
     systemPrompt,
     signal,
@@ -152,6 +153,7 @@ export function createClaudeAdapter({
 
     const args = buildClaudeArgs({
       resumeSessionId,
+      branchAt,
       model: pickModel(turnModel, model),
       addDirs: others.map((r) => r.path),
       appendSystemPrompt: systemPrompt,

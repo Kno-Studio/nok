@@ -43,7 +43,11 @@ describe("Codex adapter", () => {
     );
 
     expect(events[0]).toEqual({ type: "session_started", provider: "codex", sessionId: THREAD });
-    expect(events.at(-1)).toEqual({ type: "done", reason: "completed" });
+    expect(events.at(-1)).toEqual({
+      type: "done",
+      reason: "completed",
+      checkpoint: expect.any(String),
+    });
     expect(asked.map((a) => [a.toolName, a.toolCallId])).toEqual([
       ["Bash", "call_ls"],
       ["ApplyPatch", "call_patch"],
@@ -67,12 +71,27 @@ describe("Codex adapter", () => {
     });
   });
 
+  it("branches off a thread at an earlier turn, as a new thread", async () => {
+    const fixture = codexFixture("turn-edit.jsonl").replace('"thread/start"', '"thread/fork"');
+    const spawn = replaySpawn(parseFixture(fixture));
+    const run = createCodexAdapter({ pool: createAppServerPool({ spawn }), killAfterMs: 50 });
+    const input = { prompt: "again", repos: REPOS, resumeSessionId: "old", branchAt: "turn-1" };
+    const events = await collect(run({ ...input, requestApproval: allowEdits }));
+    expect(events[0]).toMatchObject({ type: "session_started", sessionId: THREAD });
+    const fork = spawn.servers.flatMap((s) => s.sent).find((m) => m.method === "thread/fork");
+    expect(fork?.params).toMatchObject({ threadId: "old", lastTurnId: "turn-1" });
+  });
+
   it("keeps the thread loaded for a follow-up, and resumes it after a restart", async () => {
     const { run, sent, pool } = setUp("turn-edit.jsonl", "turn-followup.jsonl");
     await collect(run({ prompt: "one", repos: REPOS, requestApproval: allowEdits }));
     const followUp = await collect(run({ prompt: "two", repos: REPOS, resumeSessionId: THREAD }));
     expect(followUp.find((e) => e.type === "session_started")).toBeUndefined();
-    expect(followUp.at(-1)).toEqual({ type: "done", reason: "completed" });
+    expect(followUp.at(-1)).toEqual({
+      type: "done",
+      reason: "completed",
+      checkpoint: expect.any(String),
+    });
     expect(sent().filter((m) => m.method === "thread/resume")).toHaveLength(0);
     pool.close();
 

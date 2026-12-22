@@ -18,6 +18,7 @@ const ROOTS = [
   "v2/ThreadStartParams",
   "v2/ThreadStartResponse",
   "v2/ThreadResumeParams",
+  "v2/ThreadForkParams",
   "v2/ThreadListParams",
   "v2/TurnStartParams",
   "v2/TurnStartResponse",

@@ -8,7 +8,7 @@ import { createApprovalHandler } from "./approvals.ts";
 import { codexCopy } from "./copy.ts";
 import { trackCommands } from "./jobs.ts";
 import { createCodexNormalizer } from "./normalize.ts";
-import { threadParams, turnParams } from "./params.ts";
+import { forkParams, threadParams, turnParams } from "./params.ts";
 import type { TurnInterruptParams } from "./protocol/index.ts";
 import { ThreadStarted, TurnStarted } from "./schema.ts";
 import { createCodexSubagents } from "./subagents.ts";
@@ -37,10 +37,11 @@ export function createCodexAdapter({
 
   /** Starts or resumes the Codex thread in this app-server; MCP and memory go in here. */
   async function openThread(server: AppServer, input: TurnInput, repos: RepoRef[]) {
-    const known = input.resumeSessionId ? loaded.get(input.resumeSessionId) : undefined;
-    if (known?.server === server && input.resumeSessionId) {
+    const { resumeSessionId, branchAt } = input;
+    const known = resumeSessionId && !branchAt ? loaded.get(resumeSessionId) : undefined;
+    if (known?.server === server && resumeSessionId) {
       known.ctx.repos = repos;
-      return { threadId: input.resumeSessionId, fresh: false };
+      return { threadId: resumeSessionId, fresh: false };
     }
     const ctx: TurnContext = { repos };
     const registration = mcp?.host.register(ctx);
@@ -52,16 +53,18 @@ export function createCodexAdapter({
       permission: input.permission,
     });
     try {
-      const reply = input.resumeSessionId
-        ? await server.rpc.request("thread/resume", { ...params, threadId: input.resumeSessionId })
-        : await server.rpc.request("thread/start", params);
+      const reply = !resumeSessionId
+        ? await server.rpc.request("thread/start", params)
+        : branchAt
+          ? await server.rpc.request("thread/fork", forkParams(params, resumeSessionId, branchAt))
+          : await server.rpc.request("thread/resume", { ...params, threadId: resumeSessionId });
       const threadId = ThreadStarted.parse(reply).thread.id;
       loaded.set(threadId, { server, ctx });
       void server.exited.then(() => {
         registration?.unregister();
         if (loaded.get(threadId)?.server === server) loaded.delete(threadId);
       });
-      return { threadId, fresh: !input.resumeSessionId };
+      return { threadId, fresh: !resumeSessionId || Boolean(branchAt) };
     } catch (err) {
       registration?.unregister();
       throw err;

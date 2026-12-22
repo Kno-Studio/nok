@@ -90,10 +90,12 @@ export function createClaudeNormalizer() {
   const editing = new Map<string, string>();
   const finalText = new Map<string, string>();
   const planCalls = new Set<string>();
+  let lastReply: string | undefined;
 
   function fromAssistant(msg: AssistantMessage): AgentEvent[] {
     const events: AgentEvent[] = [];
     const parentToolUseId = msg.parent_tool_use_id ?? null;
+    if (parentToolUseId === null) lastReply = msg.uuid;
     for (const block of msg.message.content) {
       if (block.type === "tool_use" && "id" in block && block.name === "TodoWrite") {
         const todos = TodoWriteInput.safeParse(block.input);
@@ -171,9 +173,11 @@ export function createClaudeNormalizer() {
     if (msg.is_error && !interrupted) {
       events.push({ type: "error", message: msg.result ?? `Claude stopped: ${msg.subtype}.` });
     }
+    const reason = interrupted ? "interrupted" : msg.is_error ? "failed" : "completed";
     events.push({
       type: "done",
-      reason: interrupted ? "interrupted" : msg.is_error ? "failed" : "completed",
+      reason,
+      ...(reason === "completed" && lastReply && { checkpoint: lastReply }),
     });
     return events;
   }

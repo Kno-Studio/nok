@@ -16,7 +16,11 @@ describe("Claude adapter", () => {
     const events = await collect(run({ repos: REPOS, prompt: "fix the readme" }));
 
     expect(events[0]?.type).toBe("session_started");
-    expect(events.at(-1)).toEqual({ type: "done", reason: "completed" });
+    expect(events.at(-1)).toEqual({
+      type: "done",
+      reason: "completed",
+      checkpoint: expect.any(String),
+    });
     expect(spawn.calls[0]?.stdin).toBe("fix the readme");
     expect(spawn.calls[0]?.cwd).toBe("/repo");
     expect(spawn.calls[0]?.command).toBe("claude");

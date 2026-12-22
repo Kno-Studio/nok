@@ -15,6 +15,7 @@ export const CLAUDE_MODES: Record<PermissionMode, string> = {
 export interface ClaudeTurnArgs {
   permission?: PermissionMode;
   resumeSessionId?: string;
+  branchAt?: string;
   model?: string;
   addDirs?: string[];
   appendSystemPrompt?: string;
@@ -29,6 +30,7 @@ export interface ClaudeTurnArgs {
  */
 export function buildClaudeArgs({
   resumeSessionId,
+  branchAt,
   model,
   addDirs = [],
   appendSystemPrompt,
@@ -60,6 +62,7 @@ export function buildClaudeArgs({
     ...permissions,
     ...addDirs.flatMap((dir) => ["--add-dir", dir]),
     ...(resumeSessionId ? ["--resume", resumeSessionId] : []),
+    ...(resumeSessionId && branchAt ? ["--resume-session-at", branchAt, "--fork-session"] : []),
     ...(model ? ["--model", model] : []),
     ...(appendSystemPrompt ? ["--append-system-prompt", appendSystemPrompt] : []),
   ];

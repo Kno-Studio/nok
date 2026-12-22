@@ -35,6 +35,16 @@ export const threadMethods = {
     params: z.object({ threadId: ThreadId, ...Message }).refine(hasContent, EMPTY),
     result: Ok,
   },
+  /** Takes the thread back to before one of the user's messages. Files stay as they are. */
+  "thread.rewind": {
+    params: z.object({ threadId: ThreadId, messageId: z.string().min(1) }),
+    result: Ok,
+  },
+  /** Starts a thread that knows everything from before one of the user's messages. */
+  "thread.fork": {
+    params: z.object({ threadId: ThreadId, messageId: z.string().min(1) }),
+    result: z.object({ threadId: ThreadId }),
+  },
   "thread.interrupt": {
     params: z.object({ threadId: ThreadId }),
     result: Ok,

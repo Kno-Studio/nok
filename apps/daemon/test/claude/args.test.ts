@@ -16,6 +16,17 @@ describe("buildClaudeArgs", () => {
     expect(args.slice(-2)).toEqual(["--resume", "abc"]);
   });
 
+  it("branches off a session at a checkpoint", () => {
+    const args = buildClaudeArgs({ resumeSessionId: "abc", branchAt: "m1" });
+    expect(args.slice(-5)).toEqual([
+      "--resume",
+      "abc",
+      "--resume-session-at",
+      "m1",
+      "--fork-session",
+    ]);
+  });
+
   it("sends permission prompts to Nok's approve tool when it has an MCP config", () => {
     const args = buildClaudeArgs({ mcpConfigPath: "/x/mcp.json" }).join(" ");
     expect(args).toContain("--mcp-config /x/mcp.json");

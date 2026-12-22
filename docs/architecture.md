@@ -95,7 +95,7 @@ Clients talk only to the daemon; the daemon drives the official agent CLIs and f
 | Claude adapter | Runs Claude Code under the user’s own login, streams events | `claude -p --output-format stream-json` | Built |
 | Codex adapter | Talks to Codex’s official harness | `codex app-server` (JSON-RPC: threads, turns, items) | Built |
 | ACP adapter | Gemini CLI, OpenCode, Cursor CLI and others | Agent Client Protocol | V4 |
-| Orchestrator | Threads, turns, agent switching; append-only event log, projections for the UI | Plain functions over SQLite events | Built |
+| Orchestrator | Threads, turns, agent switching, rewinding and forking; append-only event log, projections for the UI | Plain functions over SQLite events | Built |
 | Prompt composer | Builds each thread’s context: a memory snapshot now, a skill index and workspace map later | `--append-system-prompt` (Claude), developer instructions (Codex), `--add-dir` for sibling repos | Built (memory) |
 | Context engine | Indexes repos: symbols, file tree, ranked repo map, text search; file watcher for incremental updates | `@vscode/ripgrep` now; `web-tree-sitter` and `@parcel/watcher` in V2 | Text search and file tree built; rest V2 |
 | Cross-repo linker | Links routes ↔ client calls, shared packages, env vars, DB schema ↔ models | Rules per framework (NestJS, Next.js, FastAPI first) | V4 |

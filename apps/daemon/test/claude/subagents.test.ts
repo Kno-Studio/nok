@@ -25,7 +25,11 @@ describe("Claude sub-agents", () => {
 
     const calls = main.flatMap((e) => (e.type === "tool_call" ? [e] : []));
     expect(calls.map((c) => c.toolCallId)).toEqual(subagents.map((s) => s.toolCallId));
-    expect(main.at(-1)).toEqual({ type: "done", reason: "completed" });
+    expect(main.at(-1)).toEqual({
+      type: "done",
+      reason: "completed",
+      checkpoint: expect.any(String),
+    });
   });
 
   it("shows a report handed back through Claude's own tool as the answer", () => {
