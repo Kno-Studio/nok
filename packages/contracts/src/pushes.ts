@@ -15,6 +15,8 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     status: ThreadStatus,
     turnStartedAt: z.number().nullable(),
     at: z.number().optional(),
+    /** How long the turn took, when this status ends one. */
+    workedMs: z.number().nonnegative().optional(),
   }),
   z.object({ kind: z.literal("thread_space"), seq: Seq, threadId: ThreadId, spaceId: SpaceId }),
   z.object({

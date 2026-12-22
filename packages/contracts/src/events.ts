@@ -50,10 +50,18 @@ const ApprovalRequest = z.object({
   input: z.unknown(),
 });
 
+export const LineCount = z.object({
+  additions: z.number().int().nonnegative(),
+  deletions: z.number().int().nonnegative(),
+});
+export type LineCount = z.infer<typeof LineCount>;
+
 const FileEdit = z.object({
   type: z.literal("file_edit"),
   toolCallId: z.string(),
   path: z.string().min(1),
+  /** Only for a shell command's edits; an edit tool's own input shows its lines. */
+  counts: LineCount.nullable().optional(),
 });
 
 const Usage = z.object({

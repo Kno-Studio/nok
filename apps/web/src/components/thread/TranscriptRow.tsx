@@ -41,6 +41,7 @@ export function TranscriptRow({ item, plan, repos, onAnswer }: TranscriptRowProp
         </div>
       );
     case "tools":
+      if (item.calls.length === 0) return null;
       return (
         <div className="flex flex-col">
           {item.calls.map((call) => (

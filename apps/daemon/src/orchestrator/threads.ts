@@ -127,7 +127,7 @@ export function createThreadManager({
 }: ThreadManagerOptions) {
   const threads = new Map<string, Thread>();
 
-  const setStatus = (thread: Thread, status: ThreadStatus) => {
+  const setStatus = (thread: Thread, status: ThreadStatus, workedMs?: number) => {
     thread.status = status;
     publish({
       kind: "thread_status",
@@ -135,6 +135,7 @@ export function createThreadManager({
       status,
       turnStartedAt: thread.turnStartedAt,
       at: now(),
+      ...(workedMs !== undefined && { workedMs }),
     });
   };
 
@@ -274,7 +275,8 @@ export function createThreadManager({
   async function runInThread(thread: Thread, prompt: string, images: string[] = []): Promise<void> {
     const controller = new AbortController();
     thread.controller = controller;
-    thread.turnStartedAt = now();
+    const startedAt = now();
+    thread.turnStartedAt = startedAt;
     // Trust can be taken back after a thread was given full access.
     if (thread.permission === "full_access" && !canFullAccess(thread.spaceId ?? "")) {
       thread.permission = "supervised";
@@ -300,9 +302,8 @@ export function createThreadManager({
     try {
       const space = thread.spaceId ? reposFor(thread.spaceId) : [];
       const repos = sessionRepoFirst(await prepareRepos(thread, space), thread.resumeCwd);
-      thread.commandEdits =
-        thread.mode === "local" ? createCommandEdits(repos.map((r) => r.path)) : undefined;
-      await thread.commandEdits?.begin();
+      thread.commandEdits = createCommandEdits(repos.map((r) => r.path));
+      await thread.commandEdits.begin();
       const { agent } = thread;
       const run = adapters[agent] ?? runTurn;
       if (!run) throw new Error(`${AGENT_NAMES[thread.agent]} isn't available in this daemon.`);
@@ -337,16 +338,19 @@ export function createThreadManager({
         // The limit notice already says why the turn stopped.
         if (limited && event.type === "error") continue;
         publishEvent(thread, event);
-        if (event.type === "file_edit") recordEdit(thread, event.path);
+        if (event.type === "file_edit") {
+          recordEdit(thread, event.path);
+          await thread.commandEdits?.edited(event.path);
+        }
         if (event.type === "tool_call") {
           thread.commandEdits?.toolStarted(event.toolCallId, event.name);
         }
         if (event.type === "tool_result") {
           const { toolCallId } = event;
           const changed = (await thread.commandEdits?.toolFinished(toolCallId)) ?? [];
-          for (const path of changed) {
-            if (thread.edited.has(path) || beingEditedElsewhere(thread, path)) continue;
-            publishEvent(thread, { type: "file_edit", toolCallId, path });
+          for (const { path, counts } of changed) {
+            if (beingEditedElsewhere(thread, path)) continue;
+            publishEvent(thread, { type: "file_edit", toolCallId, path, counts });
             recordEdit(thread, path);
           }
         }
@@ -362,10 +366,12 @@ export function createThreadManager({
       thread.commandEdits = undefined;
       denyAll(thread, "ended");
       thread.turnStartedAt = null;
+      const workedMs = Math.max(0, now() - startedAt);
       await refreshChanges(thread);
       setStatus(
         thread,
         limited && reason !== "interrupted" ? "paused" : reason === "failed" ? "failed" : "idle",
+        workedMs,
       );
     }
   }

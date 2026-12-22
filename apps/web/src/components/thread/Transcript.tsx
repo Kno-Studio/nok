@@ -5,10 +5,12 @@ import { ArrowDown } from "lucide-react";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RepoScope } from "@/lib/tool-summary";
 import { editsByTurn } from "@/lib/turn-edits";
+import { proposedPlan, workByTurn } from "@/lib/turn-work";
 import { turnsOf } from "@/lib/turns";
 import { EditedFiles } from "./EditedFiles";
 import { ThreadDial } from "./ThreadDial";
 import { TranscriptRow } from "./TranscriptRow";
+import { TurnWorkRow } from "./TurnWorkRow";
 
 interface TranscriptProps {
   items: TranscriptItem[];
@@ -17,6 +19,8 @@ interface TranscriptProps {
   /** Height of the composer floating over the bottom, which the end of the thread clears. */
   dockHeight: number;
   running: boolean;
+  /** When the current turn started; null when none is running. */
+  startedAt: number | null;
   onAnswer: (approvalId: string, decision: ApprovalDecision, always?: boolean) => void;
 }
 
@@ -29,6 +33,7 @@ export function Transcript({
   repos,
   dockHeight,
   running,
+  startedAt,
   onAnswer,
 }: TranscriptProps) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -36,6 +41,7 @@ export function Transcript({
   const seen = useRef(items);
   const [behind, setBehind] = useState(false);
   const turns = useMemo(() => turnsOf(items), [items]);
+  const work = useMemo(() => workByTurn(items), [items]);
   const edits = useMemo(() => editsByTurn(items, running), [items, running]);
 
   // Follow new output while the reader is at the bottom; leave them alone if they scrolled up.
@@ -86,9 +92,16 @@ export function Transcript({
             // (approvals leave from the end), so keys stay stable.
             const key = `${index}-${item.id}`;
             const files = edits.get(index);
+            const turn = work.get(index);
+            // A turn's steps are in its work row, so only a proposed plan shows where it came.
+            const shown =
+              item.kind === "tools" && work.size > 0
+                ? { ...item, calls: item.calls.filter(proposedPlan) }
+                : item;
             return (
               <Fragment key={key}>
-                <TranscriptRow item={item} plan={plan} repos={repos} onAnswer={onAnswer} />
+                <TranscriptRow item={shown} plan={plan} repos={repos} onAnswer={onAnswer} />
+                {turn && <TurnWorkRow work={turn} startedAt={startedAt} repos={repos} />}
                 {files && <EditedFiles files={files} repos={repos} />}
               </Fragment>
             );

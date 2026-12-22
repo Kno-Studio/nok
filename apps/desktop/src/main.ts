@@ -13,6 +13,11 @@ import { loginShellPath, mergePath } from "./shell-path.ts";
 import { createWindow, saveWindow, windowStatePath } from "./window.ts";
 
 const devUrl = process.env.NOK_DEV_URL;
+// `pnpm dev` already runs a daemon; a second one on the same data would clash with it.
+const sharedDaemon =
+  !app.isPackaged && process.env.NOK_DEV_DAEMON_URL
+    ? { url: process.env.NOK_DEV_DAEMON_URL, token: process.env.NOK_TOKEN ?? "" }
+    : undefined;
 const paths = bundlePaths(dirname(fileURLToPath(import.meta.url)));
 const log = createLogger({ name: "desktop.log" });
 let daemon: RunningDaemon | undefined;
@@ -37,10 +42,7 @@ function openWindow(info: { url: string; token: string }) {
   log.info("window opened", { dev: Boolean(devUrl), daemonPort: new URL(info.url).port });
 }
 
-async function start() {
-  if (app.isPackaged && process.platform !== "win32") {
-    process.env.PATH = mergePath(loginShellPath(), process.env.PATH);
-  }
+async function startOwnDaemon() {
   const token = randomBytes(24).toString("hex");
   daemon = await startDaemon({
     port: 0,
@@ -52,7 +54,14 @@ async function start() {
     log: createLogger({ name: "daemon.log" }),
   });
   if (!devUrl) serveWeb(paths.web, daemon.port);
-  const info = { url: daemon.url, token };
+  return { url: daemon.url, token };
+}
+
+async function start() {
+  if (app.isPackaged && process.platform !== "win32") {
+    process.env.PATH = mergePath(loginShellPath(), process.env.PATH);
+  }
+  const info = sharedDaemon ?? (await startOwnDaemon());
   registerIpc({
     info: {
       daemon: info,

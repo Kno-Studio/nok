@@ -4,6 +4,7 @@ import type {
   Approval,
   Commit,
   LimitWindow,
+  LineCount,
   PermissionMode,
   PlanStep,
   RepoChanges,
@@ -28,10 +29,13 @@ export interface ToolCallView {
   input: unknown;
   parentToolUseId: string | null;
   result?: ToolResultView;
+  /** Files it changed, as the daemon saw them; counts come only with a command's. */
+  edits?: { path: string; counts: LineCount | null }[];
 }
 
 export type TranscriptItem =
-  | { kind: "user"; id: string; text: string; images: string[] }
+  /** `workedMs` is how long the turn it started took, once that has ended. */
+  | { kind: "user"; id: string; text: string; images: string[]; workedMs?: number }
   | { kind: "assistant"; id: string; text: string; streaming: boolean }
   | { kind: "tools"; id: string; calls: ToolCallView[] }
   | { kind: "approval"; id: string; approval: Approval }
@@ -196,6 +200,25 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
         ),
       };
     }
+    case "file_edit": {
+      const edit = { path: event.path, counts: event.counts ?? null };
+      const at = items.findLastIndex(
+        (it) => it.kind === "tools" && it.calls.some((c) => c.id === event.toolCallId),
+      );
+      return {
+        ...thread,
+        items: items.map((it, i) =>
+          i === at && it.kind === "tools"
+            ? {
+                ...it,
+                calls: it.calls.map((c) =>
+                  c.id === event.toolCallId ? { ...c, edits: [...(c.edits ?? []), edit] } : c,
+                ),
+              }
+            : it,
+        ),
+      };
+    }
     case "plan":
       return {
         ...thread,
@@ -244,6 +267,11 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
     default:
       return thread;
   }
+}
+
+function withWorked(items: TranscriptItem[], workedMs: number): TranscriptItem[] {
+  const at = items.findLastIndex((it) => it.kind === "user");
+  return items.map((it, i) => (i === at && it.kind === "user" ? { ...it, workedMs } : it));
 }
 
 function applyToThread(
@@ -305,6 +333,7 @@ function applyToThread(
         status: msg.status,
         turnStartedAt: msg.turnStartedAt,
         statusAt: msg.at ?? thread.statusAt,
+        items: msg.workedMs === undefined ? thread.items : withWorked(thread.items, msg.workedMs),
         unread:
           (msg.status === "idle" || msg.status === "failed" || msg.status === "paused") &&
           msg.threadId !== activeThreadId,

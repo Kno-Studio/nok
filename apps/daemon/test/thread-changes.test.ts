@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentEvent, ThreadPush, UnsequencedPush } from "@nok/contracts";
 import { describe, expect, it, vi } from "vitest";
@@ -63,6 +63,7 @@ describe("local mode", () => {
     expect(commits).toEqual([{ repo: "api", sha: sh(repo, "rev-parse", "--short", "HEAD") }]);
     expect(sh(repo, "show", "--name-only", "--format=", "HEAD")).toBe("a.ts");
     expect(sh(repo, "status", "--porcelain")).toBe("M mine.ts");
+    expect(last("thread_status").workedMs).toBeGreaterThanOrEqual(0);
     expect(last("thread_committed")).toMatchObject({ commits });
   });
 
@@ -99,6 +100,58 @@ describe("local mode", () => {
     expect(edits.sort()).toEqual([join(repo, "a.ts"), join(repo, "new.ts")]);
   });
 
+  it("counts the lines each command changed, and only those", async () => {
+    const repo = gitRepo({ "a.ts": "1\n", "b.ts": "1\n" });
+    const a = join(repo, "a.ts");
+    writeFileSync(join(repo, "b.ts"), "1\nmine\n");
+    const steps: RunTurn = async function* () {
+      const call = (id: string, name: string): AgentEvent => ({
+        type: "tool_call",
+        toolCallId: id,
+        name,
+        input: {},
+        parentToolUseId: null,
+      });
+      const done = (id: string): AgentEvent => ({
+        type: "tool_result",
+        toolCallId: id,
+        output: "",
+        isError: false,
+        denied: false,
+      });
+      yield call("c1", "Bash");
+      writeFileSync(a, "1\n2\n3\n");
+      yield done("c1");
+      yield call("e1", "Edit");
+      writeFileSync(a, "1\n2\n3\n4\n");
+      yield done("e1");
+      yield { type: "file_edit", toolCallId: "e1", path: a };
+      yield call("c2", "Bash");
+      writeFileSync(join(repo, "b.ts"), "1\nours\n");
+      writeFileSync(join(repo, "logo.png"), Buffer.from([0, 1, 2]));
+      yield done("c2");
+      yield call("c3", "Bash");
+      writeFileSync(a, "1\n3\n4\n");
+      yield done("c3");
+      yield { type: "done", reason: "completed" };
+    };
+    const { threads, published, settled } = setup(steps, repo);
+    threads.start("go", "sp_1");
+    await settled();
+    const edits = published.flatMap((p) =>
+      p.kind === "event" && p.event.type === "file_edit"
+        ? [[p.event.toolCallId, p.event.path.slice(repo.length + 1), p.event.counts]]
+        : [],
+    );
+    expect(edits).toEqual([
+      ["c1", "a.ts", { additions: 2, deletions: 0 }],
+      ["e1", "a.ts", undefined],
+      ["c2", "b.ts", { additions: 1, deletions: 1 }],
+      ["c2", "logo.png", null],
+      ["c3", "a.ts", { additions: 0, deletions: 1 }],
+    ]);
+  });
+
   it("refuses to commit when the thread changed nothing, and has no discard", async () => {
     const repo = gitRepo({ "a.ts": "1\n" });
     writeFileSync(join(repo, "a.ts"), "mine\n");
@@ -131,6 +184,22 @@ describe("worktree mode", () => {
     await threads.commit(id, "fix: login");
     expect(sh(repo, "log", "-1", "--format=%s", "nok/fix-login-id1")).toBe("fix: login");
     expect(sh(repo, "log", "-1", "--format=%s", "main")).toBe("init");
+  });
+
+  it("reports files a command changed there", async () => {
+    const repo = gitRepo({ "a.ts": "1\n" });
+    const command: RunTurn = async function* ({ repos }) {
+      const input = { command: "rm a.ts" };
+      yield { type: "tool_call", toolCallId: "c1", name: "Bash", input, parentToolUseId: null };
+      rmSync(join(repos[0]?.path as string, "a.ts"));
+      yield { type: "tool_result", toolCallId: "c1", output: "", isError: false, denied: false };
+      yield { type: "done", reason: "completed" };
+    };
+    const { threads, published, settled } = setup(command, repo);
+    threads.start("Remove a", "sp_1", "worktree");
+    await settled();
+    const edit = published.find((p) => p.kind === "event" && p.event.type === "file_edit");
+    expect(edit).toMatchObject({ event: { counts: { additions: 0, deletions: 1 } } });
   });
 
   it("discard resets the worktree", async () => {

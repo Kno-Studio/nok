@@ -13,7 +13,10 @@ export function editsByTurn(items: TranscriptItem[], running: boolean): Map<numb
     if (item.kind === "user") finish(index - 1);
     if (item.kind !== "tools") return;
     for (const call of item.calls) {
-      for (const file of editedFiles(call.name, call.input, call.result)) {
+      // An edit tool's input shows its lines; for a command, the daemon reports what changed.
+      const edited =
+        call.name === "Bash" ? (call.edits ?? []) : editedFiles(call.name, call.input, call.result);
+      for (const file of edited) {
         files.set(file.path, add(files.get(file.path), file));
       }
     }

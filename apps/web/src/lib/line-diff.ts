@@ -1,3 +1,5 @@
+import type { LineCount } from "@nok/contracts";
+
 export type DiffLine = [sign: "+" | "-" | " ", line: string];
 
 /** Past this many comparisons, the changed part is shown as removed, then added. */
@@ -53,11 +55,6 @@ function changed(a: string[], b: string[]): DiffLine[] {
     }
   }
   return out;
-}
-
-export interface LineCount {
-  additions: number;
-  deletions: number;
 }
 
 export const countLines = (lines: DiffLine[]): LineCount => ({

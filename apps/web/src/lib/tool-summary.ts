@@ -1,4 +1,5 @@
-import { countLines, type DiffLine, type LineCount, lineDiff } from "./line-diff";
+import type { LineCount } from "@nok/contracts";
+import { countLines, type DiffLine, lineDiff } from "./line-diff";
 
 export type ToolKind = "read" | "edit" | "run" | "search" | "web" | "agent" | "plan" | "other";
 
