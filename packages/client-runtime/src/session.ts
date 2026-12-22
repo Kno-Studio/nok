@@ -10,6 +10,7 @@ import type {
   RepoRules,
   Resume,
   RpcInput,
+  RpcResult,
   Space,
   TerminalPush,
   ThreadMode,
@@ -68,6 +69,8 @@ export interface Session {
   createSpace(params: RpcInput<"space.create">): Promise<Space>;
   updateSpace(params: RpcInput<"space.update">): Promise<Space>;
   removeSpace(spaceId: string): void;
+  /** Opens a folder as a project in the active profile and makes it the active one. */
+  openProject(path: string): Promise<RpcResult<"project.open">>;
   inspectRepo(path: string): Promise<RepoInfo>;
   suggestRepos(): Promise<RepoInfo[]>;
   openThread(threadId: string | null): void;
@@ -133,6 +136,9 @@ export function activeSpace(state: SessionState): Space | null {
   return spaces.find((s) => s.id === state.activeSpaceId) ?? spaces[0] ?? null;
 }
 
+/** Worktrees need git in every folder. */
+export const hasGit = (space: Space) => space.repos.every((r) => r.git);
+
 /** Full access only where every repo is trusted; elsewhere new threads start supervised. */
 export function newThreadPermission(state: SessionState): PermissionMode {
   const mode = state.newThreadPermission;
@@ -149,7 +155,7 @@ const storedPermission = (value: string | null): PermissionMode =>
 
 export function newThreadMode(state: SessionState): ThreadMode {
   const space = activeSpace(state);
-  return space ? (state.newThreadModes[space.id] ?? "local") : "local";
+  return space && hasGit(space) ? (state.newThreadModes[space.id] ?? "local") : "local";
 }
 
 export function createSession({
@@ -343,6 +349,11 @@ export function createSession({
       }).then((space) => {
         selectSpace(space.id);
         return space;
+      }),
+    openProject: (path) =>
+      request("project.open", { path, profileId: activeProfile(state)?.id }).then((opened) => {
+        selectSpace(opened.space.id);
+        return opened;
       }),
     updateSpace: (params) => request("space.update", params),
     removeSpace: (spaceId) => run(request("space.remove", { spaceId })),

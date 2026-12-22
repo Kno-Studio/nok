@@ -20,6 +20,8 @@ const exists = (path: string) =>
   );
 
 export async function addWorktree(repo: string, dir: string, branch: string): Promise<void> {
+  const inGit = await git(repo, ["rev-parse", "--git-dir"]).catch(() => "");
+  if (!inGit) throw new Error(`${repo} isn’t a git repo, so a worktree can’t start from it.`);
   const head = await git(repo, ["rev-parse", "-q", "--verify", "HEAD"]).catch(() => "");
   if (!head.trim())
     throw new Error(`${repo} has no commits yet, so a worktree can’t start from it.`);

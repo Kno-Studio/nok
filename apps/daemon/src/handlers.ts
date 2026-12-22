@@ -17,7 +17,8 @@ import type { ProfileStore } from "./profiles/store.ts";
 import type { Terminals } from "./pty/terminals.ts";
 import { rpcError, unhandled } from "./rpc-error.ts";
 import { listRepoFiles } from "./spaces/files.ts";
-import { inspectRepo } from "./spaces/git.ts";
+import { listFolders } from "./spaces/folders.ts";
+import { initRepo, inspectFolder } from "./spaces/git.ts";
 import type { SpaceStore } from "./spaces/store.ts";
 import { DAEMON_VERSION } from "./version.ts";
 import { createWorkbench } from "./workbench.ts";
@@ -205,6 +206,21 @@ export function createHandler({
         await spacesChanged();
         return space;
       }
+      case "project.open": {
+        knownProfile(req.params.profileId);
+        const first = spaces.isEmpty();
+        const opened = await spaces.open(req.params.path, req.params.profileId);
+        if (first) threads.adopt(opened.space.id);
+        await spacesChanged();
+        return opened;
+      }
+      case "folder.list":
+        return listFolders(req.params.path);
+      case "repo.init":
+        knownRepo(req.params.path);
+        await initRepo(req.params.path);
+        await spacesChanged();
+        return { ok: true };
       case "space.update": {
         const { spaceId, ...changes } = req.params;
         knownProfile(changes.profileId);
@@ -219,7 +235,7 @@ export function createHandler({
       case "repos.suggest":
         return { repos: await suggestRepos() };
       case "repo.inspect":
-        return inspectRepo(req.params.path);
+        return inspectFolder(req.params.path);
       case "attachment.add":
         return { id: await attachments.add(req.params.mime, req.params.base64) };
       case "attachment.read":

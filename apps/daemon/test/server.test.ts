@@ -19,7 +19,12 @@ let server: DaemonServer;
 beforeEach(async () => {
   const hub = createHub();
   const log = createPushLog();
-  const repo = (path: string) => ({ path, name: path.split("/").pop() ?? path, branch: "main" });
+  const repo = (path: string) => ({
+    path,
+    name: path.split("/").pop() ?? path,
+    branch: "main",
+    git: true,
+  });
   const db = openDb(":memory:");
   const profiles = createProfileStore(db, { home: "/home/nok" });
   const spaces = createSpaceStore(db, {

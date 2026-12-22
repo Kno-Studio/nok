@@ -23,6 +23,7 @@ describe("suggestRepos", () => {
     session(projects, "old", "/dev/old", 300);
     session(projects, "new", "/dev/new", 10);
     session(projects, "dupe", "/dev/new/src", 20);
+    session(projects, "plain", "/dev/plain", 15);
     session(projects, "gone", "/dev/gone", 30);
     session(projects, "temp", "/private/var/folders/x/T/fixture", 5);
     const repos = await suggestRepos({
@@ -30,7 +31,12 @@ describe("suggestRepos", () => {
       inspect: async (path) => {
         if (path === "/dev/gone") throw new Error("not a repo");
         const top = path.replace(/\/src$/, "");
-        return { path: top, name: top.split("/").pop() ?? top, branch: "main" };
+        return {
+          path: top,
+          name: top.split("/").pop() ?? top,
+          branch: "main",
+          git: top !== "/dev/plain",
+        };
       },
     });
     expect(repos.map((r) => r.path)).toEqual(["/dev/new", "/dev/old"]);

@@ -2,7 +2,7 @@ import { open, readdir, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentSession, RepoInfo } from "@nok/contracts";
-import { inspectRepo } from "./git.ts";
+import { inspectFolder } from "./git.ts";
 
 const HEAD_BYTES = 64 * 1024;
 const CWD = /"cwd":"((?:[^"\\]|\\.)*)"/;
@@ -69,7 +69,7 @@ export async function suggestRepos({
   projectsDir = join(homedir(), ".claude", "projects"),
   otherSessions = async () => [],
   limit = 12,
-  inspect = inspectRepo,
+  inspect = inspectFolder,
 }: SuggestOptions = {}): Promise<RepoInfo[]> {
   const [claude, others] = await Promise.all([
     claudeFolders(projectsDir, limit),
@@ -82,7 +82,7 @@ export async function suggestRepos({
     if (repos.size >= limit) break;
     if (isTemp(cwd)) continue;
     const repo = await inspect(cwd).catch(() => undefined);
-    if (repo && !isTemp(repo.path) && !repos.has(repo.path)) repos.set(repo.path, repo);
+    if (repo?.git && !isTemp(repo.path) && !repos.has(repo.path)) repos.set(repo.path, repo);
   }
   return [...repos.values()];
 }

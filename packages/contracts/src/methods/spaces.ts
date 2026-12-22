@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Ok, SpaceId, ThreadId } from "../common.ts";
 import { ProfileId } from "../profiles.ts";
-import { RepoInfo, RepoPaths, Space, SpaceName } from "../spaces.ts";
+import { FolderList, RepoInfo, RepoPaths, Space, SpaceName } from "../spaces.ts";
 import { RepoFile } from "../thread.ts";
 
 export const spaceMethods = {
@@ -30,6 +30,24 @@ export const spaceMethods = {
   /** Hides the space and its threads. Never touches the repos on disk. */
   "space.remove": {
     params: z.object({ spaceId: SpaceId }),
+    result: Ok,
+  },
+  /**
+   * Opens a folder as a project: a space with that one folder. Goes to the project that already
+   * has it, if there is one. `wholeRepo` is true when the folder was inside a repo.
+   */
+  "project.open": {
+    params: z.object({ path: z.string().trim().min(1), profileId: ProfileId.optional() }),
+    result: z.object({ space: Space, wholeRepo: z.boolean() }),
+  },
+  /** The folders inside `path`, or inside the home folder. */
+  "folder.list": {
+    params: z.object({ path: z.string().trim().min(1).optional() }),
+    result: FolderList,
+  },
+  /** Runs `git init` in a project's folder. */
+  "repo.init": {
+    params: z.object({ path: z.string().min(1) }),
     result: Ok,
   },
   "repos.suggest": {

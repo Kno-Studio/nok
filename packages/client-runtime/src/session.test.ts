@@ -13,7 +13,7 @@ const space = (id: string, profileId = "pr_personal", trusted = false): Space =>
   id,
   name: id,
   profileId,
-  repos: [{ path: `/r/${id}`, name: id, branch: "main", trusted }],
+  repos: [{ path: `/r/${id}`, name: id, branch: "main", git: true, trusted }],
 });
 
 const profile = (id: string, agent: "claude" | "codex" = "claude") => ({
@@ -97,6 +97,20 @@ describe("createSession", () => {
     session.selectSpace("a");
     session.setNewThreadMode("worktree");
     expect(storage.map.get("nok.threadMode.a")).toBe("worktree");
+  });
+
+  it("starts threads locally where a folder has no git", async () => {
+    const plain = space("a");
+    const storage = memoryStorage({ "nok.threadMode.a": "worktree" });
+    const daemon = fakeDaemon({
+      "spaces.list": {
+        spaces: [{ ...plain, repos: plain.repos.map((r) => ({ ...r, git: false })) }],
+      },
+    });
+    const session = createSession({ url: "ws://x", storage, connect: daemon.connect });
+    daemon.open();
+    await flush();
+    expect(newThreadMode(session.getState())).toBe("local");
   });
 
   it("starts a thread in the active space with the chosen model and opens it", async () => {

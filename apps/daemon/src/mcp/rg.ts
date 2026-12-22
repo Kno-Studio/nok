@@ -20,7 +20,11 @@ export function runRg(
   { cwd, maxLines, timeoutMs = 10_000 }: { cwd: string; maxLines: number; timeoutMs?: number },
 ): Promise<RgResult> {
   return new Promise((resolve) => {
-    const child = spawn(binary, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    // A plain folder's .gitignore counts too, or node_modules would fill the list.
+    const child = spawn(binary, ["--no-require-git", ...args], {
+      cwd,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     const lines: string[] = [];
     let truncated = false;
     let stderr = "";
