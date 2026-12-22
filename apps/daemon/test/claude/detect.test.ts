@@ -33,6 +33,7 @@ describe("detectClaude", () => {
       signedIn: true,
       message: null,
       fix: null,
+      update: null,
       models: [SONNET],
       plan: "Claude Max",
     });
@@ -45,6 +46,21 @@ describe("detectClaude", () => {
       async () => [],
     );
     expect(status.models).toEqual(DEFAULT_ONLY);
+  });
+
+  it("says when a newer release is out, with the command that installs it", async () => {
+    const check = (latest: string) =>
+      detectClaude(
+        exec({ "--version": "2.1.347", "auth status --json": '{"loggedIn":true}' }),
+        "claude",
+        async () => [SONNET],
+        async () => latest,
+      );
+    expect((await check("2.1.356")).update).toEqual({
+      version: "2.1.356",
+      command: claudeFix.update,
+    });
+    expect((await check("2.1.347")).update).toBeNull();
   });
 
   it("reports signed out with the fix", async () => {
@@ -66,6 +82,7 @@ describe("detectClaude", () => {
       signedIn: false,
       message: claudeCopy.notInstalled,
       fix: claudeFix.install,
+      update: null,
       models: DEFAULT_ONLY,
       plan: null,
     });

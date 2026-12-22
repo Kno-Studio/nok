@@ -21,6 +21,8 @@ export const AgentStatus = z.object({
   message: z.string().nullable(),
   /** The one command that fixes `message`, to copy into a terminal. */
   fix: z.string().nullable(),
+  /** A newer release of the CLI, and the command that installs it. New models often need one. */
+  update: z.object({ version: z.string(), command: z.string() }).nullable(),
   models: z.array(AgentModel),
   plan: z.string().nullable(),
 });

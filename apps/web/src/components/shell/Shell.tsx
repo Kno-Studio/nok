@@ -4,6 +4,7 @@ import { SetupScreen } from "@/components/setup/SetupScreen";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { Workbench } from "@/components/workbench/Workbench";
 import { useAttention } from "@/hooks/useAttention";
+import { useFreshAgents } from "@/hooks/useFreshAgents";
 import { useRevealChanges } from "@/hooks/useRevealChanges";
 import { useSystemNotifications } from "@/hooks/useSystemNotifications";
 import { useTheme } from "@/hooks/useTheme";
@@ -32,6 +33,7 @@ export function Shell() {
   );
   useTheme();
   useAttention(waiting);
+  useFreshAgents();
   useThreadToasts();
   useSystemNotifications();
   useRevealChanges(thread);

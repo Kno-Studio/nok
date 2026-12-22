@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import type { AgentModel, AgentStatus } from "@nok/contracts";
 import { z } from "zod";
+import { isNewer } from "../../agents/updates.ts";
 import { claudeCopy, claudeFix } from "./copy.ts";
 import { DEFAULT_ONLY } from "./models.ts";
 
@@ -30,7 +31,8 @@ const defaultExec: ExecText = (command, args) =>
 export async function detectClaude(
   exec: ExecText = defaultExec,
   command = "claude",
-  listModels: () => Promise<AgentModel[]> = async () => [],
+  listModels: (version: string) => Promise<AgentModel[]> = async () => [],
+  latest: () => Promise<string | null> = async () => null,
 ): Promise<AgentStatus> {
   let version: string;
   try {
@@ -42,6 +44,7 @@ export async function detectClaude(
       signedIn: false,
       message: claudeCopy.notInstalled,
       fix: claudeFix.install,
+      update: null,
       models: DEFAULT_ONLY,
       plan: null,
     };
@@ -58,13 +61,15 @@ export async function detectClaude(
   } catch {
     signedIn = false;
   }
-  const models = signedIn ? await listModels() : [];
+  const [models, newest] = await Promise.all([signedIn ? listModels(version) : [], latest()]);
   return {
     installed: true,
     version,
     signedIn,
     message: signedIn ? null : claudeCopy.notSignedIn,
     fix: signedIn ? null : claudeFix.signIn,
+    update:
+      newest && isNewer(newest, version) ? { version: newest, command: claudeFix.update } : null,
     models: models.length > 0 ? models : DEFAULT_ONLY,
     plan,
   };

@@ -58,6 +58,12 @@ function AgentSetting({ name, status }: { name: string; status: AgentStatus | nu
       }
     >
       {status?.fix && <CopyCommand command={status.fix} />}
+      {!status?.fix && status?.update && (
+        <span className="flex min-w-0 items-center gap-2 text-sm text-fg-3">
+          {status.update.version} is out
+          <CopyCommand command={status.update.command} />
+        </span>
+      )}
     </SettingRow>
   );
 }

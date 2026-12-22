@@ -14,4 +14,5 @@ export const claudeCopy = {
 export const claudeFix = {
   install: "npm install -g @anthropic-ai/claude-code",
   signIn: "claude auth login",
+  update: "claude update",
 } as const;

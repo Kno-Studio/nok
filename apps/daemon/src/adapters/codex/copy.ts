@@ -14,4 +14,5 @@ export const codexCopy = {
 export const codexFix = {
   install: "npm install -g @openai/codex",
   signIn: "codex login",
+  update: "codex update",
 } as const;
