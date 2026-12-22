@@ -1,5 +1,6 @@
 import { Button } from "@nok/ui/components/button";
 import { EmptyState } from "@nok/ui/components/empty-state";
+import { Loading, SkeletonLines } from "@nok/ui/components/skeleton";
 import { useEffect, useState } from "react";
 import { useNok } from "@/state/session";
 import { useTerminals } from "@/state/terminals";
@@ -35,7 +36,13 @@ export function TerminalView({ scope, terminalId }: { scope: Scope; terminalId: 
       </EmptyState>
     );
   }
-  if (!terminal) return null;
+  if (!terminal) {
+    return (
+      <Loading label="Starting a shell" className="px-4 pt-3">
+        <SkeletonLines lines={2} />
+      </Loading>
+    );
+  }
   return (
     <div className="flex h-full min-h-0 flex-col">
       <JobBar terminal={terminal} />

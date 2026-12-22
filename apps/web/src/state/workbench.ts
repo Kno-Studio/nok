@@ -1,4 +1,4 @@
-import { activeSpace } from "@nok/client-runtime";
+import { activeSpace, desktopBridge } from "@nok/client-runtime";
 import type { TerminalInfo } from "@nok/contracts";
 import { toast } from "@nok/ui/components/sonner";
 import { ancestors } from "@/lib/file-tree";
@@ -9,6 +9,8 @@ import {
   DEFAULT_TABS,
   type FileTarget,
   keepFile,
+  movedPage,
+  openBrowser,
   openFile,
   openTab,
   replaceTerminal,
@@ -44,7 +46,8 @@ const workbench = createStore<WorkbenchState>({
   folders: readJson(FOLDERS_KEY, {}),
 });
 
-const keyOf = ({ spaceId, threadId }: Scope) => threadId ?? `space:${spaceId}`;
+/** Names a scope, for its tabs and for its page in the desktop app's browser. */
+export const scopeKey = ({ spaceId, threadId }: Scope) => threadId ?? `space:${spaceId}`;
 
 function currentScope(): Scope | null {
   const state = getSession().getState();
@@ -53,8 +56,9 @@ function currentScope(): Scope | null {
   return spaceId ? { spaceId, threadId: thread?.id ?? null } : null;
 }
 
-function change(scope: Scope, edit: (set: TabSet) => TabSet) {
-  const key = keyOf(scope);
+const change = (scope: Scope, edit: (set: TabSet) => TabSet) => changeKey(scopeKey(scope), edit);
+
+function changeKey(key: string, edit: (set: TabSet) => TabSet) {
   const before = workbench.get().tabs[key] ?? DEFAULT_TABS;
   const after = edit(before);
   if (after === before) return;
@@ -72,7 +76,7 @@ function reveal(edit: (set: TabSet) => TabSet) {
 }
 
 const activeTab = (scope: Scope) => {
-  const set = workbench.get().tabs[keyOf(scope)] ?? DEFAULT_TABS;
+  const set = workbench.get().tabs[scopeKey(scope)] ?? DEFAULT_TABS;
   return set.tabs.find((t) => tabId(t) === set.active);
 };
 
@@ -104,8 +108,26 @@ export function closeWorkbenchTab(tab: Tab) {
       .request("terminal.close", { terminalId })
       .catch(() => {});
   }
+  if (tab.kind === "browser") desktopBridge()?.browser.close(scopeKey(scope));
   change(scope, (set) => closeTab(set, tabId(tab)));
 }
+
+/** Opens the Browser tab, on a page if one is given. */
+export function showBrowser(url: string | null = null) {
+  const scope = currentScope();
+  if (!scope) return;
+  if (url) void desktopBridge()?.browser.open(scopeKey(scope), url);
+  reveal((set) => openBrowser(set, url));
+}
+
+/** An agent opened a page: bring it up when its thread is on screen, else leave its tab there. */
+export function showAgentPage(scope: Scope, url: string) {
+  if (currentScope()?.threadId === scope.threadId) reveal((set) => openBrowser(set, url));
+  else change(scope, (set) => openBrowser(set, url, true));
+}
+
+export const keepPage = (key: string, url: string, title: string) =>
+  changeKey(key, (set) => movedPage(set, url, title));
 
 export function toggleWorkbench() {
   const workbenchOpen = !ui.get().workbenchOpen;
@@ -158,7 +180,7 @@ export async function newTerminal() {
 export async function showTerminal() {
   const scope = currentScope();
   if (!scope) return;
-  const { tabs } = workbench.get().tabs[keyOf(scope)] ?? DEFAULT_TABS;
+  const { tabs } = workbench.get().tabs[scopeKey(scope)] ?? DEFAULT_TABS;
   const active = activeTab(scope);
   const tab = active?.kind === "terminal" ? active : tabs.findLast((t) => t.kind === "terminal");
   if (!tab) return newTerminal();

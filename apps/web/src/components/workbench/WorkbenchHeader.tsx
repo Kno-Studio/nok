@@ -12,31 +12,51 @@ import {
   ChevronDown,
   FileDiff,
   Folder,
+  Globe,
   Maximize2,
   Minimize2,
   Plus,
   SquareTerminal,
 } from "lucide-react";
 import { type TabSet, tabId } from "@/lib/workbench-tabs";
+import { useAppearance } from "@/state/appearance";
 import { useTerminals } from "@/state/terminals";
 import { toggleExpanded, useUi } from "@/state/ui";
-import { closeWorkbenchTab, keepFileTab, newTerminal, selectTab, showTab } from "@/state/workbench";
+import {
+  closeWorkbenchTab,
+  keepFileTab,
+  newTerminal,
+  selectTab,
+  showBrowser,
+  showTab,
+} from "@/state/workbench";
 import { tabInfo } from "./tab-info";
 
-/** The tabs, a list of them, what can be added, and expand. The pane's own toggle floats at the end. */
-export function WorkbenchHeader({ set, changes }: { set: TabSet; changes: number }) {
+/** The tabs, a list of them, what can be added, and expand. The pane toggles float over its ends. */
+export function WorkbenchHeader({
+  set,
+  scope,
+  changes,
+}: {
+  set: TabSet;
+  /** What the tabs belong to. Another one's are simply there, without sliding in. */
+  scope: string;
+  changes: number;
+}) {
   const terminals = useTerminals();
   const expanded = useUi((s) => s.workbenchExpanded);
   const underToggle = useUi((s) => s.workbenchExpanded && !s.sidebarOpen);
+  const flipped = useAppearance((a) => a.sidebarSide === "right");
   const tabs = set.tabs.map((tab) => ({ tab, id: tabId(tab), ...tabInfo(tab, terminals) }));
   return (
     <div
       className={cn(
-        "app-drag flex h-header shrink-0 items-center gap-1 pr-toggle",
-        underToggle ? "pl-toggle-inset" : "pl-3",
+        "app-drag flex h-header shrink-0 items-center gap-1",
+        flipped || underToggle ? "pl-toggle-inset" : "pl-3",
+        !flipped || underToggle ? "pr-toggle" : "pr-3",
       )}
     >
-      <TabStrip active={set.active} aria-label="Workbench tabs">
+      <TabStrip key={scope} active={set.active} aria-label="Workbench tabs">
         {tabs.map(({ tab, id, ...info }) => (
           <ClosableTab
             key={id}
@@ -82,6 +102,9 @@ export function WorkbenchHeader({ set, changes }: { set: TabSet; changes: number
         <DropdownMenuContent align="start" finalFocus={false}>
           <DropdownMenuItem onClick={() => void newTerminal()}>
             <SquareTerminal /> Terminal
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => showBrowser()}>
+            <Globe /> Browser
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => showTab({ kind: "files" })}>
             <Folder /> Files

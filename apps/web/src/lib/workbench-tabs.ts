@@ -11,7 +11,9 @@ export type Tab =
   /** A preview gives its place to the next file; double-clicking the tab keeps it. */
   | ({ kind: "file"; preview: boolean } & FileTarget)
   /** `job` is an agent's background command, which can't be started again. */
-  | { kind: "terminal"; terminalId: string; number: number; job: boolean };
+  | { kind: "terminal"; terminalId: string; number: number; job: boolean }
+  /** The page it was on, to bring back after a restart. */
+  | { kind: "browser"; url: string | null; title?: string };
 
 export interface TabSet {
   tabs: Tab[];
@@ -35,6 +37,22 @@ const find = (set: TabSet, id: string) => set.tabs.findIndex((t) => tabId(t) ===
 export function openTab(set: TabSet, tab: Tab): TabSet {
   const id = tabId(tab);
   return { tabs: find(set, id) < 0 ? [...set.tabs, tab] : set.tabs, active: id };
+}
+
+/** Shows the Browser tab, or only adds it when `behind`. A URL replaces the one it was on. */
+export function openBrowser(set: TabSet, url: string | null, behind = false): TabSet {
+  const at = find(set, "browser");
+  const active = behind ? set.active : "browser";
+  if (at < 0) return { tabs: [...set.tabs, { kind: "browser", url }], active };
+  return url === null ? { ...set, active } : { ...movedPage(set, url), active };
+}
+
+/** Remembers where the Browser tab is. */
+export function movedPage(set: TabSet, url: string, title?: string): TabSet {
+  const at = find(set, "browser");
+  const was = set.tabs[at];
+  if (was?.kind !== "browser" || (was.url === url && was.title === title)) return set;
+  return { ...set, tabs: set.tabs.with(at, { kind: "browser", url, title }) };
 }
 
 export function openFile(set: TabSet, { repo, path, line }: FileTarget): TabSet {

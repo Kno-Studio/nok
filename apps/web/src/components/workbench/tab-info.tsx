@@ -1,5 +1,5 @@
 import type { TerminalInfo } from "@nok/contracts";
-import { Activity, FileDiff, FileText, Folder, SquareTerminal } from "lucide-react";
+import { Activity, FileDiff, FileText, Folder, Globe, SquareTerminal } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Tab } from "@/lib/workbench-tabs";
 
@@ -24,6 +24,12 @@ export function tabInfo(tab: Tab, terminals: TerminalInfo[] | null): TabInfo {
         label: tab.path.split("/").at(-1) ?? tab.path,
         title: `${tab.repo}/${tab.path}`,
         preview: tab.preview,
+      };
+    case "browser":
+      return {
+        icon: <Globe strokeWidth={1.75} />,
+        label: tab.title || "Browser",
+        title: tab.url ?? undefined,
       };
     case "terminal": {
       const info = terminals?.find((t) => t.terminalId === tab.terminalId);

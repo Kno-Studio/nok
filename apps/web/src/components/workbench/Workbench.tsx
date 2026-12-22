@@ -1,11 +1,13 @@
 import { activeSpace, changeCount, type ThreadState } from "@nok/client-runtime";
 import { EmptyState } from "@nok/ui/components/empty-state";
+import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { Tabs, TabsContent } from "@nok/ui/components/tabs";
 import { useEffect } from "react";
 import { type Tab, tabId } from "@/lib/workbench-tabs";
 import { useNok } from "@/state/session";
 import { useTerminals } from "@/state/terminals";
 import { type Scope, selectTab, syncTabs, useTabs } from "@/state/workbench";
+import { BrowserPane } from "./BrowserPane";
 import { Changes } from "./Changes";
 import { FilesPane } from "./files/FilesPane";
 import { FileView } from "./files/FileView";
@@ -40,6 +42,8 @@ export function Workbench({ thread }: { thread?: ThreadState }) {
         return <FileView {...scope} file={tab} showRepo={(space?.repos.length ?? 0) > 1} />;
       case "terminal":
         return <TerminalView scope={scope} terminalId={tab.terminalId} />;
+      case "browser":
+        return <BrowserPane scope={scope} url={tab.url} />;
     }
   };
 
@@ -51,7 +55,7 @@ export function Workbench({ thread }: { thread?: ThreadState }) {
       className="h-full min-w-0 bg-raised"
       render={<section />}
     >
-      <WorkbenchHeader set={set} changes={count} />
+      <WorkbenchHeader set={set} scope={`${spaceId}:${threadId}`} changes={count} />
       {active && set.active ? (
         <TabsContent
           key={`${spaceId}:${threadId}:${set.active}`}
@@ -62,10 +66,16 @@ export function Workbench({ thread }: { thread?: ThreadState }) {
             content(active, { spaceId, threadId })
           ) : settled && spaces ? (
             <EmptyState title="No space">Add a space to see its changes and files.</EmptyState>
-          ) : null}
+          ) : (
+            <Loading className="px-2 pt-3">
+              <SkeletonRows rows={8} icon />
+            </Loading>
+          )}
         </TabsContent>
       ) : (
-        <EmptyState title="No open tabs">Open a terminal, files or changes with +.</EmptyState>
+        <EmptyState title="No open tabs">
+          Open a terminal, browser, files or changes with +.
+        </EmptyState>
       )}
     </Tabs>
   );

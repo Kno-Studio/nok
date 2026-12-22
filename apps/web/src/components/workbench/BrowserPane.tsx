@@ -1,0 +1,157 @@
+import { isLocalUrl, toWebUrl } from "@nok/contracts";
+import { Button } from "@nok/ui/components/button";
+import { EmptyState } from "@nok/ui/components/empty-state";
+import { Input } from "@nok/ui/components/input";
+import { cn } from "cn";
+import { ArrowLeft, ArrowRight, ExternalLink, RotateCw, X } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useNativeView } from "@/hooks/useNativeView";
+import { openInBrowser } from "@/lib/open-link";
+import { browserBridge, usePage } from "@/state/browser";
+import { type Scope, scopeKey } from "@/state/workbench";
+
+const isPage = (url: string | undefined) => url !== undefined && /^https?:/.test(url);
+
+function BarButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      variant="quiet"
+      size="icon-sm"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="[&_svg]:size-4 [&_svg]:stroke-[1.75]"
+    >
+      {children}
+    </Button>
+  );
+}
+
+/** A web page the user and the thread's agent both see and use. Only the desktop app has it. */
+export function BrowserPane({ scope, url }: { scope: Scope; url: string | null }) {
+  const bridge = browserBridge();
+  const tab = scopeKey(scope);
+  const page = usePage(scope);
+  const host = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const [typed, setTyped] = useState<string | null>(null);
+  const open = isPage(page?.url);
+  const error = page && !page.loading ? page.error : null;
+  const still = useNativeView(host, tab, open && !error);
+  const address = open ? (page?.url ?? "") : (url ?? "");
+
+  // The app was closed since: bring back the page the tab had.
+  const missing = page === undefined;
+  useEffect(() => {
+    if (missing && url) void bridge?.open(tab, url).catch(() => {});
+    else if (missing) field.current?.focus();
+  }, [missing, url, tab, bridge]);
+
+  if (!bridge) {
+    return (
+      <EmptyState title="Only in the desktop app">
+        Open Nok’s desktop app to browse here, and to let agents try your app.
+      </EmptyState>
+    );
+  }
+
+  const go = () => {
+    const next = toWebUrl(typed ?? address);
+    if (!next) return;
+    setTyped(null);
+    field.current?.blur();
+    void bridge.open(tab, next).catch(() => {});
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 items-center gap-1 border-b border-line px-2 pb-2">
+        <BarButton
+          label="Back"
+          disabled={!page?.canGoBack}
+          onClick={() => bridge.move(tab, "back")}
+        >
+          <ArrowLeft />
+        </BarButton>
+        <BarButton
+          label="Forward"
+          disabled={!page?.canGoForward}
+          onClick={() => bridge.move(tab, "forward")}
+        >
+          <ArrowRight />
+        </BarButton>
+        <BarButton
+          label={page?.loading ? "Stop" : "Reload"}
+          disabled={!page}
+          onClick={() => bridge.move(tab, page?.loading ? "stop" : "reload")}
+        >
+          {page?.loading ? <X /> : <RotateCw />}
+        </BarButton>
+        <form
+          className="min-w-0 flex-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            go();
+          }}
+        >
+          <Input
+            ref={field}
+            aria-label="Address"
+            placeholder="localhost:3000"
+            spellCheck={false}
+            autoComplete="off"
+            value={typed ?? address}
+            aria-invalid={typed !== null && typed !== "" && !toWebUrl(typed)}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setTyped(e.target.value)}
+            onBlur={() => setTyped(null)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") e.currentTarget.blur();
+            }}
+          />
+        </form>
+        <BarButton
+          label="Open in your browser"
+          disabled={!open}
+          onClick={() => openInBrowser(address)}
+        >
+          <ExternalLink />
+        </BarButton>
+      </div>
+      <div ref={host} className={cn("relative min-h-0 flex-1", open && !error && "bg-canvas")}>
+        {error ? (
+          <EmptyState
+            title="The page didn’t load"
+            action={
+              <Button variant="soft" onClick={() => bridge.move(tab, "reload")}>
+                Try again
+              </Button>
+            }
+          >
+            {isLocalUrl(address) ? "Is its server running? " : ""}
+            {error}
+          </EmptyState>
+        ) : open ? (
+          still && <img src={still} alt="" className="absolute inset-0 size-full" />
+        ) : (
+          !url && (
+            <EmptyState title="Nothing open">
+              Type an address, or ask the agent to run and check your app.
+            </EmptyState>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
