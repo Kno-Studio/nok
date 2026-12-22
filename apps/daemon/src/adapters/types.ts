@@ -46,6 +46,13 @@ export interface SubagentHandle {
   requestApproval: (request: ApprovalRequest) => Promise<ApprovalDecision>;
 }
 
+/** A turn the agent started by itself, such as to report on a background job that ended. */
+export interface Continuation {
+  sessionId: string;
+  events: AsyncIterable<AgentEvent>;
+  interrupt: () => void;
+}
+
 export interface TurnInput {
   prompt: string;
   /** Images sent with the prompt, as files on this computer. */
@@ -68,6 +75,11 @@ export interface TurnInput {
   requestApproval?: (request: ApprovalRequest) => Promise<ApprovalDecision>;
   /** Adds the thread's own tools, such as its terminals, to the agent's Nok MCP server. */
   registerTools?: TurnContext["registerTools"];
+  /**
+   * Lets the agent go on by itself after the turn; false turns that down. Without it, the turn
+   * stays open for as long as the agent has something running.
+   */
+  onContinue?: (turn: Continuation) => boolean;
   /** Shows a background job to the user. It may outlive the turn. */
   startJob?: (job: BackgroundJob) => JobHandle;
   /** Gives an agent started by this one its own thread. It may outlive the turn. */

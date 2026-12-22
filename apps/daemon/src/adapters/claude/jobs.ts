@@ -1,5 +1,5 @@
 import { open } from "node:fs/promises";
-import type { JobHandle, TurnInput } from "../types.ts";
+import type { BackgroundJob, JobHandle } from "../types.ts";
 import {
   AssistantMessage,
   BackgroundTasks,
@@ -58,20 +58,23 @@ interface Job {
 
 /**
  * Follows Claude's background commands. Claude writes each one's output to a file it names in
- * the tool result, and says when it ends. It can't stop one on request, so jobs have no stop.
+ * the tool result, and says when it ends.
  */
 export function createClaudeJobs({
   cwd,
   startJob,
+  stopTask,
   pollMs,
 }: {
   cwd: string;
-  startJob: TurnInput["startJob"];
+  startJob: (job: BackgroundJob) => JobHandle | undefined;
+  stopTask: (id: string) => void;
   pollMs?: number;
 }) {
   const asked = new Map<string, string>();
   const jobs = new Map<string, Job>();
-  let tasks = 0;
+  let commands: string[] = [];
+  let agents: string[] = [];
 
   const end = (id: string, exitCode: number | null) => {
     const job = jobs.get(id);
@@ -81,18 +84,20 @@ export function createClaudeJobs({
   };
 
   return {
-    /** Claude stays up, and may speak again, while any of its tasks run. */
-    busy: () => tasks > 0,
-    push(line: string) {
-      let data: unknown;
-      try {
-        data = JSON.parse(line);
-      } catch {
-        return;
-      }
+    /** How many commands Claude has running in the background. */
+    commands: () => commands.length,
+    /** How many other tasks, which are sub-agents, it waits on. */
+    agents: () => agents.length,
+    stopAgents() {
+      for (const id of agents) stopTask(id);
+    },
+    push(data: unknown) {
       const running = BackgroundTasks.safeParse(data);
       if (running.success) {
-        tasks = running.data.tasks.length;
+        const isCommand = (t: { task_type?: string }) => t.task_type === "local_bash";
+        const { tasks } = running.data;
+        commands = tasks.filter(isCommand).map((t) => t.task_id);
+        agents = tasks.filter((t) => !isCommand(t)).map((t) => t.task_id);
         return;
       }
       const ended = TaskNotification.safeParse(data);
@@ -101,7 +106,6 @@ export function createClaudeJobs({
         end(ended.data.task_id, code === undefined ? null : Number(code));
         return;
       }
-      if (!startJob) return;
       const assistant = AssistantMessage.safeParse(data);
       if (assistant.success) {
         for (const block of assistant.data.message.content) {
@@ -122,8 +126,8 @@ export function createClaudeJobs({
         // Only a call that asked for it: other output could imitate this line.
         if (command === undefined || !started) continue;
         const [, id, path] = started as unknown as [string, string, string];
-        const handle = startJob({ command, cwd });
-        jobs.set(id, { handle, tail: tailFile(path, handle.output, pollMs) });
+        const handle = startJob({ command, cwd, stop: () => stopTask(id) });
+        if (handle) jobs.set(id, { handle, tail: tailFile(path, handle.output, pollMs) });
       }
     },
     /** Claude has exited, and its background commands with it. */

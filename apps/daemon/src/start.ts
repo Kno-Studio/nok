@@ -96,6 +96,7 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
     canFullAccess: (spaceId) => spaces.isTrusted(spaceId),
     rules: createRuleStore({ isTrusted: (path) => spaces.isRepoTrusted(path) }),
     startJob: terminals.openJob,
+    closeTerminals: (threadId) => terminals.closeThread(threadId),
     toolsFor: (scope) => (server) => {
       terminalTools(terminals, scope)(server);
       browserTools(browser, scope)(server);

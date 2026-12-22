@@ -37,6 +37,6 @@ describe("buildClaudeArgs", () => {
   });
 
   it("never puts the prompt in argv", () => {
-    expect(buildClaudeArgs({ resumeSessionId: "abc", model: "sonnet" })).toHaveLength(13);
+    expect(buildClaudeArgs({ resumeSessionId: "abc", model: "sonnet" })).toHaveLength(15);
   });
 });

@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import type { ClaudeProcess, SpawnClaude } from "../../src/adapters/claude/run-turn.ts";
+import type { SpawnClaude } from "../../src/adapters/claude/run-turn.ts";
+import type { ClaudeProcess } from "../../src/adapters/claude/session.ts";
 
 export interface FakeProcessOptions {
   /** Written to stdout in chunks of `chunkSize` bytes. */
@@ -8,7 +9,7 @@ export interface FakeProcessOptions {
   chunkSize?: number;
   stderr?: string;
   exitCode?: number;
-  /** Don't exit on our own; wait for a kill signal (to test interrupts). */
+  /** Don't exit until told to, by a kill signal or the end of stdin. */
   hang?: boolean;
   /** Emit a spawn error instead of running (e.g. ENOENT). */
   spawnError?: NodeJS.ErrnoException;
@@ -37,6 +38,8 @@ export function fakeSpawn(options: FakeProcessOptions = {}): FakeSpawn {
       stderr.end();
       setImmediate(() => emitter.emit("close", code));
     };
+
+    if (options.hang) stdin.on("end", () => exit(0));
 
     const proc = {
       stdout,

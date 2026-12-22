@@ -21,13 +21,11 @@ export interface ClaudeTurnArgs {
   addDirs?: string[];
   appendSystemPrompt?: string;
   mcpConfigPath?: string;
-  /** The prompt arrives as a stream-json message, as it must when it carries images. */
-  streamInput?: boolean;
 }
 
 /**
- * Arguments for one `claude -p` turn. The prompt goes in on stdin, never argv,
- * so a prompt that starts with "-" can't be read as a flag.
+ * Arguments for `claude -p`. Messages go in on stdin, which stays open: that keeps Claude, and
+ * the commands it left running, there for the next one.
  */
 export function buildClaudeArgs({
   resumeSessionId,
@@ -37,7 +35,6 @@ export function buildClaudeArgs({
   appendSystemPrompt,
   mcpConfigPath,
   permission = "supervised",
-  streamInput = false,
 }: ClaudeTurnArgs = {}): string[] {
   const permissions = mcpConfigPath
     ? [
@@ -57,7 +54,8 @@ export function buildClaudeArgs({
     "stream-json",
     "--verbose",
     "--include-partial-messages",
-    ...(streamInput ? ["--input-format", "stream-json"] : []),
+    "--input-format",
+    "stream-json",
     "--permission-mode",
     CLAUDE_MODES[permission],
     ...permissions,

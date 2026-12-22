@@ -19,6 +19,7 @@ import {
 } from "@nok/contracts";
 import type {
   ApprovalRequest,
+  Continuation,
   JobHandle,
   RunTurn,
   Subagent,
@@ -73,6 +74,8 @@ interface Thread extends Rewindable {
   spaceId?: string;
   status: ThreadStatus;
   turnStartedAt: number | null;
+  /** How long its last turn took. */
+  workedMs?: number;
   systemPrompt?: string;
   controller?: AbortController;
   /** Only for local threads: every change in a worktree is the thread's. */
@@ -107,6 +110,8 @@ export interface ThreadManagerOptions {
   rules?: RuleStore;
   /** Shows a command an agent left running in the background. */
   startJob?: (job: OpenJob) => JobHandle;
+  /** Closes a deleted thread's terminals and stops what its agent left running. */
+  closeTerminals?: (threadId: string) => void;
   /** The tools an agent gets for its thread's terminals and browser. */
   toolsFor?: (scope: ToolScope) => RegisterTools;
   worktreesDir?: string;
@@ -135,6 +140,7 @@ export function createThreadManager({
   canFullAccess = () => false,
   rules,
   startJob,
+  closeTerminals,
   toolsFor,
   reposFor = () => [],
   worktreesDir = join(nokHome(), "worktrees"),
@@ -341,6 +347,7 @@ export function createThreadManager({
 
   async function endTurn(thread: Thread, status: ThreadStatus) {
     const workedMs = Math.max(0, now() - (thread.turnStartedAt ?? now()));
+    thread.workedMs = workedMs;
     thread.controller = undefined;
     thread.commandEdits = undefined;
     denyAll(thread, "ended");
@@ -422,8 +429,7 @@ export function createThreadManager({
         beginTurn(thread, prompt);
         // After the prompt, which would otherwise name the thread.
         publish({ kind: "thread_renamed", threadId, title: thread.title });
-        thread.commandEdits = createCommandEdits(repos.map((r) => r.path));
-        await thread.commandEdits.begin();
+        await watchCommands(thread);
       },
       event: (event) => applyEvent(thread, event),
       end: (reason) => endTurn(thread, reason === "failed" ? "failed" : "idle"),
@@ -442,17 +448,14 @@ export function createThreadManager({
     }
     beginTurn(thread, prompt, images);
 
-    let reason: "completed" | "interrupted" | "failed" = "failed";
-    let limited = false;
-    try {
+    await takeTurn(thread, async () => {
       const space = thread.spaceId ? reposFor(thread.spaceId) : [];
       const repos = sessionRepoFirst(await prepareRepos(thread, space), thread.resumeCwd);
-      thread.commandEdits = createCommandEdits(repos.map((r) => r.path));
-      await thread.commandEdits.begin();
       const { agent } = thread;
       const run = adapters[agent] ?? runTurn;
       if (!run) throw new Error(`${AGENT_NAMES[thread.agent]} isn't available in this daemon.`);
-      for await (const event of run({
+      await watchCommands(thread);
+      return run({
         prompt: handoffPrompt(thread, prompt),
         images: images.map(locateImage),
         repos: repos.map((r) => ({ name: r.name, path: r.path })),
@@ -470,7 +473,39 @@ export function createThreadManager({
           ((job) =>
             startJob({ ...job, agent, threadId: thread.id, spaceId: thread.spaceId ?? "" })),
         startSubagent: (subagent) => startSubthread(thread, subagent),
-      })) {
+        onContinue: (turn) => continueThread(thread, turn),
+      });
+    });
+  }
+
+  /** The agent goes on by itself, unless the thread has since moved on. */
+  function continueThread(thread: Thread, turn: Continuation): boolean {
+    const isCurrent = thread.sessionId === turn.sessionId && !thread.branching;
+    if (threads.get(thread.id) !== thread || thread.controller || !isCurrent) return false;
+    const controller = new AbortController();
+    controller.signal.addEventListener("abort", turn.interrupt, { once: true });
+    thread.controller = controller;
+    // It adds to the turn that left the job running, and so does its time.
+    thread.turnStartedAt = now() - (thread.workedMs ?? 0);
+    setStatus(thread, "running");
+    void takeTurn(thread, async () => {
+      await watchCommands(thread);
+      return turn.events;
+    });
+    return true;
+  }
+
+  async function watchCommands(thread: Thread) {
+    thread.commandEdits = createCommandEdits(thread.repos.map((r) => r.path));
+    await thread.commandEdits.begin();
+  }
+
+  /** Follows a turn to its end. */
+  async function takeTurn(thread: Thread, open: () => Promise<AsyncIterable<AgentEvent>>) {
+    let reason: "completed" | "interrupted" | "failed" = "failed";
+    let limited = false;
+    try {
+      for await (const event of await open()) {
         if (event.type === "session_started") sessionStarted(thread, event.sessionId);
         if (event.type === "done") reason = event.reason;
         if (event.type === "rate_limit") limited = event.status === "limited";
@@ -929,6 +964,7 @@ export function createThreadManager({
       if (thread.schedule) clearTimeout(thread.schedule.timer);
       for (const { id } of [...children, thread]) {
         threads.delete(id);
+        closeTerminals?.(id);
         publish({ kind: "thread_deleted", threadId: id });
       }
     },

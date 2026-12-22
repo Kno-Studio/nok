@@ -173,10 +173,16 @@ export function createTerminals({
       if (!stop) throw rpcError("bad_request", "This one can't be stopped from here.");
       if (!info.exited) stop();
     },
+    /** Ends what runs in it too, so nothing goes on out of sight. */
     close(terminalId: string) {
-      const t = find(terminalId);
+      const { info, pty, stop } = find(terminalId);
       terminals.delete(terminalId);
-      if (!t.info.exited) t.pty?.kill();
+      if (info.exited) return;
+      if (pty) pty.kill();
+      else stop?.();
+    },
+    closeThread(threadId: string) {
+      for (const [id, { info }] of terminals) if (info.threadId === threadId) this.close(id);
     },
     closeAll() {
       for (const id of [...terminals.keys()]) this.close(id);

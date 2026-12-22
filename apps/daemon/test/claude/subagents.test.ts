@@ -61,7 +61,7 @@ describe("Claude sub-agents", () => {
         summary: "This agent's report was delivered to you as a message.",
       },
     ]) {
-      expect(tracker.push(JSON.stringify(line))).toBe(true);
+      expect(tracker.push(line)).toBe(true);
     }
     expect(replies(subagents[0]?.events ?? [])).toEqual(["There are 42."]);
     expect(subagents[0]?.events.map((e) => e.type)).toEqual(["message", "done"]);
@@ -70,7 +70,7 @@ describe("Claude sub-agents", () => {
   it("sends a request to the sub-agent whose call it is", async () => {
     const { subagents, startSubagent } = subagentLog();
     const tracker = createClaudeSubagents(startSubagent);
-    for (const line of fixture.split("\n")) tracker.push(line);
+    for (const line of fixture.split("\n").filter(Boolean)) tracker.push(JSON.parse(line));
     const call = subagents[0]?.events.find((e) => e.type === "tool_call");
     const toolCallId = call?.type === "tool_call" ? call.toolCallId : "";
     const request = { toolName: "Bash", input: {}, toolCallId };

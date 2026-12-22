@@ -21,7 +21,7 @@ describe("Claude adapter", () => {
       reason: "completed",
       checkpoint: expect.any(String),
     });
-    expect(spawn.calls[0]?.stdin).toBe("fix the readme");
+    expect(spawn.calls[0]?.stdin).toContain('"content":"fix the readme"');
     expect(spawn.calls[0]?.cwd).toBe("/repo");
     expect(spawn.calls[0]?.command).toBe("claude");
   });
@@ -31,6 +31,23 @@ describe("Claude adapter", () => {
     const run = createClaudeAdapter({ spawn });
     await collect(run({ repos: REPOS, prompt: "and?", resumeSessionId: "sess-1" }));
     expect(spawn.calls[0]?.args.slice(-2)).toEqual(["--resume", "sess-1"]);
+  });
+
+  it("shows the whole turn when Claude first reports on a job that was stopped", async () => {
+    const spawn = fakeSpawn({ stdout: claudeFixture("resume-after-stopped-job.jsonl") });
+    const run = createClaudeAdapter({ spawn });
+    const events = await collect(run({ repos: REPOS, prompt: "go", resumeSessionId: "s" }));
+    const kinds = events.map((e) => e.type).filter((t) => t !== "usage" && t !== "session_started");
+    expect(kinds).toEqual(["tool_call", "tool_result", "message", "done"]);
+    expect(events.at(-1)).toMatchObject({ reason: "completed", checkpoint: expect.any(String) });
+  });
+
+  it("isn't done when it stops after only that report", async () => {
+    const [stopped, init, report] = claudeFixture("resume-after-stopped-job.jsonl").split("\n");
+    const stdout = [stopped, init, report, init, ""].join("\n");
+    const run = createClaudeAdapter({ spawn: fakeSpawn({ stdout, exitCode: 1 }) });
+    const events = await collect(run({ repos: REPOS, prompt: "go" }));
+    expect(events.at(-1)).toEqual({ type: "done", reason: "failed" });
   });
 
   it("passes the turn's model, and no --model for default", async () => {
@@ -65,14 +82,14 @@ describe("Claude adapter", () => {
     ]);
   });
 
-  it("interrupts with SIGINT and ends as interrupted", async () => {
+  it("ends a Claude that doesn't answer an interrupt", async () => {
     const spawn = fakeSpawn({ hang: true });
     const controller = new AbortController();
-    const run = createClaudeAdapter({ spawn, killAfterMs: 1_000 });
+    const run = createClaudeAdapter({ spawn, killAfterMs: 20 });
     const pending = collect(run({ repos: REPOS, prompt: "long task", signal: controller.signal }));
     setTimeout(() => controller.abort(), 5);
     expect(await pending).toEqual([{ type: "done", reason: "interrupted" }]);
-    expect(spawn.calls[0]?.signals).toEqual(["SIGINT"]);
+    expect(spawn.calls[0]?.signals).toEqual(["SIGTERM"]);
   });
 
   it("runs in the first repo and adds the others with --add-dir", async () => {

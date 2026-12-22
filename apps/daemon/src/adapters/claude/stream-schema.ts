@@ -108,7 +108,18 @@ export const RateLimitMessage = z.looseObject({
 export const BackgroundTasks = z.looseObject({
   type: z.literal("system"),
   subtype: z.literal("background_tasks_changed"),
-  tasks: z.array(z.unknown()),
+  tasks: z.array(z.looseObject({ task_id: z.string(), task_type: z.string().optional() })),
+});
+
+/** The result of a turn Claude started by itself, to report on a background task. */
+export const TaskReport = z.looseObject({
+  type: z.literal("result"),
+  origin: z.looseObject({ kind: z.literal("task-notification") }),
+});
+
+export const ControlResponse = z.looseObject({
+  type: z.literal("control_response"),
+  response: z.looseObject({ subtype: z.string(), request_id: z.string() }),
 });
 
 export const TaskNotification = z.looseObject({

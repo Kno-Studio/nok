@@ -1,5 +1,5 @@
 import type { AgentEvent } from "@nok/contracts";
-import type { ApprovalRequest, SubagentHandle, TurnInput } from "../types.ts";
+import type { ApprovalRequest, Subagent, SubagentHandle } from "../types.ts";
 import { createClaudeNormalizer } from "./normalize.ts";
 import {
   AgentTaskStarted,
@@ -37,13 +37,14 @@ function unwrapHandback(run: Run, event: AgentEvent): AgentEvent | null {
  * Follows the sub-agents Claude starts. Their messages come in Claude's own stream, marked with
  * the call that started them. Claude can't stop just one, so they have no stop.
  */
-export function createClaudeSubagents(startSubagent: TurnInput["startSubagent"]) {
+export function createClaudeSubagents(
+  startSubagent: (subagent: Subagent) => SubagentHandle | undefined,
+) {
   const byTask = new Map<string, Run>();
   const byCall = new Map<string, Run>();
   const toolOwners = new Map<string, Run>();
 
   function started(task: AgentTaskStarted) {
-    if (!startSubagent) return;
     const title = task.description?.trim() || "Sub-agent";
     const prompt = task.prompt?.trim() || title;
     let run = byTask.get(task.task_id);
@@ -52,8 +53,10 @@ export function createClaudeSubagents(startSubagent: TurnInput["startSubagent"])
       run.working = true;
       run.replied = false;
     } else {
+      const handle = startSubagent({ toolCallId: task.tool_use_id, title, prompt });
+      if (!handle) return;
       run = {
-        handle: startSubagent({ toolCallId: task.tool_use_id, title, prompt }),
+        handle,
         normalizer: createClaudeNormalizer(),
         working: true,
         replied: false,
@@ -83,13 +86,7 @@ export function createClaudeSubagents(startSubagent: TurnInput["startSubagent"])
 
   return {
     /** True when the line belongs to a sub-agent, and so not to the main thread. */
-    push(line: string): boolean {
-      let data: unknown;
-      try {
-        data = JSON.parse(line);
-      } catch {
-        return false;
-      }
+    push(data: unknown): boolean {
       const start = AgentTaskStarted.safeParse(data);
       if (start.success) {
         started(start.data);
