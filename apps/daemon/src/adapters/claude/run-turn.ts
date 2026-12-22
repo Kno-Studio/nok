@@ -42,15 +42,18 @@ function setUpMcp(
   mcp: NonNullable<ClaudeAdapterOptions["mcp"]>,
   repos: RepoRef[],
   requestApproval: TurnInput["requestApproval"],
+  registerTools: TurnInput["registerTools"],
 ): TurnMcp {
   const registration = mcp.host.register({
     repos,
-    registerTools: (server) =>
+    registerTools: (server) => {
+      registerTools?.(server);
       registerApproveTool(server, (request) =>
         requestApproval
           ? requestApproval(request)
           : Promise.resolve({ allow: false, message: "Nobody can approve actions in this run." }),
-      ),
+      );
+    },
   });
   try {
     const config = writeMcpConfig({ url: mcp.url(), token: registration.token }, mcp.configDir);
@@ -98,6 +101,7 @@ export function createClaudeAdapter({
     systemPrompt,
     signal,
     requestApproval,
+    registerTools,
     startJob,
     startSubagent,
     permission,
@@ -139,7 +143,7 @@ export function createClaudeAdapter({
     const cwd = workdir.path;
 
     try {
-      turnMcp = mcp ? setUpMcp(mcp, repos, approve) : undefined;
+      turnMcp = mcp ? setUpMcp(mcp, repos, approve, registerTools) : undefined;
     } catch (err) {
       finish([
         {

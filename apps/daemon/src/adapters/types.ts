@@ -1,5 +1,5 @@
 import type { AgentEvent, PermissionMode } from "@nok/contracts";
-import type { RepoRef } from "../mcp/types.ts";
+import type { RepoRef, TurnContext } from "../mcp/types.ts";
 
 export interface ApprovalRequest {
   toolName: string;
@@ -66,6 +66,8 @@ export interface TurnInput {
    * the adapter denies anything that needs approval.
    */
   requestApproval?: (request: ApprovalRequest) => Promise<ApprovalDecision>;
+  /** Adds the thread's own tools, such as its terminals, to the agent's Nok MCP server. */
+  registerTools?: TurnContext["registerTools"];
   /** Shows a background job to the user. It may outlive the turn. */
   startJob?: (job: BackgroundJob) => JobHandle;
   /** Gives an agent started by this one its own thread. It may outlive the turn. */

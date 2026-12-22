@@ -2,6 +2,7 @@ import type {
   AgentId,
   AgentStatuses,
   ApprovalDecision,
+  BrowserPush,
   Commit,
   PermissionMode,
   Profile,
@@ -53,6 +54,8 @@ export interface Session {
   subscribe(listener: () => void): () => void;
   /** Live terminal output. Kept out of state: it's a stream, and xterm holds the screen. */
   onTerminal(listener: (msg: TerminalPush) => void): () => void;
+  /** Commands from agents for the desktop app's browser. */
+  onBrowser(listener: (msg: BrowserPush) => void): () => void;
   close(): void;
   request: DaemonClient["request"];
   /** Runs a request and shows its failure as the session's request error. */
@@ -181,6 +184,7 @@ export function createSession({
   };
   const listeners = new Set<() => void>();
   const terminalListeners = new Set<(msg: TerminalPush) => void>();
+  const browserListeners = new Set<(msg: BrowserPush) => void>();
   const set = (patch: Partial<SessionState>) => {
     const { activeThreadId } = state;
     state = { ...state, ...patch };
@@ -209,6 +213,9 @@ export function createSession({
     onProfiles: (profiles) => set({ profiles }),
     onTerminal: (msg) => {
       for (const listener of terminalListeners) listener(msg);
+    },
+    onBrowser: (msg) => {
+      for (const listener of browserListeners) listener(msg);
     },
     onConnect: (c) => {
       buffer = [];
@@ -302,7 +309,9 @@ export function createSession({
     // Changes aren't kept across daemon restarts; read them fresh from disk.
     request("thread.changes", { threadId }).then(
       (r: { repos: RepoChanges[] }) => setThreads((t) => setChanges(t, threadId, r.repos)),
-      () => {},
+      // Nothing to read, e.g. the folder is gone: none, rather than still loading.
+      () =>
+        setThreads((t) => (t.byId[threadId]?.changes === null ? setChanges(t, threadId, []) : t)),
     );
   };
 
@@ -325,6 +334,10 @@ export function createSession({
     onTerminal(listener) {
       terminalListeners.add(listener);
       return () => terminalListeners.delete(listener);
+    },
+    onBrowser(listener) {
+      browserListeners.add(listener);
+      return () => browserListeners.delete(listener);
     },
     close: () => client.close(),
     request,

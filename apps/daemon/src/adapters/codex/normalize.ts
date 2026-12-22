@@ -78,7 +78,8 @@ function mcpOutput(item: Extract<Item, { type: "mcpToolCall" }>): string {
   if (item.error) return item.error.message;
   return (item.result?.content ?? [])
     .map((part) => {
-      const text = (part as { text?: unknown })?.text;
+      const { type, text } = (part ?? {}) as { type?: unknown; text?: unknown };
+      if (type === "image") return "[image]";
       return typeof text === "string" ? text : JSON.stringify(part);
     })
     .join("\n");

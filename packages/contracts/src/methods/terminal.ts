@@ -55,7 +55,7 @@ export const terminalMethods = {
 
 /** Live terminal traffic. Not part of the thread log, so it carries no seq. */
 export const TerminalPush = z.discriminatedUnion("kind", [
-  /** A background job started; shells are announced by the reply to `terminal.open`. */
+  /** An agent started a job or opened a shell; the user's own come with the reply to `terminal.open`. */
   z.object({ kind: z.literal("terminal_opened"), terminalId: TerminalId, terminal: TerminalInfo }),
   z.object({ kind: z.literal("terminal_output"), terminalId: TerminalId, data: z.string() }),
   z.object({

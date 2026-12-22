@@ -1,5 +1,6 @@
 import type { PermissionMode } from "@nok/contracts";
-import { MCP_SERVER_NAME, NOK_READ_TOOLS } from "../../mcp/host.ts";
+import { MCP_SERVER_NAME } from "../../mcp/host.ts";
+import { NOK_TOOLS } from "../../tools/names.ts";
 
 export const APPROVE_TOOL = "approve";
 export const APPROVE_TOOL_FQN = `mcp__${MCP_SERVER_NAME}__${APPROVE_TOOL}`;
@@ -47,7 +48,7 @@ export function buildClaudeArgs({
         "--permission-prompt-tool",
         APPROVE_TOOL_FQN,
         "--allowedTools",
-        NOK_READ_TOOLS.map((t) => `mcp__${MCP_SERVER_NAME}__${t}`).join(","),
+        NOK_TOOLS.map((t) => `mcp__${MCP_SERVER_NAME}__${t}`).join(","),
       ]
     : ["--permission-prompts", "none"];
   return [

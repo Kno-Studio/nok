@@ -1,4 +1,5 @@
 import {
+  type BrowserPush,
   type ClientRequest,
   type Profile,
   type RpcInput,
@@ -24,6 +25,7 @@ export interface DaemonClientOptions {
   onSpaces?: (spaces: Space[]) => void;
   onProfiles?: (profiles: Profile[]) => void;
   onTerminal?: (msg: TerminalPush) => void;
+  onBrowser?: (msg: BrowserPush) => void;
   onConnect?: (client: DaemonClient) => void;
   url: string;
   /** The daemon's per-launch token; sent as `?token=`. */
@@ -53,6 +55,7 @@ export function connectDaemon({
   onSpaces,
   onProfiles,
   onTerminal,
+  onBrowser,
   onConnect,
   url,
   token,
@@ -116,6 +119,10 @@ export function connectDaemon({
       msg.kind === "terminal_exit"
     ) {
       onTerminal?.(msg);
+      return;
+    }
+    if (msg.kind === "browser_command") {
+      onBrowser?.(msg);
       return;
     }
     if (msg.kind !== "result" && msg.kind !== "error") {

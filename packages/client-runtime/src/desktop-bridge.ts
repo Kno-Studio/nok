@@ -1,3 +1,4 @@
+import type { BrowserBridge } from "./browser-bridge.ts";
 import type { ShortcutId } from "./shortcuts.ts";
 
 export interface SystemNotice {
@@ -27,6 +28,12 @@ export interface DesktopBridge {
   onShortcut(listener: (id: ShortcutId) => void): () => void;
   /** Called at once with the current state, then on every change. Returns an unsubscribe. */
   onFullScreen(listener: (fullScreen: boolean) => void): () => void;
+  /**
+   * Fingers started or stopped scrolling on the trackpad. Never called where the system doesn't
+   * say. Returns an unsubscribe.
+   */
+  onFingers(listener: (down: boolean) => void): () => void;
+  browser: BrowserBridge;
 }
 
 export function desktopBridge(): DesktopBridge | undefined {

@@ -41,9 +41,10 @@ export function createCodexAdapter({
     const known = resumeSessionId && !branchAt ? loaded.get(resumeSessionId) : undefined;
     if (known?.server === server && resumeSessionId) {
       known.ctx.repos = repos;
+      known.ctx.registerTools = input.registerTools;
       return { threadId: resumeSessionId, fresh: false };
     }
-    const ctx: TurnContext = { repos };
+    const ctx: TurnContext = { repos, registerTools: input.registerTools };
     const registration = mcp?.host.register(ctx);
     const params = threadParams({
       cwd: repos[0]?.path ?? "",

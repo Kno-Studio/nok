@@ -34,6 +34,7 @@ import type { RepoRef } from "../mcp/types.ts";
 import { nokHome } from "../paths.ts";
 import type { OpenJob } from "../pty/terminals.ts";
 import { rpcError } from "../rpc-error.ts";
+import type { RegisterTools, ToolScope } from "../tools/scope.ts";
 import { type CommandEdits, createCommandEdits } from "./command-edits.ts";
 import { buildHandoff, remember, withHandoff } from "./handoff.ts";
 import {
@@ -77,6 +78,8 @@ interface Thread extends Rewindable {
   /** Only for local threads: every change in a worktree is the thread's. */
   commandEdits?: CommandEdits;
   pending: Map<string, PendingApproval>;
+  /** What Nok's own tools asked for once and got. Gone after a restart. */
+  granted?: Set<string>;
   mode: ThreadMode;
   permission: PermissionMode;
   model: string;
@@ -104,6 +107,8 @@ export interface ThreadManagerOptions {
   rules?: RuleStore;
   /** Shows a command an agent left running in the background. */
   startJob?: (job: OpenJob) => JobHandle;
+  /** The tools an agent gets for its thread's terminals and browser. */
+  toolsFor?: (scope: ToolScope) => RegisterTools;
   worktreesDir?: string;
   /** Where an image sent with a message lives; defaults to ~/.nok/attachments. */
   locateImage?: (id: string) => { path: string; mime: string };
@@ -130,6 +135,7 @@ export function createThreadManager({
   canFullAccess = () => false,
   rules,
   startJob,
+  toolsFor,
   reposFor = () => [],
   worktreesDir = join(nokHome(), "worktrees"),
   locateImage = createAttachments().locate,
@@ -303,6 +309,18 @@ export function createThreadManager({
     });
   }
 
+  function toolScope(thread: Thread, cwd: string): ToolScope {
+    thread.granted ??= new Set();
+    return {
+      threadId: thread.id,
+      spaceId: thread.spaceId ?? "",
+      cwd,
+      permission: () => thread.permission,
+      ask: (request) => askUser(thread, request),
+      granted: thread.granted,
+    };
+  }
+
   function beginTurn(thread: Thread, prompt: string, images: string[] = []) {
     setStatus(thread, "running");
     const messageId = `msg_${newId()}`;
@@ -446,6 +464,7 @@ export function createThreadManager({
         env: thread.spaceId ? gitEnv(gitIdentity(thread.spaceId)) : {},
         signal: controller.signal,
         requestApproval: (request) => requestApproval(thread, request),
+        registerTools: toolsFor?.(toolScope(thread, repos[0]?.path ?? "")),
         startJob:
           startJob &&
           ((job) =>

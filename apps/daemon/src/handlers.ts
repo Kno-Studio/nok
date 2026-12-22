@@ -8,6 +8,7 @@ import {
   type ServerMessage,
 } from "@nok/contracts";
 import type { AgentRegistry } from "./agents/registry.ts";
+import { type BrowserRelay, createBrowserRelay } from "./browser/relay.ts";
 import { type Attachments, createAttachments } from "./files/attachments.ts";
 import { workRoots } from "./files/roots.ts";
 import type { PushLog } from "./orchestrator/push-log.ts";
@@ -27,6 +28,7 @@ export interface HandlerDeps {
   threads: ThreadManager;
   spaces: SpaceStore;
   profiles: ProfileStore;
+  browser?: BrowserRelay;
   agentStatus: () => Promise<AgentStatuses>;
   suggestRepos: () => Promise<RepoInfo[]>;
   history?: AgentRegistry["history"];
@@ -55,6 +57,7 @@ export function createHandler({
   terminals,
   attachments = createAttachments(),
   broadcast,
+  browser = createBrowserRelay({ broadcast }),
 }: HandlerDeps) {
   const workbench = createWorkbench({ terminals, spaces, threads });
   const spacesChanged = async () =>
@@ -75,6 +78,12 @@ export function createHandler({
         return { pong: true, at: Date.now() };
       case "hello":
         return { protocolVersion: PROTOCOL_VERSION, daemonVersion: DAEMON_VERSION };
+      case "browser.accept":
+        browser.accept(req.params.requestId);
+        return { ok: true };
+      case "browser.finish":
+        browser.finish(req.params.requestId, req.params.outcome);
+        return { ok: true };
       case "agents.status":
         return agentStatus();
       case "thread.start":

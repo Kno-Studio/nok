@@ -34,6 +34,9 @@ export function threadParams({
           [`mcp_servers.${MCP_SERVER_NAME}`]: {
             url: mcp.url,
             http_headers: { Authorization: `Bearer ${mcp.token}` },
+            // Nok's tools ask the user themselves, and wait as long as that takes.
+            default_tools_approval_mode: "approve",
+            tool_timeout_sec: 24 * 60 * 60,
           },
         }
       : null,

@@ -4,6 +4,7 @@ import type { AgentId, TerminalInfo, TerminalPush } from "@nok/contracts";
 import type { BackgroundJob, JobHandle } from "../adapters/types.ts";
 import { rpcError } from "../rpc-error.ts";
 import { createRing } from "./ring.ts";
+import { readScreen } from "./screen.ts";
 
 /** The slice of node-pty Nok uses, so tests can swap in a fake. */
 export interface Pty {
@@ -34,6 +35,8 @@ export interface OpenTerminal {
   cwd: string;
   cols: number;
   rows: number;
+  /** Tells every client, when it wasn't one of them that asked for the shell. */
+  announce?: boolean;
 }
 
 export interface OpenJob extends BackgroundJob {
@@ -45,12 +48,16 @@ export interface OpenJob extends BackgroundJob {
 interface Entry {
   info: TerminalInfo;
   ring: ReturnType<typeof createRing>;
+  size: { cols: number; rows: number };
+  lastOutput: number;
   /** Absent for a background job, which the agent runs. */
   pty?: Pty;
   stop?: () => void;
 }
 
 const BUFFER = 256 * 1024;
+/** A job writes to a pipe, so its lines only need room. */
+const JOB_SIZE = { cols: 400, rows: 30 };
 
 function cleanEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   const out: Record<string, string> = {};
@@ -82,6 +89,7 @@ export function createTerminals({
     return {
       output(data) {
         ring.push(data);
+        entry.lastOutput = Date.now();
         if (terminals.has(terminalId)) broadcast({ kind: "terminal_output", terminalId, data });
       },
       exit(exitCode) {
@@ -94,7 +102,7 @@ export function createTerminals({
   }
 
   return {
-    open({ spaceId, threadId, cwd, cols, rows }: OpenTerminal): TerminalInfo {
+    open({ spaceId, threadId, cwd, cols, rows, announce }: OpenTerminal): TerminalInfo {
       const terminalId = randomUUID();
       const pty = spawn(shell, ["-l"], { cwd, cols, rows, env: cleanEnv(env) });
       const info: TerminalInfo = {
@@ -107,9 +115,16 @@ export function createTerminals({
         exited: false,
         job: null,
       };
-      const handle = track({ info, pty, ring: createRing(bufferSize) });
+      const handle = track({
+        info,
+        pty,
+        ring: createRing(bufferSize),
+        size: { cols, rows },
+        lastOutput: Date.now(),
+      });
       pty.onData(handle.output);
       pty.onExit(({ exitCode }) => handle.exit(exitCode));
+      if (announce) broadcast({ kind: "terminal_opened", terminalId, terminal: { ...info } });
       return { ...info };
     },
     openJob({ spaceId, threadId, agent, command, cwd, stop }: OpenJob): JobHandle {
@@ -124,19 +139,34 @@ export function createTerminals({
         exited: false,
         job: { agent, canStop: stop !== undefined },
       };
-      const handle = track({ info, stop, ring: createRing(bufferSize) });
+      const handle = track({
+        info,
+        stop,
+        ring: createRing(bufferSize),
+        size: JOB_SIZE,
+        lastOutput: Date.now(),
+      });
       broadcast({ kind: "terminal_opened", terminalId, terminal: { ...info } });
       return handle;
     },
     list: (): TerminalInfo[] => [...terminals.values()].map((t) => ({ ...t.info })),
     attach: (terminalId: string) => find(terminalId).ring.text(),
+    /** What it shows, as plain text. */
+    screen(terminalId: string, lines: number): Promise<string> {
+      const { ring, size, info } = find(terminalId);
+      return readScreen({ data: ring.text(), ...size, piped: info.job !== null }, lines);
+    },
+    /** How long since it last printed something, in milliseconds. */
+    quietFor: (terminalId: string) => Date.now() - find(terminalId).lastOutput,
     input(terminalId: string, data: string) {
       const t = find(terminalId);
       if (!t.info.exited) t.pty?.write(data);
     },
     resize(terminalId: string, cols: number, rows: number) {
       const t = find(terminalId);
-      if (!t.info.exited) t.pty?.resize(cols, rows);
+      if (t.info.exited) return;
+      t.size = { cols, rows };
+      t.pty?.resize(cols, rows);
     },
     stop(terminalId: string) {
       const { info, stop } = find(terminalId);
