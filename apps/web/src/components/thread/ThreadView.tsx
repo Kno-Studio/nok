@@ -11,6 +11,7 @@ import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
 import { LimitNotice } from "./LimitNotice";
 import { PlanApproval } from "./PlanApproval";
+import { RunningJobs } from "./RunningJobs";
 import { StatusLine } from "./StatusLine";
 import { SubthreadBar } from "./SubthreadBar";
 import { COLUMN, Transcript } from "./Transcript";
@@ -93,6 +94,7 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
           <div className="rounded-row glass px-1 empty:hidden">
             <StatusLine thread={thread} />
           </div>
+          <RunningJobs threadId={thread.id} />
           {thread.parent ? (
             <SubthreadBar thread={thread} running={running} />
           ) : (
