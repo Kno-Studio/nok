@@ -12,6 +12,7 @@ import { getSession, useNok } from "@/state/session";
 import { openSettings, showThread, ui } from "@/state/ui";
 import { ProfilePage } from "./ProfilePage";
 import { ProfileSwitcher } from "./ProfileSwitcher";
+import { WorkingThreads } from "./WorkingThreads";
 
 function FooterAction({
   label,
@@ -99,6 +100,7 @@ export function Sidebar() {
           <Skeleton className="h-4 w-32" />
         </div>
       )}
+      <WorkingThreads />
       <div className="flex shrink-0 items-center justify-between p-2">
         <FooterAction label="Settings" keys="settings" onClick={() => openSettings()}>
           <Settings className="size-4" strokeWidth={1.75} />
