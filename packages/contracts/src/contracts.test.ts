@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AgentEvent, ClientRequest, ServerMessage } from "./index.ts";
+import { AgentEvent, alwaysAllowRule, ClientRequest, ServerMessage } from "./index.ts";
 
 describe("AgentEvent", () => {
   it("accepts a tool call", () => {
@@ -207,5 +207,29 @@ describe("messages with images", () => {
   it("takes only ids Nok made", () => {
     expect(send({ threadId: "t", prompt: "x", images: ["../../etc/passwd"] })).toBe(false);
     expect(send({ threadId: "t", prompt: "x", images: Array(9).fill(image) })).toBe(false);
+  });
+});
+
+describe("alwaysAllowRule", () => {
+  it("covers a command's family when what follows it can't change what it is", () => {
+    expect(alwaysAllowRule("pnpm test src/a.test.ts")).toBe("prefix:pnpm test");
+    expect(alwaysAllowRule("npm run build -- --watch")).toBe("prefix:npm run build");
+    expect(alwaysAllowRule("git status --short")).toBe("prefix:git status");
+  });
+
+  it("covers only the command itself otherwise", () => {
+    for (const command of [
+      "pnpm test && rm -rf dist",
+      "pnpm install left-pad",
+      "pnpm exec tsc",
+      "pnpm -r test",
+      "npm run",
+      "git push origin main",
+      "git diff --output=notes.txt",
+      "node build.mjs",
+      "rm -rf dist",
+    ]) {
+      expect(alwaysAllowRule(command), command).toBe(command);
+    }
   });
 });

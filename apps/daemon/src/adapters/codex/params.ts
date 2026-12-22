@@ -25,7 +25,7 @@ export function threadParams({
     cwd,
     model: pickModel(model),
     approvalPolicy: mode.approvalPolicy,
-    approvalsReviewer: "user",
+    approvalsReviewer: mode.approvalsReviewer,
     sandbox: mode.sandbox,
     developerInstructions: instructions ?? null,
     // Goes to Codex over stdin, so the turn token never shows in a process listing.
@@ -72,7 +72,7 @@ export function turnParams({
     cwd: repos[0]?.path ?? null,
     model: pickModel(model),
     approvalPolicy: CODEX_MODES[permission].approvalPolicy,
-    approvalsReviewer: "user",
+    approvalsReviewer: CODEX_MODES[permission].approvalsReviewer,
     sandboxPolicy: sandboxPolicy(permission, repos),
   };
 }

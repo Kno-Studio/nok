@@ -10,6 +10,7 @@ import { cn } from "cn";
 import {
   Check,
   ChevronDown,
+  FastForward,
   FilePen,
   ListChecks,
   type LucideIcon,
@@ -24,6 +25,10 @@ const MODES: Record<PermissionMode, { icon: LucideIcon; hint: string }> = {
   },
   supervised: { icon: ShieldCheck, hint: "Asks before edits and commands." },
   auto_edit: { icon: FilePen, hint: "Edits files without asking; asks before commands." },
+  auto: {
+    icon: FastForward,
+    hint: "Works without asking. A safety check stops risky actions.",
+  },
   full_access: { icon: Zap, hint: "Edits and runs anything without asking." },
 };
 

@@ -1,13 +1,8 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { AllowRule } from "@nok/contracts";
+import { AllowRule, CHAINING, RULE_PREFIX } from "@nok/contracts";
 import { z } from "zod";
 import { git } from "../git/exec.ts";
-
-const PREFIX = "prefix:";
-
-/** Anything that could run a second command after an allowed one. */
-const CHAINING = /[;&|`$<>\n\r(){}]/;
 
 const Settings = z.looseObject({ allow: z.array(z.unknown()).optional() });
 
@@ -67,8 +62,8 @@ export function removeRule(repoPath: string, rule: AllowRule): void {
  */
 export function ruleMatches(rule: AllowRule, command: string): boolean {
   const cmd = command.trim();
-  if (!rule.command.startsWith(PREFIX)) return rule.command === cmd;
-  const start = rule.command.slice(PREFIX.length).trim();
+  if (!rule.command.startsWith(RULE_PREFIX)) return rule.command === cmd;
+  const start = rule.command.slice(RULE_PREFIX.length).trim();
   if (!start || CHAINING.test(cmd)) return false;
   return cmd === start || cmd.startsWith(`${start} `);
 }

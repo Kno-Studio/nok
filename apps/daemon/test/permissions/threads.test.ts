@@ -97,7 +97,7 @@ describe("permission modes in threads", () => {
     await idle();
     expect(seen.decisions).toEqual([{ allow: true }]);
     expect(saved).toEqual([
-      { repoPath: "/r/shop-api", rule: { tool: "Bash", command: "pnpm lint" } },
+      { repoPath: "/r/shop-api", rule: { tool: "Bash", command: "prefix:pnpm lint" } },
     ]);
   });
 

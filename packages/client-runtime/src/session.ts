@@ -149,7 +149,7 @@ export function newThreadPermission(state: SessionState): PermissionMode {
     : "supervised";
 }
 
-const PERMISSIONS: PermissionMode[] = ["plan", "supervised", "auto_edit", "full_access"];
+const PERMISSIONS: PermissionMode[] = ["plan", "supervised", "auto_edit", "auto", "full_access"];
 const storedPermission = (value: string | null): PermissionMode =>
   PERMISSIONS.find((m) => m === value) ?? "supervised";
 

@@ -1,5 +1,6 @@
 import type { PermissionMode } from "@nok/contracts";
 import type { RepoRef } from "../../mcp/types.ts";
+import type { ApprovalsReviewer } from "./protocol/v2/ApprovalsReviewer.ts";
 import type { AskForApproval } from "./protocol/v2/AskForApproval.ts";
 import type { SandboxMode } from "./protocol/v2/SandboxMode.ts";
 import type { SandboxPolicy } from "./protocol/v2/SandboxPolicy.ts";
@@ -7,17 +8,36 @@ import type { SandboxPolicy } from "./protocol/v2/SandboxPolicy.ts";
 interface CodexMode {
   approvalPolicy: AskForApproval;
   sandbox: SandboxMode;
+  /** Who answers when it asks. */
+  approvalsReviewer: ApprovalsReviewer;
 }
 
 /**
- * Every ask goes to the user, never Codex's own reviewer. Supervised asks before anything not
- * known to be read-only; Auto-edit lets Codex work inside the sandbox and ask to leave it.
+ * Supervised asks before anything not known to be read-only. Auto-edit and Auto let Codex work
+ * inside the sandbox and ask to leave it: the user in Auto-edit, Codex's own reviewer in Auto.
  */
 export const CODEX_MODES: Record<PermissionMode, CodexMode> = {
-  plan: { approvalPolicy: "untrusted", sandbox: "read-only" },
-  supervised: { approvalPolicy: "untrusted", sandbox: "workspace-write" },
-  auto_edit: { approvalPolicy: "on-request", sandbox: "workspace-write" },
-  full_access: { approvalPolicy: "never", sandbox: "danger-full-access" },
+  plan: { approvalPolicy: "untrusted", sandbox: "read-only", approvalsReviewer: "user" },
+  supervised: {
+    approvalPolicy: "untrusted",
+    sandbox: "workspace-write",
+    approvalsReviewer: "user",
+  },
+  auto_edit: {
+    approvalPolicy: "on-request",
+    sandbox: "workspace-write",
+    approvalsReviewer: "user",
+  },
+  auto: {
+    approvalPolicy: "on-request",
+    sandbox: "workspace-write",
+    approvalsReviewer: "auto_review",
+  },
+  full_access: {
+    approvalPolicy: "never",
+    sandbox: "danger-full-access",
+    approvalsReviewer: "user",
+  },
 };
 
 /** Codex has no plan mode of its own, so Plan is a read-only sandbox plus this ask. */

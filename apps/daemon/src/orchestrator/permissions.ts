@@ -1,4 +1,10 @@
-import type { AllowRule, GitIdentity, PermissionMode, ThreadRepo } from "@nok/contracts";
+import {
+  type AllowRule,
+  alwaysAllowRule,
+  type GitIdentity,
+  type PermissionMode,
+  type ThreadRepo,
+} from "@nok/contracts";
 import type { ApprovalRequest, ApprovalDecision as TurnDecision } from "../adapters/types.ts";
 import { commandOf, isAllowed } from "../permissions/rules.ts";
 
@@ -52,7 +58,7 @@ export async function preAnswer({
   return allowed ? { allow: true } : null;
 }
 
-/** Saves the exact command as a rule in the repo it ran in. */
+/** Saves the command, or its family, as a rule in the repo it ran in. */
 export function rememberCommand(
   rules: RuleStore | undefined,
   repos: ThreadRepo[],
@@ -62,7 +68,8 @@ export function rememberCommand(
   if (!rules || toolName !== COMMAND_TOOL) return;
   const command = commandOf(input)?.trim();
   const repo = repoForCommand(repos, input);
-  if (command && repo) rules.add(repo.repoPath, { tool: COMMAND_TOOL, command });
+  if (command && repo)
+    rules.add(repo.repoPath, { tool: COMMAND_TOOL, command: alwaysAllowRule(command) });
 }
 
 /** Commits by the agent's own git run under the profile's identity too. */

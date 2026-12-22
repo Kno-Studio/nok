@@ -1,4 +1,4 @@
-import type { Approval, ApprovalDecision } from "@nok/contracts";
+import { type Approval, type ApprovalDecision, alwaysAllowRule, RULE_PREFIX } from "@nok/contracts";
 import { AskCard } from "@nok/ui/components/ask-card";
 import { Button } from "@nok/ui/components/button";
 import { CommandBlock } from "@nok/ui/components/command-block";
@@ -36,7 +36,10 @@ export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
     setAnswered(true);
     onAnswer(approval.id, decision, always);
   };
-  const command = approval.toolName === "Bash" && typeof input?.command === "string";
+  const command =
+    approval.toolName === "Bash" && typeof input?.command === "string" ? input.command : null;
+  const rule = command === null ? "" : alwaysAllowRule(command);
+  const family = rule.startsWith(RULE_PREFIX) ? rule.slice(RULE_PREFIX.length) : null;
   const answerRef = useRef(answer);
   answerRef.current = answer;
 
@@ -66,10 +69,10 @@ export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
       description={action.description ?? repoName ?? (action.kind === "edit" ? dir : undefined)}
       aside={lines && approval.toolName !== "Write" && <LineCounts {...countLines(lines)} />}
       options={
-        // Only a command can be remembered: it's saved as an exact rule in its repo.
-        command && (
+        // Only a command can be remembered: it's saved as a rule in its repo.
+        command !== null && (
           <Button variant="quiet" disabled={answered} onClick={() => answer("allow", true)}>
-            Always allow in this repo
+            {family ? `Always allow “${family}” here` : "Always allow in this repo"}
           </Button>
         )
       }
@@ -93,7 +96,7 @@ export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
         </>
       }
     >
-      {command ? (
+      {command !== null ? (
         <CommandBlock command={action.target} />
       ) : (
         action.preview && <DiffLines lines={action.preview} />

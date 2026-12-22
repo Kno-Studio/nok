@@ -101,7 +101,7 @@ Clients talk only to the daemon; the daemon drives the official agent CLIs and f
 | Cross-repo linker | Links routes ↔ client calls, shared packages, env vars, DB schema ↔ models | Rules per framework (NestJS, Next.js, FastAPI first) | V4 |
 | Nok MCP server | Exposes Nok to every agent: `nok_search` and `nok_repo_map`; later `nok_symbol`, `nok_memory`, `nok_session_search` (V2), `nok_skill_view`, `nok_impact` (V4) | MCP TypeScript SDK, localhost HTTP with a per-thread token | Two tools built |
 | Git service | Optional worktree per thread per repo, diff, commit; push and PRs later | `git` CLI | Built (no push or PRs) |
-| Permissions | Nok modes (Plan, Supervised, Auto-edit, Full access) mapped to each agent’s flags; always-allow rules; trusted repos | Claude `--permission-mode`, Codex approval policy + sandbox | Built |
+| Permissions | Nok modes (Plan, Supervised, Auto-edit, Auto, Full access) mapped to each agent’s flags; always-allow rules; trusted repos | Claude `--permission-mode`, Codex approval policy + sandbox | Built |
 | Reviewer | After a thread, proposes memory and skill patches for you to approve | A cheap headless run on the user’s own provider | V4 |
 | Storage | Events, threads, spaces, profiles; transcript search (FTS5) in V2 | SQLite (`better-sqlite3`) + Drizzle | Built (no search) |
 
@@ -157,7 +157,7 @@ The agents bring their own tools; Nok adds context tools and is the place where 
 - **Agent tools:** Claude Code and Codex already read files, edit, run shell commands, search the web and run background commands. Nok does not rebuild these; it renders each call as a row.
 - **Nok tools:** the Nok MCP server adds search and a repo map. They are read-only or Nok-scoped, so they run without prompts.
 - **Approvals:** when an agent wants an action that needs permission, the request comes through the agent’s own approval channel (Claude’s permission hook, Codex app-server approval requests). Nok shows it as a card in the thread (and, from V3, on the phone).
-- **Modes (composer chip, per thread):** Plan (read-only, propose only), Supervised (ask before edits and commands; the default), Auto-edit (edits go through, commands ask), Full access (nothing asks; only when every repo in the space is trusted). Each maps to the agent’s own flags.
+- **Modes (composer chip, per thread):** Plan (read-only, propose only), Supervised (ask before edits and commands; the default), Auto-edit (edits go through, commands ask), Auto (nothing asks; the agent’s own safety check, Claude’s auto mode or Codex’s reviewer, stops risky actions), Full access (nothing asks; only when every repo in the space is trusted). Each maps to the agent’s own flags.
 - **Always-allow rules:** “always allow `pnpm test` in this repo” is saved in the repo’s `.nok/settings.json`, so the same command never asks twice.
 - **Background jobs:** dev servers and watchers the agent starts appear in the Terminal tab, each as its own tab with live output. Codex jobs have a Stop button; Claude’s end when the thread is stopped. The user’s own shell is a separate tab in the same worktree.
 

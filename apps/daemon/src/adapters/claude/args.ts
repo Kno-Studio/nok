@@ -8,6 +8,7 @@ export const CLAUDE_MODES: Record<PermissionMode, string> = {
   plan: "plan",
   supervised: "default",
   auto_edit: "acceptEdits",
+  auto: "auto",
   full_access: "bypassPermissions",
 };
 
