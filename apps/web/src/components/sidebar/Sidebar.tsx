@@ -4,8 +4,10 @@ import { PageDots } from "@nok/ui/components/page-dots";
 import { Skeleton } from "@nok/ui/components/skeleton";
 import { SwipePages } from "@nok/ui/components/swipe-pages";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@nok/ui/components/tooltip";
+import { cn } from "cn";
 import { Search, Settings } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useFolderDrop } from "@/hooks/useFolderDrop";
 import { Keys } from "@/shortcuts/Keys";
 import type { ShortcutId } from "@/shortcuts/registry";
 import { getSession, useNok } from "@/state/session";
@@ -54,6 +56,8 @@ export function Sidebar() {
   const [near, setNear] = useState(current);
   useEffect(() => setNear(current), [current]);
 
+  const drop = useFolderDrop();
+
   const threadsBySpace = useMemo(() => {
     const map = new Map<string, ThreadState[]>();
     for (const id of threads.order) {
@@ -71,7 +75,14 @@ export function Sidebar() {
   };
 
   return (
-    <aside aria-label="Sidebar" className="flex h-full min-w-0 flex-col bg-raised">
+    <aside
+      aria-label="Sidebar"
+      className={cn(
+        "flex h-full min-w-0 flex-col bg-raised transition-colors",
+        drop.over && "bg-selected",
+      )}
+      {...drop.props}
+    >
       <div className="app-drag flex h-header shrink-0 items-center pr-2 pl-toggle-inset">
         <ProfileSwitcher shown={near} />
       </div>

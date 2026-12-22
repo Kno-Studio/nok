@@ -45,6 +45,7 @@ export function buildMenu(run: (id: ShortcutId) => void, dev: boolean): Menu {
       label: "File",
       submenu: [
         item("new-thread"),
+        item("open-folder", "Open Folder…"),
         ...(mac
           ? []
           : [item("settings"), { type: "separator" as const }, { role: "quit" as const }]),

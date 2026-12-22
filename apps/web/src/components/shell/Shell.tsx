@@ -10,6 +10,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useThreadToasts } from "@/hooks/useThreadToasts";
 import { digitIndex } from "@/shortcuts/registry";
 import { useShortcuts } from "@/shortcuts/useShortcuts";
+import { openFolder } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
 import { useTerminalFeed } from "@/state/terminals";
 import { openSettings, showNewThread, showThread, toggleSidebar, ui, useUi } from "@/state/ui";
@@ -45,6 +46,7 @@ export function Shell() {
       session.openThread(null);
       showNewThread();
     },
+    "open-folder": () => void openFolder(),
     sidebar: toggleSidebar,
     workbench: toggleWorkbench,
     terminal: () => void showTerminal(),

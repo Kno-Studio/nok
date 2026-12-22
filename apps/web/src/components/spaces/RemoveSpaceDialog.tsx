@@ -23,7 +23,7 @@ export function RemoveSpaceDialog({
       <DialogContent showCloseButton={false} className="w-[min(400px,calc(100vw-48px))] gap-3">
         <DialogTitle>Remove {space?.name}?</DialogTitle>
         <DialogDescription>
-          The space and its threads leave the sidebar. Your repos and their files stay as they are.
+          It leaves the sidebar with its threads. Your files stay as they are.
         </DialogDescription>
         <DialogFooter className="pt-2">
           <DialogClose render={<Button variant="ghost" />}>Cancel</DialogClose>
@@ -33,7 +33,7 @@ export function RemoveSpaceDialog({
               onOpenChange(false);
             }}
           >
-            Remove space
+            Remove
           </Button>
         </DialogFooter>
       </DialogContent>

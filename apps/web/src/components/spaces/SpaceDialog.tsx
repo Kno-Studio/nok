@@ -121,7 +121,7 @@ export function SpaceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false}>
         <form onSubmit={save} className="flex flex-col gap-5">
-          <DialogTitle>{space ? "Edit space" : "New space"}</DialogTitle>
+          <DialogTitle>{space ? `Edit ${space.name}` : "New space"}</DialogTitle>
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor={nameId} className="text-xs font-semibold text-fg-2">
@@ -156,8 +156,8 @@ export function SpaceDialog({
             </fieldset>
           )}
 
-          <section aria-label="Repos in this space" className="flex flex-col gap-1.5">
-            <span className="text-xs font-semibold text-fg-2">Repos</span>
+          <section aria-label="Folders in this space" className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-fg-2">Folders</span>
             {repos.length === 0 ? (
               <p className="text-sm text-fg-3">
                 Add at least one. The first is where the agent works; the others it can read and
@@ -186,12 +186,12 @@ export function SpaceDialog({
             )}
             <div className="flex gap-2 pt-1">
               <label htmlFor={pathId} className="sr-only">
-                Repo path
+                Folder path
               </label>
               <Input
                 id={pathId}
                 value={path}
-                placeholder="Paste a repo path, e.g. ~/dev/api"
+                placeholder="Paste a path, e.g. ~/dev/api"
                 aria-invalid={pathError ? true : undefined}
                 className="font-mono text-xs"
                 onChange={(e) => {

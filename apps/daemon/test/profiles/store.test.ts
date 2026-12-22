@@ -7,7 +7,12 @@ import { createSpaceStore } from "../../src/spaces/store.ts";
 function setup() {
   const db = openDb(":memory:");
   let n = 0;
-  const repo = (path: string) => ({ path, name: path.split("/").pop() ?? path, branch: "main" });
+  const repo = (path: string) => ({
+    path,
+    name: path.split("/").pop() ?? path,
+    branch: "main",
+    git: true,
+  });
   const profiles = createProfileStore(db, { home: "/home/nok", newId: () => `${++n}` });
   const spaces = createSpaceStore(db, {
     newId: () => `${++n}`,

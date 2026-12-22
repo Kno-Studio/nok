@@ -9,6 +9,7 @@ import {
   AlertDialogTitle,
 } from "@nok/ui/components/alert-dialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { FolderDialog } from "@/components/spaces/FolderDialog";
 import { RemoveSpaceDialog } from "@/components/spaces/RemoveSpaceDialog";
 import { SpaceDialog } from "@/components/spaces/SpaceDialog";
 import { TrustDialog } from "@/components/spaces/TrustDialog";
@@ -28,6 +29,7 @@ export function Dialogs() {
   return (
     <>
       <SettingsDialog />
+      <FolderDialog />
       <SpaceDialog
         open={spaceDialog.open}
         space={editing}

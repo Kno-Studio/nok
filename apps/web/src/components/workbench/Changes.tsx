@@ -1,7 +1,21 @@
 import { changeCount, type ThreadState } from "@nok/client-runtime";
+import type { ThreadRepo } from "@nok/contracts";
+import { Button } from "@nok/ui/components/button";
 import { EmptyState } from "@nok/ui/components/empty-state";
+import { getSession, useNok } from "@/state/session";
 import { ChangeList } from "./ChangeList";
 import { CommitBar } from "./CommitBar";
+
+function NoGit({ thread, path }: { thread: ThreadState; path: string }) {
+  const session = getSession();
+  const setUp = () =>
+    session.run(session.request("repo.init", { path }).then(() => session.openThread(thread.id)));
+  return (
+    <EmptyState title="No git in this folder" action={<Button onClick={setUp}>Set up git</Button>}>
+      Changes and commits need it.
+    </EmptyState>
+  );
+}
 
 /** What the open thread changed, and the commit. */
 export function Changes({ thread }: { thread?: ThreadState }) {
@@ -9,7 +23,13 @@ export function Changes({ thread }: { thread?: ThreadState }) {
   const committable =
     thread?.changes?.reduce((n, r) => n + r.files.filter((f) => f.byThread).length, 0) ?? 0;
   const others = count - committable;
-  const branches = [...new Set(thread?.repos.map((r) => r.branch ?? "detached HEAD"))];
+  const space = useNok((s) => s.spaces?.find((x) => x.id === thread?.spaceId));
+  // A thread learns its branch when a turn starts; git may have been set up since.
+  const branchOf = (r: ThreadRepo) =>
+    r.branch ?? space?.repos.find((s) => s.path === r.repoPath)?.branch ?? "detached HEAD";
+  const branches = [...new Set(thread?.repos.map(branchOf))];
+  const plain = space?.repos.every((r) => !r.git) ? space.repos[0] : undefined;
+  if (thread && plain) return <NoGit thread={thread} path={plain.path} />;
   return (
     <>
       <div className="min-h-0 flex-1">

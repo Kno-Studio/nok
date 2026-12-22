@@ -3,6 +3,7 @@ export type ShortcutId =
   | "settings"
   | "shortcuts"
   | "new-thread"
+  | "open-folder"
   | "sidebar"
   | "workbench"
   | "terminal"
@@ -28,6 +29,7 @@ export interface Shortcut {
  */
 export const SHORTCUTS: Shortcut[] = [
   { id: "palette", keys: ["mod", "k"], label: "Command palette", group: "General" },
+  { id: "open-folder", keys: ["mod", "o"], label: "Open folder", group: "General" },
   { id: "settings", keys: ["mod", ","], label: "Settings", group: "General" },
   { id: "shortcuts", keys: ["mod", "/"], label: "Keyboard shortcuts", group: "General" },
   { id: "new-thread", keys: ["mod", "n"], label: "New thread", group: "Thread" },

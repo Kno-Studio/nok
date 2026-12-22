@@ -15,6 +15,10 @@ export interface DesktopBridge {
   daemon: { url: string; token: string };
   app: { version: string; electron: string; platform: string };
   revealInFinder(path: string): Promise<void>;
+  /** The system's folder picker; null when it's cancelled. */
+  pickFolder(): Promise<string | null>;
+  /** Where a dropped file or folder is on disk. */
+  pathForFile(file: File): string;
   notify(notice: SystemNotice): void;
   openExternal(url: string): Promise<void>;
   /** A notice was clicked. Returns an unsubscribe. */

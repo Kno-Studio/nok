@@ -1,6 +1,6 @@
 # Projects, combined spaces and agent-started threads
 
-Status on 2026-12-23: **approved.** Step 1 comes before the `v0.2.0` release and the rest after it. It moves "parallel runs" forward from V5.
+Status on 2026-12-23: **approved.** Steps 1 and 2 are built. It moves "parallel runs" forward from V5.
 
 ## What you get
 

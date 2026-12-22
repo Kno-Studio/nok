@@ -66,7 +66,7 @@ export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGrou
       {renaming ? (
         <input
           ref={field}
-          aria-label="Space name"
+          aria-label="Name"
           defaultValue={space.name}
           maxLength={80}
           onBlur={(e) => finishRename(e.currentTarget.value)}
@@ -118,7 +118,7 @@ export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGrou
                   <Pencil /> Rename
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => ui.set({ spaceDialog: { open: true, space } })}>
-                  <FolderGit2 /> Edit repos
+                  <FolderGit2 /> Edit folders
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => ui.set({ removingSpace: space })}>
                   <Trash2 /> Remove

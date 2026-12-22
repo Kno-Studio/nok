@@ -7,7 +7,7 @@ import { ui } from "@/state/ui";
 
 export function RepoChip({ space }: { space: Space }) {
   const [first, ...rest] = space.repos;
-  const label = first ? `${first.name}${rest.length ? ` +${rest.length}` : ""}` : "No repos";
+  const label = first ? `${first.name}${rest.length ? ` +${rest.length}` : ""}` : "No folders";
   return (
     <Popover>
       <PopoverTrigger render={<Button variant="quiet" size="chip" />}>
@@ -16,7 +16,7 @@ export function RepoChip({ space }: { space: Space }) {
         <ChevronDown aria-hidden="true" className="size-3 text-fg-4" strokeWidth={2} />
       </PopoverTrigger>
       <PopoverContent side="top" align="start" sideOffset={8} className="w-96">
-        <PopoverTitle className="px-2 pt-1">Repos in {space.name}</PopoverTitle>
+        <PopoverTitle className="px-2 pt-1">Folders in {space.name}</PopoverTitle>
         <div className="flex flex-col">
           {space.repos.map((repo, i) => (
             <RepoLine
@@ -32,7 +32,7 @@ export function RepoChip({ space }: { space: Space }) {
           className="mt-1 self-start"
           onClick={() => ui.set({ spaceDialog: { open: true, space } })}
         >
-          Edit repos
+          Edit folders
         </Button>
       </PopoverContent>
     </Popover>
