@@ -1,8 +1,8 @@
-import type { ThreadState } from "@nok/client-runtime";
+import { subthreadsOf, type ThreadState } from "@nok/client-runtime";
 import type { Space } from "@nok/contracts";
 import { EdgeFade } from "@nok/ui/components/edge-fade";
 import { NoticeRow } from "@nok/ui/components/notice-row";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useHeight } from "@/hooks/useHeight";
 import { otherReady, planName } from "@/lib/agents";
 import { getSession, useNok } from "@/state/session";
@@ -11,6 +11,7 @@ import { ComposerOptions } from "./ComposerOptions";
 import { LimitNotice } from "./LimitNotice";
 import { PlanApproval } from "./PlanApproval";
 import { StatusLine } from "./StatusLine";
+import { SubthreadBar } from "./SubthreadBar";
 import { COLUMN, Transcript } from "./Transcript";
 
 const RESUME_PROMPT = "Continue.";
@@ -28,12 +29,15 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
   const dockHeight = useHeight(dock);
   const plan = useNok((s) => planName(s.agents, thread.agent));
   const other = useNok((s) => otherReady(s.agents, thread.agent));
+  const threads = useNok((s) => s.threads);
+  const subthreads = useMemo(() => subthreadsOf(threads, thread.id), [threads, thread.id]);
   // Paths in tool rows are shown relative to where the thread works (its worktrees, if any).
   const repos = thread.repos.length
     ? thread.repos.map((r) => ({ name: r.name, path: r.path }))
     : space.repos;
   const running = thread.status === "running" || thread.status === "waiting";
   const planReady =
+    thread.parent === null &&
     thread.permission === "plan" &&
     thread.status === "idle" &&
     thread.items.some((it) => it.kind === "assistant" || it.kind === "tools");
@@ -43,6 +47,7 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
       <Transcript
         key={thread.id}
         items={thread.items}
+        subthreads={subthreads}
         plan={thread.plan}
         repos={repos}
         dockHeight={dockHeight}
@@ -81,27 +86,33 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
           <div className="rounded-row glass px-1 empty:hidden">
             <StatusLine thread={thread} />
           </div>
-          <Composer
-            key={thread.id}
-            draft={thread.id}
-            size="reply"
-            label="Reply"
-            placeholder="Reply, or steer the agent"
-            running={running}
-            onStop={session.interrupt}
-            onSubmit={canSend ? session.sendMessage : undefined}
-            files={() => session.request("repo.files", { spaceId: space.id }).then((r) => r.files)}
-            multiRepo={space.repos.length > 1}
-            options={
-              <ComposerOptions
-                space={space}
-                model={thread.model}
-                agent={thread.agent}
-                permission={thread.permission}
-                worktree={thread.mode === "worktree" ? { on: true } : null}
-              />
-            }
-          />
+          {thread.parent ? (
+            <SubthreadBar thread={thread} running={running} />
+          ) : (
+            <Composer
+              key={thread.id}
+              draft={thread.id}
+              size="reply"
+              label="Reply"
+              placeholder="Reply, or steer the agent"
+              running={running}
+              onStop={session.interrupt}
+              onSubmit={canSend ? session.sendMessage : undefined}
+              files={() =>
+                session.request("repo.files", { spaceId: space.id }).then((r) => r.files)
+              }
+              multiRepo={space.repos.length > 1}
+              options={
+                <ComposerOptions
+                  space={space}
+                  model={thread.model}
+                  agent={thread.agent}
+                  permission={thread.permission}
+                  worktree={thread.mode === "worktree" ? { on: true } : null}
+                />
+              }
+            />
+          )}
         </div>
       </div>
     </div>

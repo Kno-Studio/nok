@@ -62,7 +62,7 @@ export function Sidebar() {
     const map = new Map<string, ThreadState[]>();
     for (const id of threads.order) {
       const thread = threads.byId[id];
-      if (!thread?.spaceId) continue;
+      if (!thread?.spaceId || thread.parent) continue;
       map.set(thread.spaceId, [...(map.get(thread.spaceId) ?? []), thread]);
     }
     return map;

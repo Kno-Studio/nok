@@ -41,12 +41,13 @@ export function MainPane() {
   const notice = blocker ?? requestError;
   const canSend = status === "connected" && agentReady;
 
+  const parent = useNok((s) => s.threads.byId[thread?.parent?.id ?? ""]);
   const title = thread?.title ?? (reopening ? "" : "New thread");
   const place = (thread ? threadSpace : space)?.name ?? "Nok";
 
   return (
     <main className="flex h-full min-w-0 flex-col">
-      <ThreadHeader place={place} title={title} agent={thread?.agent ?? newAgent} />
+      <ThreadHeader place={place} parent={parent} title={title} agent={thread?.agent ?? newAgent} />
       <div className="relative min-h-0 flex-1">
         {(spaces === null || reopening) && status !== "offline" ? (
           <div role="status" aria-busy="true" aria-label="Loading" className="px-8 pt-[18vh]">

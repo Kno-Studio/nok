@@ -1,19 +1,22 @@
-import type { TranscriptItem } from "@nok/client-runtime";
+import type { ThreadState, TranscriptItem } from "@nok/client-runtime";
 import type { ApprovalDecision, PlanStep } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { ArrowDown } from "lucide-react";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RepoScope } from "@/lib/tool-summary";
 import { editsByTurn } from "@/lib/turn-edits";
-import { proposedPlan, workByTurn } from "@/lib/turn-work";
+import { proposedPlan, splitSubthreads, workByTurn } from "@/lib/turn-work";
 import { turnsOf } from "@/lib/turns";
 import { EditedFiles } from "./EditedFiles";
+import { SubthreadRows } from "./SubthreadRows";
 import { ThreadDial } from "./ThreadDial";
 import { TranscriptRow } from "./TranscriptRow";
 import { TurnWorkRow } from "./TurnWorkRow";
 
 interface TranscriptProps {
   items: TranscriptItem[];
+  /** Threads this one's agents started, shown in the turn that did. */
+  subthreads: ThreadState[];
   plan?: PlanStep[] | null;
   repos?: RepoScope;
   /** Height of the composer floating over the bottom, which the end of the thread clears. */
@@ -29,6 +32,7 @@ export const COLUMN = "w-full max-w-3xl";
 
 export function Transcript({
   items,
+  subthreads,
   plan = null,
   repos,
   dockHeight,
@@ -92,7 +96,8 @@ export function Transcript({
             // (approvals leave from the end), so keys stay stable.
             const key = `${index}-${item.id}`;
             const files = edits.get(index);
-            const turn = work.get(index);
+            const all = work.get(index);
+            const { work: turn, started } = splitSubthreads(all, subthreads);
             // A turn's steps are in its work row, so only a proposed plan shows where it came.
             const shown =
               item.kind === "tools" && work.size > 0
@@ -102,6 +107,7 @@ export function Transcript({
               <Fragment key={key}>
                 <TranscriptRow item={shown} plan={plan} repos={repos} onAnswer={onAnswer} />
                 {turn && <TurnWorkRow work={turn} startedAt={startedAt} repos={repos} />}
+                {started.length > 0 && <SubthreadRows threads={started} />}
                 {files && <EditedFiles files={files} repos={repos} />}
               </Fragment>
             );

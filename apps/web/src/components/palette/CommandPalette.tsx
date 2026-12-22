@@ -106,7 +106,7 @@ function Palette() {
   const recent = threads.order
     .flatMap((id) => threads.byId[id] ?? [])
     .sort((a, b) => (b.statusAt ?? 0) - (a.statusAt ?? 0));
-  const shown = search ? recent : recent.slice(0, RECENT);
+  const shown = search ? recent : recent.filter((t) => !t.parent).slice(0, RECENT);
 
   return (
     <Command loop filter={(_, query, keywords) => paletteScore(keywords?.join(" ") ?? "", query)}>

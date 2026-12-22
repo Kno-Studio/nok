@@ -1,4 +1,4 @@
-import type { ToolCallView, TranscriptItem } from "@nok/client-runtime";
+import type { ThreadState, ToolCallView, TranscriptItem } from "@nok/client-runtime";
 
 export interface TurnWork {
   steps: ToolCallView[];
@@ -27,4 +27,16 @@ export function workByTurn(items: TranscriptItem[]): Map<number, TurnWork> {
     }
   });
   return turns;
+}
+
+/** Takes the calls that started a sub-thread out of a turn's steps: those get their own rows. */
+export function splitSubthreads(
+  work: TurnWork | undefined,
+  subthreads: ThreadState[],
+): { work: TurnWork | undefined; started: ThreadState[] } {
+  if (!work || subthreads.length === 0) return { work, started: [] };
+  const calls = new Set(work.steps.map((call) => call.id));
+  const started = subthreads.filter((t) => t.parent && calls.has(t.parent.toolCallId));
+  const own = new Set(started.map((t) => t.parent?.toolCallId));
+  return { work: { ...work, steps: work.steps.filter((call) => !own.has(call.id)) }, started };
 }

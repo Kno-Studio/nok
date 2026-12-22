@@ -15,7 +15,7 @@ Design canvas: https://claude.ai/artifact/GX3VtTAT8pAXtxpX4bChmS
 | screens/Settings.html | Settings > Agents, default mode | V1 |
 
 ## Rules
-- Greys first. Ink for emphasis, four text greys (`fg` to `fg-4`), lines only where a control needs an edge.
+- Greys first. Ink for emphasis, four text greys (`fg` to `fg-4`), lines only where a control needs an edge, and in the sidebar to join threads to their project and sub-threads to their thread.
 - Colour only where it means something: green and red in diffs, red for failures, and the three tints under Tokens. No brand accent.
 - Menus and popovers are glass: `glass` over a 16px blur, solid when the system asks for less transparency.
 - No dividers and no outlined cards, except the `AskCard`. Separate with space. No bars down the left of a block either: notices are soft filled blocks with an icon (`NoticeRow`), and anything waiting on the user is an `AskCard`.
@@ -43,7 +43,7 @@ Values live in TypeScript (`packages/tokens/src`) and `pnpm --filter @nok/tokens
 - Tailwind's own palette, sizes and radii are reset, so only these names exist. `pnpm lint` also runs `scripts/check-styles.mjs`, which rejects raw colours, raw lengths and off-grid spacing.
 
 ## Components (`@nok/ui`)
-shadcn primitives (added with the shadcn CLI, restyled with tokens) plus Nok's own: `NoticeRow`, `AskCard`, `MessageDial`, `DiffLines`, `CommandBlock`, `LineCounts`, `Meter`, `SettingGroup` and `SettingRow`, `Segmented`, `Switch`, `TabStrip`, `EdgeFade`, `SidebarRow`, `SidebarGroup`, `SidePane`, `SwipePages`, `PageDots`, `ImageThumb`, `ImagePreview`, `StatusMark`, `ToolRow`, `WorkRow`, `EmptyState`, `Skeleton`. The app adds no new look of its own: a new look is a token or a component here.
+shadcn primitives (added with the shadcn CLI, restyled with tokens) plus Nok's own: `NoticeRow`, `AskCard`, `MessageDial`, `DiffLines`, `CommandBlock`, `LineCounts`, `Meter`, `SettingGroup` and `SettingRow`, `Segmented`, `Switch`, `TabStrip`, `EdgeFade`, `SidebarRow`, `SidebarGroup`, `TreeRow`, `SidePane`, `SwipePages`, `PageDots`, `ImageThumb`, `ImagePreview`, `StatusMark`, `ToolRow`, `WorkRow`, `EmptyState`, `Skeleton`. The app adds no new look of its own: a new look is a token or a component here.
 
 ## Logo
 logo/nok-mark.svg (black) and logo/nok-mark-white.svg. The app icon is the white mark on a near-black rounded square: `apps/desktop/build/icon.svg`. After changing it, run `pnpm --filter @nok/desktop icon` and commit the files it writes.

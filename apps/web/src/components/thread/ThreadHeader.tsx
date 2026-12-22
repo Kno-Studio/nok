@@ -1,5 +1,6 @@
 import type { AgentId } from "@nok/contracts";
 import { cn } from "cn";
+import { getSession } from "@/state/session";
 import { useUi } from "@/state/ui";
 import { UsageMeter } from "./UsageMeter";
 
@@ -9,10 +10,13 @@ import { UsageMeter } from "./UsageMeter";
  */
 export function ThreadHeader({
   place,
+  parent,
   title,
   agent,
 }: {
   place: string;
+  /** The main thread, when this is one its agent started. */
+  parent?: { id: string; title: string };
   title: string;
   agent: AgentId;
 }) {
@@ -30,6 +34,20 @@ export function ThreadHeader({
       <span aria-hidden="true" className="text-fg-4">
         /
       </span>
+      {parent && (
+        <>
+          <button
+            type="button"
+            onClick={() => getSession().openThread(parent.id)}
+            className="max-w-60 truncate rounded-control text-fg-3 outline-none hover:text-fg focus-visible:text-fg"
+          >
+            {parent.title}
+          </button>
+          <span aria-hidden="true" className="text-fg-4">
+            /
+          </span>
+        </>
+      )}
       <span className="truncate font-semibold text-fg">{title}</span>
       <UsageMeter agent={agent} />
     </header>
