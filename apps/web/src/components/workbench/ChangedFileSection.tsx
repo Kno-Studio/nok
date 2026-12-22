@@ -1,6 +1,7 @@
 import type { ChangedFile } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { LineCounts } from "@nok/ui/components/line-counts";
+import { Reveal } from "@nok/ui/components/reveal";
 import { cn } from "cn";
 import { ChevronRight, FileSearch } from "lucide-react";
 import { showFile } from "@/state/workbench";
@@ -82,8 +83,8 @@ export function ChangedFileSection({
           </Button>
         )}
       </div>
-      {open &&
-        (file.patch ? (
+      <Reveal open={open}>
+        {file.patch ? (
           <div className="px-2 pt-1 pb-3">
             <div className="overflow-hidden rounded-row">
               <FilePatch patch={file.patch} />
@@ -93,7 +94,8 @@ export function ChangedFileSection({
           <p className="pt-1 pb-3 pl-9 text-sm text-fg-3">
             {file.additions === null ? "Binary file." : "Too large to show here."}
           </p>
-        ))}
+        )}
+      </Reveal>
     </section>
   );
 }

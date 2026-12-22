@@ -2,6 +2,7 @@ import { AGENT_IDS, AGENT_NAMES, type AgentId, type Profile } from "@nok/contrac
 import { Button } from "@nok/ui/components/button";
 import { Input } from "@nok/ui/components/input";
 import { NoticeRow } from "@nok/ui/components/notice-row";
+import { Reveal } from "@nok/ui/components/reveal";
 import { Segmented } from "@nok/ui/components/segmented";
 import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
 import { cn } from "cn";
@@ -172,10 +173,10 @@ function ProfileItem({ profile }: { profile: Profile }) {
           strokeWidth={1.75}
         />
       </button>
-      {open && (
-        // Keyed by content, so a save from another window resets the form.
+      <Reveal open={open}>
+        {/* Keyed by content, so a save from another window resets the form. */}
         <ProfileForm key={JSON.stringify(profile)} profile={profile} />
-      )}
+      </Reveal>
     </div>
   );
 }

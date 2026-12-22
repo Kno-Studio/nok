@@ -1,8 +1,8 @@
 import { activeSpace, emptyThreads } from "@nok/client-runtime";
-import { Skeleton } from "@nok/ui/components/skeleton";
 import { useRef } from "react";
 import { NewThread } from "@/components/thread/NewThread";
 import { ThreadHeader } from "@/components/thread/ThreadHeader";
+import { NewThreadSkeleton, ThreadSkeleton } from "@/components/thread/ThreadSkeleton";
 import { ThreadView } from "@/components/thread/ThreadView";
 import { isReady } from "@/lib/agents";
 import { useNok } from "@/state/session";
@@ -50,12 +50,11 @@ export function MainPane() {
       <ThreadHeader place={place} parent={parent} title={title} agent={thread?.agent ?? newAgent} />
       <div className="relative min-h-0 flex-1">
         {(spaces === null || reopening) && status !== "offline" ? (
-          <div role="status" aria-busy="true" aria-label="Loading" className="px-8 pt-[18vh]">
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-              <Skeleton className="h-6 w-80" />
-              <Skeleton className="h-24 w-full rounded-panel" />
-            </div>
-          </div>
+          reopening ? (
+            <ThreadSkeleton />
+          ) : (
+            <NewThreadSkeleton />
+          )
         ) : thread && threadSpace ? (
           <ThreadView thread={thread} space={threadSpace} notice={notice} canSend={canSend} />
         ) : (

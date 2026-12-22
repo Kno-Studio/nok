@@ -50,7 +50,7 @@ export function UserMessage({ item, actions, running, latest }: UserMessageProps
     <div data-turn className="group/message flex max-w-[85%] flex-col items-end gap-2 self-end">
       <MessageImages ids={item.images} />
       {item.text && (
-        <div className="rounded-row bg-raised px-3 py-2 text-base whitespace-pre-wrap text-fg">
+        <div className="rounded-row bg-block px-3 py-2 text-base whitespace-pre-wrap text-fg">
           {item.text}
         </div>
       )}

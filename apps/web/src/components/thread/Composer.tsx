@@ -2,6 +2,7 @@ import type { RepoFile } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { ImagePreview } from "@nok/ui/components/image-preview";
 import { ImageThumb } from "@nok/ui/components/image-thumb";
+import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { cn } from "cn";
 import { ArrowUp, FileText, Paperclip, Square } from "lucide-react";
 import {
@@ -155,7 +156,9 @@ export function Composer({
           className="absolute inset-x-0 bottom-full z-20 mb-2 flex flex-col rounded-row glass p-1 shadow-float"
         >
           {all === null ? (
-            <span className="px-2 py-1 text-sm text-fg-3">Loading files…</span>
+            <Loading label="Loading files">
+              <SkeletonRows rows={4} icon />
+            </Loading>
           ) : matches.length === 0 ? (
             <span className="px-2 py-1 text-sm text-fg-3">No matching files</span>
           ) : (

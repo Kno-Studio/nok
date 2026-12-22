@@ -1,6 +1,7 @@
 import { AGENT_IDS, type AgentStatus } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
+import { Skeleton } from "@nok/ui/components/skeleton";
 import { Check, CircleAlert } from "lucide-react";
 import { CheckAgents } from "@/components/setup/CheckAgents";
 import { CopyCommand } from "@/components/setup/CopyCommand";
@@ -28,7 +29,9 @@ function AgentSetting({ name, status }: { name: string; status: AgentStatus | nu
   return (
     <SettingRow
       icon={
-        ready ? (
+        status === null ? (
+          <Skeleton className="size-4" />
+        ) : ready ? (
           <Check className="text-add-fg" strokeWidth={2} />
         ) : (
           <CircleAlert className="text-tint-edit" strokeWidth={2} />
@@ -43,11 +46,13 @@ function AgentSetting({ name, status }: { name: string; status: AgentStatus | nu
         </>
       }
       hint={
-        status === null
-          ? "Checking…"
-          : ready
-            ? `Signed in${status.plan ? ` · ${status.plan}` : ""}`
-            : status.message
+        status === null ? (
+          <Skeleton className="my-1 h-3 w-32" />
+        ) : ready ? (
+          `Signed in${status.plan ? ` · ${status.plan}` : ""}`
+        ) : (
+          status.message
+        )
       }
       control={
         ready && (

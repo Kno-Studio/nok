@@ -15,13 +15,7 @@ import {
 } from "@/hooks/useSystemNotifications";
 import { formatDebugInfo } from "@/lib/debug-info";
 import { getSession } from "@/state/session";
-import { setEditor, setTheme, type Theme, ui, useUi } from "@/state/ui";
-
-const THEMES: { id: Theme; label: string }[] = [
-  { id: "system", label: "System" },
-  { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
-];
+import { setEditor, ui, useUi } from "@/state/ui";
 
 async function copyDebugInfo() {
   const session = getSession();
@@ -46,18 +40,11 @@ async function copyDebugInfo() {
 }
 
 export function GeneralSettings() {
-  const theme = useUi((s) => s.theme);
   const [sound, setSound] = useState(soundOn);
   const [notify, setNotify] = useState(notificationsOn);
   return (
     <>
-      <SettingGroup title="Look and files">
-        <SettingRow
-          label="Theme"
-          control={<Segmented label="Theme" options={THEMES} value={theme} onChange={setTheme} />}
-        />
-        <Editor />
-      </SettingGroup>
+      <Editor />
       <SettingGroup title="When Nok is in the background">
         <SettingRow
           label="System notifications"
@@ -124,21 +111,23 @@ function Editor() {
   if (editors === null) return null;
   const current = chosen && editors.includes(chosen) ? chosen : (editors[0] ?? null);
   return (
-    <SettingRow
-      label="Open files in"
-      hint={
-        editors.length === 0 ? "No VS Code, Cursor or Zed command found on your PATH." : undefined
-      }
-      control={
-        editors.length > 0 && (
-          <Segmented
-            label="Open files in"
-            options={editors.map((id) => ({ id, label: EDITOR_NAMES[id] }))}
-            value={current}
-            onChange={setEditor}
-          />
-        )
-      }
-    />
+    <SettingGroup title="Files">
+      <SettingRow
+        label="Open files in"
+        hint={
+          editors.length === 0 ? "No VS Code, Cursor or Zed command found on your PATH." : undefined
+        }
+        control={
+          editors.length > 0 && (
+            <Segmented
+              label="Open files in"
+              options={editors.map((id) => ({ id, label: EDITOR_NAMES[id] }))}
+              value={current}
+              onChange={setEditor}
+            />
+          )
+        }
+      />
+    </SettingGroup>
   );
 }

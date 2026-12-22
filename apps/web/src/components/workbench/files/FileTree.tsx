@@ -1,4 +1,5 @@
 import type { RepoFile } from "@nok/contracts";
+import { Reveal } from "@nok/ui/components/reveal";
 import { cn } from "cn";
 import { ChevronRight, FileText, Folder } from "lucide-react";
 import { useMemo } from "react";
@@ -55,10 +56,12 @@ function Rows({ nodes, depth, ...props }: FileTreeProps & { nodes: TreeNode[]; d
             ))}
           <span className="truncate">{node.name}</span>
         </button>
-        {folder && expanded && node.children && (
-          <ul>
-            <Rows {...props} nodes={node.children} depth={depth + 1} />
-          </ul>
+        {node.children && (
+          <Reveal open={expanded}>
+            <ul>
+              <Rows {...props} nodes={node.children} depth={depth + 1} />
+            </ul>
+          </Reveal>
         )}
       </li>
     );

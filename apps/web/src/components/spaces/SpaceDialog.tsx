@@ -9,6 +9,7 @@ import {
 } from "@nok/ui/components/dialog";
 import { Input } from "@nok/ui/components/input";
 import { NoticeRow } from "@nok/ui/components/notice-row";
+import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { Toggle } from "@nok/ui/components/toggle";
 import { Plus, X } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
@@ -222,7 +223,9 @@ export function SpaceDialog({
             <section aria-label="Suggested repos" className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-fg-2">Recent with your agents</span>
               {suggestions === null ? (
-                <p className="text-sm text-fg-3">Looking for repos…</p>
+                <Loading label="Looking for repos" className="-mx-2">
+                  <SkeletonRows rows={3} />
+                </Loading>
               ) : (
                 <div className="-mx-2 flex max-h-48 flex-col overflow-y-auto">
                   {unused.map((repo) => (

@@ -2,6 +2,7 @@ import { changeCount, type ThreadState } from "@nok/client-runtime";
 import type { ThreadRepo } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { EmptyState } from "@nok/ui/components/empty-state";
+import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { getSession, useNok } from "@/state/session";
 import { ChangeList } from "./ChangeList";
 import { CommitBar } from "./CommitBar";
@@ -22,6 +23,7 @@ export function Changes({ thread }: { thread?: ThreadState }) {
   const count = thread ? changeCount(thread) : 0;
   const committable =
     thread?.changes?.reduce((n, r) => n + r.files.filter((f) => f.byThread).length, 0) ?? 0;
+  const busy = thread?.status === "running" || thread?.status === "waiting";
   const others = count - committable;
   const space = useNok((s) => s.spaces?.find((x) => x.id === thread?.spaceId));
   // A thread learns its branch when a turn starts; git may have been set up since.
@@ -33,7 +35,11 @@ export function Changes({ thread }: { thread?: ThreadState }) {
   return (
     <>
       <div className="min-h-0 flex-1">
-        {thread?.changes && count > 0 ? (
+        {thread?.changes === null && !busy && thread.repos.length > 0 ? (
+          <Loading label="Loading changes" className="px-2 pt-1">
+            <SkeletonRows rows={5} icon meta />
+          </Loading>
+        ) : thread?.changes && count > 0 ? (
           <ChangeList key={thread.id} repos={thread.changes} mode={thread.mode} />
         ) : (
           <EmptyState title="No changes">
@@ -54,7 +60,7 @@ export function Changes({ thread }: { thread?: ThreadState }) {
             mode={thread.mode}
             branch={branches.length > 1 ? `${branches.length} branches` : (branches[0] ?? null)}
             committable={committable}
-            busy={thread.status === "running" || thread.status === "waiting"}
+            busy={busy}
             defaultMessage={thread.title}
           />
         </>

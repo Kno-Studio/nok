@@ -1,12 +1,14 @@
 import type { AgentSession, Space } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { NoticeRow } from "@nok/ui/components/notice-row";
+import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { History } from "lucide-react";
 import { AGENT_APPS } from "@/lib/agents";
 import { age } from "@/lib/time";
 
 interface PickUpProps {
-  sessions: AgentSession[];
+  /** Null while they load. */
+  sessions: AgentSession[] | null;
   space: Space;
   onPick: (session: AgentSession) => void;
 }
@@ -15,6 +17,13 @@ const repoOf = (space: Space, cwd: string) =>
   space.repos.find((r) => cwd === r.path || cwd.startsWith(`${r.path}/`))?.name ?? "";
 
 export function PickUp({ sessions, space, onPick }: PickUpProps) {
+  if (sessions === null) {
+    return (
+      <Loading label="Loading recent sessions" className="pt-5">
+        <SkeletonRows rows={3} icon meta />
+      </Loading>
+    );
+  }
   if (sessions.length === 0) return null;
   return (
     <section aria-label="Pick up" className="flex flex-col gap-1">

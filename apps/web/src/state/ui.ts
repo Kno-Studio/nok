@@ -5,7 +5,7 @@ import { createStore, readJson, useStore, writeJson } from "@/lib/store";
 export type Theme = "system" | "light" | "dark";
 export type View = "thread" | "setup";
 export type SettingsSection =
-  "general" | "profiles" | "permissions" | "agents" | "usage" | "shortcuts";
+  "general" | "appearance" | "profiles" | "permissions" | "agents" | "usage" | "shortcuts";
 
 export interface ConfirmCopy {
   title: string;

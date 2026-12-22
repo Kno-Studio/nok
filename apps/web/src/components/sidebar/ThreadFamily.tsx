@@ -1,5 +1,6 @@
 import type { ThreadState } from "@nok/client-runtime";
-import { useMemo } from "react";
+import { Reveal } from "@nok/ui/components/reveal";
+import { useMemo, useState } from "react";
 import { listedSubthreads } from "@/lib/subthreads";
 import { useNok } from "@/state/session";
 import { ThreadRow } from "./ThreadRow";
@@ -16,10 +17,13 @@ export function ThreadFamily({
   last: boolean;
 }) {
   const threads = useNok((s) => s.threads);
-  const children = useMemo(
+  const listed = useMemo(
     () => listedSubthreads(threads, thread, activeThreadId),
     [threads, thread, activeThreadId],
   );
+  // Still shown while they slide shut.
+  const [children, setChildren] = useState(listed);
+  if (listed.length > 0 && listed !== children) setChildren(listed);
   return (
     <>
       <ThreadRow
@@ -27,14 +31,18 @@ export function ThreadFamily({
         active={thread.id === activeThreadId}
         lines={[last ? "last" : "branch"]}
       />
-      {children.map((child, index) => (
-        <ThreadRow
-          key={child.id}
-          thread={child}
-          active={child.id === activeThreadId}
-          lines={[last ? "none" : "through", index === children.length - 1 ? "last" : "branch"]}
-        />
-      ))}
+      {children.length > 0 && (
+        <Reveal open={listed.length > 0}>
+          {children.map((child, index) => (
+            <ThreadRow
+              key={child.id}
+              thread={child}
+              active={child.id === activeThreadId}
+              lines={[last ? "none" : "through", index === children.length - 1 ? "last" : "branch"]}
+            />
+          ))}
+        </Reveal>
+      )}
     </>
   );
 }

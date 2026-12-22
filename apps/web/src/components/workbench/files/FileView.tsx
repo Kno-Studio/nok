@@ -1,6 +1,6 @@
 import type { FileContent } from "@nok/contracts";
 import { EmptyState } from "@nok/ui/components/empty-state";
-import { Skeleton } from "@nok/ui/components/skeleton";
+import { Loading, SkeletonLines } from "@nok/ui/components/skeleton";
 import { useEffect, useState } from "react";
 import type { FileTarget } from "@/lib/workbench-tabs";
 import { getSession } from "@/state/session";
@@ -43,11 +43,9 @@ export function FileView({ spaceId, threadId, file, showRepo }: FileViewProps) {
       </div>
       <div className="min-h-0 flex-1">
         {content === null ? (
-          <div className="flex flex-col gap-2 px-4 pt-3">
-            <Skeleton className="h-3 w-2/3" />
-            <Skeleton className="h-3 w-1/2" />
-            <Skeleton className="h-3 w-3/5" />
-          </div>
+          <Loading label="Loading file" className="px-4 pt-3">
+            <SkeletonLines lines={12} />
+          </Loading>
         ) : content.kind === "text" ? (
           <div className="flex h-full min-h-0 flex-col">
             {content.truncated && (

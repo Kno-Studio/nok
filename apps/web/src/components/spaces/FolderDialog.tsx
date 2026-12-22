@@ -10,6 +10,7 @@ import {
 import { Input } from "@nok/ui/components/input";
 import { NoticeRow } from "@nok/ui/components/notice-row";
 import { SidebarRow } from "@nok/ui/components/sidebar-row";
+import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { CornerLeftUp, Folder } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { openProject } from "@/state/projects";
@@ -69,6 +70,11 @@ export function FolderDialog() {
             }}
           />
           <div className="-mx-2 flex h-60 flex-col overflow-y-auto">
+            {!list && !error && (
+              <Loading label="Loading folders">
+                <SkeletonRows rows={8} icon />
+              </Loading>
+            )}
             {list?.parent && (
               <SidebarRow
                 className="shrink-0"

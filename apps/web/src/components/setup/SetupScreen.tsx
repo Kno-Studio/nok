@@ -1,8 +1,10 @@
 import { AGENT_IDS, type RpcResult } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
+import { Skeleton } from "@nok/ui/components/skeleton";
 import { ToolRow } from "@nok/ui/components/tool-row";
 import { FileText, History } from "lucide-react";
 import { useEffect, useState } from "react";
+import { NokMark } from "@/components/NokMark";
 import { COLUMN } from "@/components/thread/Transcript";
 import { AGENT_APPS, isReady } from "@/lib/agents";
 import { getSession, useNok } from "@/state/session";
@@ -36,7 +38,8 @@ export function SetupScreen() {
     <div className="h-full overflow-y-auto px-8">
       <div className={`${COLUMN} mx-auto flex flex-col gap-8 pt-[12vh] pb-12`}>
         <div className="flex flex-col gap-2">
-          <h1 className="text-xl font-semibold text-fg">Set up Nok</h1>
+          <NokMark size={28} />
+          <h1 className="pt-2 text-xl font-semibold text-fg">Set up Nok</h1>
           <p className="text-base text-fg-2">Runs on your own Claude Code and Codex.</p>
         </div>
 
@@ -57,11 +60,13 @@ export function SetupScreen() {
                   <History aria-hidden="true" className="size-4 text-fg-3" strokeWidth={1.75} />
                   <span className="flex-1 text-fg-2">{AGENT_APPS[id]}</span>
                   <span className="text-xs text-fg-3">
-                    {history === null
-                      ? "Looking…"
-                      : h?.sessions
-                        ? count(h.sessions, "session")
-                        : "None"}
+                    {history === null ? (
+                      <Skeleton className="h-3 w-16" />
+                    ) : h?.sessions ? (
+                      count(h.sessions, "session")
+                    ) : (
+                      "None"
+                    )}
                   </span>
                 </li>
               );
