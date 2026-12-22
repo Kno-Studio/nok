@@ -13,8 +13,8 @@ Nok is a local-first coding agent that runs on the user’s own Claude and Codex
 | Profiles, spaces, threads, optional worktree per thread, diff, commit | Push and pull requests from Nok |
 | Permission modes, trusted repos, always-allow rules | Skills reaching agents, the reviewer, the cross-repo linker |
 | Memory: `GLOBAL.md` and one `MEMORY.md` per profile | Workspace, repo and user memory; the memory editor |
-| MCP tools `nok_search` (ripgrep) and `nok_repo_map` (file tree) | Symbol index, ranked map, file watcher, session search |
-| Terminal, background jobs, file and image viewer, open in editor | Built-in browser, Markdown and PDF viewer |
+| MCP tools: `nok_search` (ripgrep), `nok_repo_map` (file tree), `nok_terminal_*`, `nok_browser_*` | Symbol index, ranked map, file watcher, session search |
+| Terminal, background jobs, browser, file and image viewer, open in editor | Markdown and PDF viewer |
 | Images in prompts, usage limits, notifications, export and import | Signing, auto-update, Windows, crash reports, analytics |
 
 ## Key decisions
@@ -92,7 +92,7 @@ Clients talk only to the daemon; the daemon drives the official agent CLIs and f
 | Module | Job | Built with | Status |
 | --- | --- | --- | --- |
 | API gateway | JSON-RPC over WebSocket for all clients; one access token per launch (per paired device in V3) | `ws`, zod contracts from `packages/contracts` | Built |
-| Claude adapter | Runs Claude Code under the user’s own login, streams events | `claude -p --output-format stream-json` | Built |
+| Claude adapter | Runs Claude Code under the user’s own login, streams events | `claude -p`, with stream-json in and out | Built |
 | Codex adapter | Talks to Codex’s official harness | `codex app-server` (JSON-RPC: threads, turns, items) | Built |
 | ACP adapter | Gemini CLI, OpenCode, Cursor CLI and others | Agent Client Protocol | V4 |
 | Orchestrator | Threads, turns, agent switching, rewinding and forking; append-only event log, projections for the UI | Plain functions over SQLite events | Built |
@@ -123,8 +123,8 @@ The app gets a panel area beside the thread for looking at what the agent touche
 | File viewer | Browse the worktree tree, read files with highlighting, jump from a diff or tool call to the file | `@pierre/diffs` read-only view (Shiki), our own tree | V1 |
 | Image viewer | PNG, JPG, SVG, GIF; screenshots the agent produced or read | Plain `<img>` with zoom/pan | V1 |
 | Document viewer | Rendered Markdown, PDF | `react-markdown` + `pdf.js` | V2 |
-| Built-in browser | Preview the app the agent is building (localhost), with console and reload | Electron `WebContentsView` | V3 |
-| Agent-driven browser | Let the agent click through and screenshot the app to check its work | Playwright MCP passed to the agent | V4 |
+| Built-in browser | Preview the app the agent is building (localhost), with back, forward and reload | Electron `WebContentsView` | V1 |
+| Agent-driven browser | Let the agent click through and screenshot the app to check its work | `nok_browser_*` tools on Nok’s MCP server | V1 |
 | Open in editor | Hand any file to VS Code / Cursor / Zed at the right line | `code -g file:line` and equivalents | V1 |
 
 On the phone, the terminal and viewers are read-only views; the built-in browser is desktop only.
@@ -135,13 +135,13 @@ Nok uses the familiar three-pane layout, but the right pane stays closed until t
 
 *Diagram: Three panes: spaces left, the thread in the middle, the workbench right (Nok window layout · sidebar, thread, workbench)*
 
-The sidebar has a page per profile, swiped with two fingers or picked from the name at the top, and lists spaces and their threads; the thread holds the conversation, plan, tool calls and approvals; the workbench opens by itself on the first diff.
+The sidebar has a page per profile, swiped with two fingers (on a Mac, a small native addon, `apps/desktop/src/native/fingers.m`, says when fingers touch and lift; elsewhere the scroll speed is the clue) or picked from the name at the top, and lists spaces and their threads; the thread holds the conversation, plan, tool calls and approvals; the workbench opens by itself on the first diff.
 
 **Panes**
 
 - **Sidebar (left):** a page per profile (swipe, dots, or the menu at the top); projects and spaces, each with its threads; “Open folder” (⌘O), or drop a folder on it. Bottom: Search (⌘K), Settings. Collapses with ⌘B.
-- **Thread (centre):** messages, the agent’s plan, one “Working / Worked for” row per turn with its steps inside, a changed-files card, approval cards, and the composer. Under the composer: repo, agent and model, permission mode, and the worktree toggle. `@` names files; images can be attached.
-- **Workbench (right):** closable tabs, kept per thread: Changes, Files, each open file and each terminal, later Browser. Closed at first; opens to Changes on the first diff; toggles with ⌘J; can expand over the thread. Tabs, open panes and unsent text survive a restart.
+- **Thread (centre):** messages, the agent’s plan, one “Working / Worked for” row per turn with its latest step beside it and all of them inside, a changed-files card, approval cards, and the composer. Under the composer: repo, agent and model, permission mode, and the worktree toggle. `@` names files; images can be attached.
+- **Workbench (right):** closable tabs, kept per thread: Changes, Files, each open file, each terminal, and a Browser. Closed at first; opens to Changes on the first diff; toggles with ⌘J; can expand over the thread. Tabs, open panes and unsent text survive a restart.
 
 **First run (one setup page, no tour)**
 
@@ -159,7 +159,11 @@ The agents bring their own tools; Nok adds context tools and is the place where 
 - **Approvals:** when an agent wants an action that needs permission, the request comes through the agent’s own approval channel (Claude’s permission hook, Codex app-server approval requests). Nok shows it as a card in the thread (and, from V3, on the phone).
 - **Modes (composer chip, per thread):** Plan (read-only, propose only), Supervised (ask before edits and commands; the default), Auto-edit (edits go through, commands ask), Auto (nothing asks; the agent’s own safety check, Claude’s auto mode or Codex’s reviewer, stops risky actions), Full access (nothing asks; only when every repo in the space is trusted). Each maps to the agent’s own flags.
 - **Always-allow rules:** “always allow `pnpm test` in this repo” is saved in the repo’s `.nok/settings.json`, so the same command never asks twice.
-- **Background jobs:** dev servers and watchers the agent starts appear in the Terminal tab, each as its own tab with live output. Codex jobs have a Stop button; Claude’s end when the thread is stopped. The user’s own shell is a separate tab in the same worktree.
+- **Background jobs:** dev servers and watchers the agent starts appear in the Terminal tab, each as its own tab with live output. Each also has a row above the composer, with Stop. They go on between messages: the turn ends when the agent answers. Claude Code only runs them while it’s open, so Nok keeps that process and sends it the next message; when a job ends by itself, Claude starts a turn of its own to report on it. Closing a job’s tab or deleting its thread stops it, and so does quitting Nok. The user’s own shell is a separate tab in the same worktree.
+- **The user’s terminals:** an agent can list and read its thread’s terminals and type in its shells. Reading a shell asks once per thread; typing asks every time and shows the exact text.
+- **The browser:** one page per thread, seen by the user and used by the agent (open, read, click, fill in, screenshot). Pages on this computer are free to use; each other site asks once per thread. It has its own storage, apart from the user’s browser, and gives pages no camera, location, notifications or downloads. Nok’s own page can’t be opened in it.
+- **Who asks:** the CLIs let Nok’s tools through, and the tools ask through Nok (`apps/daemon/src/tools`), so every agent behaves the same. Plan mode refuses typing and clicking; Full access doesn’t ask.
+- **How a browser command travels:** the tool → daemon → `browser_command` push → the desktop app’s page → Electron, and back as `browser.finish`. With no desktop app open, the agent is told so.
 
 ## Remote sessions and the phone app (V3, V5)
 
@@ -328,8 +332,8 @@ Nok ships in six phases; each ends with something you use daily, and nothing in 
 1. **V0 — Thin slice. Done, `v0.1.0`.** Monorepo + daemon + web UI (browser, no Electron yet). Claude Code adapter with streaming transcript, tool-call cards, approve/deny. Optional worktree per thread, diff view, commit. A workspace of several repos passed via `--add-dir`. One global memory file added to the prompt. Basic Nok MCP server: `nok_search` (ripgrep) and `nok_repo_map` (file tree). *Exit:* you fix a real bug across two repos from Nok. *Gate:* provider terms checked before going further.
 2. **V1 — Real app. Built; the release `v0.2.0` waits for a day of real use.** Codex adapter via `codex app-server`, agent switching mid-thread. Electron desktop app. Profiles + Arc-style workspace sidebar. Permission modes. Workbench panels: terminal, file viewer, image viewer, open in editor. First-run onboarding that detects `claude` and `codex` logins and imports existing CLAUDE.md / AGENTS.md, skills and recent sessions from \~/.claude and \~/.codex. nok export / import for backups. `@nok/tokens` + first `@nok/ui` components; design language decided. *Exit:* Nok replaces your terminal for daily agent work.
 3. **V2 — Context and memory (3–4 weeks).** Tree-sitter index, ranked repo map, file watcher, full Nok MCP tools. Scoped memory files (global, profile, workspace, repo, user) with frozen snapshots, `nok_memory` tool, memory editor. FTS5 session search across agents. Markdown and PDF viewer. *Exit:* agents in Nok make fewer wrong guesses about your codebase than the same agents in a terminal.
-4. **V3 — Phone + first release (3–4 weeks).** Expo app over LAN and Tailscale with QR pairing: thread list, live transcript, approvals, diffs. Built-in browser for previewing dev servers. Code signing, auto-update, Sentry, landing page. *Exit:* public beta on macOS (Linux if easy), 10 outside users.
-5. **V4 — Skills and cross-repo (4–6 weeks).** Skills for agents, with progressive disclosure at every scope, slash commands, post-thread reviewer that proposes memory and skill patches. Cross-repo linker (routes ↔ client calls, shared types) and `nok_impact`. Agent-driven browser via Playwright MCP, ACP agents, more `nok` commands, Windows. *Exit:* Nok learns from use and catches cross-repo breakage.
+4. **V3 — Phone + first release (3–4 weeks).** Expo app over LAN and Tailscale with QR pairing: thread list, live transcript, approvals, diffs. Code signing, auto-update, Sentry, landing page. *Exit:* public beta on macOS (Linux if easy), 10 outside users.
+5. **V4 — Skills and cross-repo (4–6 weeks).** Skills for agents, with progressive disclosure at every scope, slash commands, post-thread reviewer that proposes memory and skill patches. Cross-repo linker (routes ↔ client calls, shared types) and `nok_impact`. ACP agents, more `nok` commands, Windows. *Exit:* Nok learns from use and catches cross-repo breakage.
 6. **V5 — Cloud (6+ weeks).** Nok Relay with accounts, E2E encryption and push notifications. Skill curator, agent router, parallel runs. Nok Pro (relay, push, encrypted sync) and Nok credits, built in the private nok-cloud repo; groundwork for Teams and shared threads. *Exit:* phone works from anywhere; first paying users.
 
 Rough total: V0–V3 (the MVP) in about 3–4 months; V5 at about 7–9 months.
@@ -368,7 +372,6 @@ Evals live in an `evals/` package: one folder per task (repo snapshot, prompt, t
 | --- | --- | --- |
 | Memory and Skills settings | See, edit and forget what Nok remembers; turn skills on and off | V2, V4 |
 | Narrow window | When the sidebar and workbench collapse | V2 |
-| Browser tab | Previewing the app being built | V3 |
 | Phone app | Pairing by QR, a list of sessions, approving from the lock screen | V3 |
 | Menu bar or tray | Running threads and approvals without opening the window | V3+ |
 

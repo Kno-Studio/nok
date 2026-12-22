@@ -22,17 +22,23 @@ Design canvas: https://claude.ai/artifact/GX3VtTAT8pAXtxpX4bChmS
 - A turn's steps fold into one `WorkRow` under the prompt: "Working 12s", then "Worked for 34s". Replies, plans, approvals and errors are never folded.
 - Threads with more than one prompt get a `MessageDial` in the left gutter: a line per prompt, a preview on hover, and a click, drag or scroll to go there.
 - Each of the user's messages has a row under it: when it was sent, then fork, rewind, edit and copy (`IconAction`). It stays in view on the latest message and shows on hover or focus on the others.
-- Sidebar: plain background, no gradient wash and no film grain. One page per profile, swiped with two fingers (`SwipePages`), with dots at the bottom and the profile's name beside the window buttons. Each open space is a filled `SidebarGroup`. Busy threads of every profile are listed under “Working” at the bottom, the ones waiting for approval first.
+- Sidebar: plain background, no gradient wash and no film grain. One page per profile, swiped with two fingers (`SwipePages`: pages stay under the fingers, then spring to a page at the speed they were let go, and stretch past the ends), with dots at the bottom and the profile's name beside the window buttons. Each open space is a filled `SidebarGroup`. Busy threads of every profile are listed under “Working” at the bottom, the ones waiting for approval first.
 - System UI font for text, Geist Mono for code, paths and numbers.
-- The header row is the window's title bar (`app-drag`); on macOS the window buttons sit in it (`window-inset`). Only the two pane toggles are pinned to its ends.
+- The header row is the window's title bar (`app-drag`); on macOS the window buttons sit in it (`window-inset`). Only the two pane toggles are pinned to its ends. The Nok mark sits beside the profile name, or at the start of the title bar while the sidebar is closed. When it gets narrow, the open thread’s title keeps its room longest.
 - Side panes are `SidePane`: fixed pixel widths, one pane never resizes the other, and content doesn't reflow while a pane slides.
 - Settings opens as a dialog over the current thread.
+- Settings > Appearance: light or dark, a theme (Nok, Paper, Stone, Slate, Flat, Nordic, Gruvbox, Black), which side the sidebar is on, tree lines and the profile swipe. A header that touches a window edge must work on both sides.
+- A page in the Browser tab is a native view above everything the app draws. While a dialog, menu or toast is up, a picture takes its place (`useNativeView`).
 - Controls are 26px (`h-control`), rows 28px (`h-row`), the send button 34px, the header 44px.
 - Keyboard first: every shortcut lives in `apps/web/src/shortcuts/registry.ts`; chips, the ⌘/ sheet and Settings read from it, so none can show a shortcut that doesn't work.
 - Composer: a glass block over the thread, which scrolls under it and fades at both edges (`EdgeFade`). The text sits on top; attach and send sit on a row below it. Repo, model, mode and worktree chips sit under the block.
+- Starting a thread: the input box sits in the exact middle of the pane, the heading above it and recent sessions below (`StartLayout`).
+- Opening and closing slides (`Reveal`), and so do workbench tabs. Only what was toggled moves; nothing slides when a view first appears.
+- Anything still loading is a skeleton in the shape and size of what replaces it (`Loading` around `Skeleton`, `SkeletonRows`, `SkeletonLines`), never “Loading…” text or a spinner.
 - Respect prefers-reduced-motion for every animation.
 
 ## Tokens (`@nok/tokens`)
+- Themes: a theme is a short recipe in `themes.ts` with a light and a dark side; `mix` in `palette.ts` works out every colour from it, and tests check contrast in all of them. `data-palette` on `<html>` picks one. To add one, add a recipe and its name in `AppearanceSettings`. `flat` themes use one surface with lines between the panes, so fill a block in the thread with `block`, not `raised`.
 Values live in TypeScript (`packages/tokens/src`) and `pnpm --filter @nok/tokens build:css` writes `css/tokens.css` (`--nok-*` variables) and `css/theme.css` (the Tailwind theme). A test fails if the CSS is stale, if any text colour misses WCAG AA on its surfaces, or if a colour name clashes with a text size.
 
 - Surfaces: `canvas`, `raised`, `hover`, `selected`, `group` (with its own hover and selected), `inset`, `glass`. Lines: `line`, `line-strong`.
@@ -44,7 +50,7 @@ Values live in TypeScript (`packages/tokens/src`) and `pnpm --filter @nok/tokens
 - Tailwind's own palette, sizes and radii are reset, so only these names exist. `pnpm lint` also runs `scripts/check-styles.mjs`, which rejects raw colours, raw lengths and off-grid spacing.
 
 ## Components (`@nok/ui`)
-shadcn primitives (added with the shadcn CLI, restyled with tokens) plus Nok's own: `NoticeRow`, `AskCard`, `MessageDial`, `DiffLines`, `CommandBlock`, `LineCounts`, `Meter`, `SettingGroup` and `SettingRow`, `Segmented`, `Switch`, `TabStrip`, `EdgeFade`, `SidebarRow`, `SidebarGroup`, `TreeRow`, `SidePane`, `SwipePages`, `PageDots`, `ImageThumb`, `ImagePreview`, `StatusMark`, `ToolRow`, `WorkRow`, `IconAction`, `EmptyState`, `Skeleton`. The app adds no new look of its own: a new look is a token or a component here.
+shadcn primitives (added with the shadcn CLI, restyled with tokens) plus Nok's own: `NoticeRow`, `AskCard`, `MessageDial`, `DiffLines`, `CommandBlock`, `LineCounts`, `Meter`, `SettingGroup` and `SettingRow`, `Segmented`, `Switch`, `TabStrip`, `EdgeFade`, `SidebarRow`, `SidebarGroup`, `TreeRow`, `SidePane`, `SwipePages`, `PageDots`, `ImageThumb`, `ImagePreview`, `StatusMark`, `ToolRow`, `WorkRow`, `IconAction`, `EmptyState`, `Skeleton`, `Reveal`. The app adds no new look of its own: a new look is a token or a component here.
 
 ## Logo
 logo/nok-mark.svg (black) and logo/nok-mark-white.svg. The app icon is the white mark on a near-black rounded square: `apps/desktop/build/icon.svg`. After changing it, run `pnpm --filter @nok/desktop icon` and commit the files it writes.
