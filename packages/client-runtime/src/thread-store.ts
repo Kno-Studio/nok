@@ -34,7 +34,8 @@ export interface ToolCallView {
 }
 
 export type TranscriptItem =
-  | { kind: "user"; id: string; text: string; images: string[] }
+  /** `workedMs` is how long the turn it started took, once that has ended. */
+  | { kind: "user"; id: string; text: string; images: string[]; workedMs?: number }
   | { kind: "assistant"; id: string; text: string; streaming: boolean }
   | { kind: "tools"; id: string; calls: ToolCallView[] }
   | { kind: "approval"; id: string; approval: Approval }
@@ -268,6 +269,11 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
   }
 }
 
+function withWorked(items: TranscriptItem[], workedMs: number): TranscriptItem[] {
+  const at = items.findLastIndex((it) => it.kind === "user");
+  return items.map((it, i) => (i === at && it.kind === "user" ? { ...it, workedMs } : it));
+}
+
 function applyToThread(
   thread: ThreadState,
   msg: ThreadPush,
@@ -327,6 +333,7 @@ function applyToThread(
         status: msg.status,
         turnStartedAt: msg.turnStartedAt,
         statusAt: msg.at ?? thread.statusAt,
+        items: msg.workedMs === undefined ? thread.items : withWorked(thread.items, msg.workedMs),
         unread:
           (msg.status === "idle" || msg.status === "failed" || msg.status === "paused") &&
           msg.threadId !== activeThreadId,

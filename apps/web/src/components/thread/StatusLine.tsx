@@ -1,26 +1,16 @@
 import type { ThreadState } from "@nok/client-runtime";
-import { AGENT_NAMES } from "@nok/contracts";
-import { useElapsed } from "@/hooks/useElapsed";
 import { planProgress } from "./PlanBlock";
 
-/** One quiet line above the composer: what the thread is doing. */
+/** One quiet line above the composer. The chat's work row says how long the agent has worked. */
 export function StatusLine({ thread }: { thread: ThreadState }) {
-  const busy = thread.status === "running" || thread.status === "waiting";
-  const elapsed = useElapsed(busy ? thread.turnStartedAt : null);
   const step = planProgress(thread.plan);
   const commits = thread.lastCommit;
 
   let status: React.ReactNode = null;
-  if (elapsed) {
-    status =
-      thread.status === "waiting" ? (
-        <span className="font-semibold text-ink">Needs your approval</span>
-      ) : (
-        <>
-          {AGENT_NAMES[thread.agent]} is working{step && ` · ${step}`} ·{" "}
-          <span className="font-mono">{elapsed}</span>
-        </>
-      );
+  if (thread.status === "waiting") {
+    status = <span className="font-semibold text-ink">Needs your approval</span>;
+  } else if (thread.status === "running") {
+    status = step;
   } else if (commits?.length) {
     status = (
       <>

@@ -151,6 +151,27 @@ describe("thread store", () => {
     expect(items?.[2]).toHaveProperty("calls.0.edits", [{ path: "/r/a.ts", counts }]);
   });
 
+  it("keeps how long each turn took with the message that started it", () => {
+    const stamp = sequencer();
+    const say = (id: string): UnsequencedPush => ({
+      kind: "event",
+      threadId: "t1",
+      event: { type: "message", messageId: id, role: "user", text: id },
+    });
+    const end = (workedMs: number): UnsequencedPush => ({
+      kind: "thread_status",
+      threadId: "t1",
+      status: "idle",
+      turnStartedAt: null,
+      workedMs,
+    });
+    const state = [say("u1"), end(4_000), say("u2"), end(9_000)].reduce(
+      (s, push) => applyPush(s, stamp(push), "t1"),
+      emptyThreads,
+    );
+    expect(state.byId.t1?.items).toMatchObject([{ workedMs: 4_000 }, { workedMs: 9_000 }]);
+  });
+
   it("marks tool calls that never reported back as stopped when the turn ends", () => {
     const state = run([
       { type: "tool_call", toolCallId: "c1", name: "Bash", input: {}, parentToolUseId: null },

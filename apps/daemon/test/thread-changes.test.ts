@@ -63,6 +63,7 @@ describe("local mode", () => {
     expect(commits).toEqual([{ repo: "api", sha: sh(repo, "rev-parse", "--short", "HEAD") }]);
     expect(sh(repo, "show", "--name-only", "--format=", "HEAD")).toBe("a.ts");
     expect(sh(repo, "status", "--porcelain")).toBe("M mine.ts");
+    expect(last("thread_status").workedMs).toBeGreaterThanOrEqual(0);
     expect(last("thread_committed")).toMatchObject({ commits });
   });
 

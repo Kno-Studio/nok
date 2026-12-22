@@ -127,7 +127,7 @@ export function createThreadManager({
 }: ThreadManagerOptions) {
   const threads = new Map<string, Thread>();
 
-  const setStatus = (thread: Thread, status: ThreadStatus) => {
+  const setStatus = (thread: Thread, status: ThreadStatus, workedMs?: number) => {
     thread.status = status;
     publish({
       kind: "thread_status",
@@ -135,6 +135,7 @@ export function createThreadManager({
       status,
       turnStartedAt: thread.turnStartedAt,
       at: now(),
+      ...(workedMs !== undefined && { workedMs }),
     });
   };
 
@@ -274,7 +275,8 @@ export function createThreadManager({
   async function runInThread(thread: Thread, prompt: string, images: string[] = []): Promise<void> {
     const controller = new AbortController();
     thread.controller = controller;
-    thread.turnStartedAt = now();
+    const startedAt = now();
+    thread.turnStartedAt = startedAt;
     // Trust can be taken back after a thread was given full access.
     if (thread.permission === "full_access" && !canFullAccess(thread.spaceId ?? "")) {
       thread.permission = "supervised";
@@ -364,10 +366,12 @@ export function createThreadManager({
       thread.commandEdits = undefined;
       denyAll(thread, "ended");
       thread.turnStartedAt = null;
+      const workedMs = Math.max(0, now() - startedAt);
       await refreshChanges(thread);
       setStatus(
         thread,
         limited && reason !== "interrupted" ? "paused" : reason === "failed" ? "failed" : "idle",
+        workedMs,
       );
     }
   }

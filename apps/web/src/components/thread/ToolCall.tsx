@@ -7,6 +7,7 @@ import { ToolRow } from "@nok/ui/components/tool-row";
 import { cn } from "cn";
 import { FileSearch } from "lucide-react";
 import { capped, editLines, type RepoScope, repoOf, summarizeTool } from "@/lib/tool-summary";
+import { proposedPlan } from "@/lib/turn-work";
 import { showFile } from "@/state/workbench";
 import { Markdown } from "./Markdown";
 import { PathName } from "./PathName";
@@ -23,12 +24,6 @@ function fileOf(call: ToolCallView, repos?: RepoScope) {
   if (!path || !repo) return null;
   const offset = typeof input?.offset === "number" && input.offset > 0 ? input.offset : undefined;
   return { repo: repo.name, path: path.slice(repo.path.length + 1), line: offset };
-}
-
-/** Claude's Plan mode ends by proposing its plan through this tool. */
-function proposedPlan(call: ToolCallView): string | null {
-  const plan = (call.input as { plan?: unknown } | null)?.plan;
-  return call.name === "ExitPlanMode" && typeof plan === "string" ? plan : null;
 }
 
 export function ToolCall({ call, repos }: { call: ToolCallView; repos?: RepoScope }) {

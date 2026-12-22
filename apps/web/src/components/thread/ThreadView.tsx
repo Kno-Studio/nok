@@ -47,6 +47,7 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
         repos={repos}
         dockHeight={dockHeight}
         running={running}
+        startedAt={running ? thread.turnStartedAt : null}
         onAnswer={session.answerApproval}
       />
       <EdgeFade side="top" />
