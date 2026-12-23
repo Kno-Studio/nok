@@ -26,6 +26,7 @@ export const ToolCall = z.object({
   rawInput: z.unknown().optional(),
   rawOutput: z.unknown().optional(),
   content: z.array(ToolContent).nullish(),
+  _meta: z.unknown().optional(),
 });
 export type ToolCall = z.infer<typeof ToolCall>;
 
@@ -72,5 +73,6 @@ export const PromptReply = z.object({
       cachedWriteTokens: z.number().nullish(),
     })
     .nullish(),
+  _meta: z.unknown().optional(),
 });
 export type Opened = z.infer<typeof Opened>;

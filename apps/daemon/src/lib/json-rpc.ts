@@ -4,10 +4,10 @@ type Id = string | number;
 export type NotificationListener = (method: string, params: unknown) => void;
 export type RequestHandler = (method: string, params: unknown) => Promise<unknown>;
 
-export type RpcFailure = Error & { code: number };
+export type RpcFailure = Error & { code: number; data?: unknown };
 
-export const rpcFailure = (message: string, code: number): RpcFailure =>
-  Object.assign(new Error(message), { code });
+export const rpcFailure = (message: string, code: number, data?: unknown): RpcFailure =>
+  Object.assign(new Error(message), { code, data });
 
 const codeOf = (err: unknown) =>
   typeof (err as RpcFailure)?.code === "number" ? (err as RpcFailure).code : -32603;
@@ -95,10 +95,14 @@ export function createRpcConnection(
         const waiting = pending.get(msg.id);
         if (!waiting) return;
         pending.delete(msg.id);
-        const error = msg.error as { message?: string; code?: number } | undefined;
+        const error = msg.error as { message?: string; code?: number; data?: unknown } | undefined;
         if (error)
           waiting.reject(
-            rpcFailure(error.message ?? "The agent reported an error.", error.code ?? 0),
+            rpcFailure(
+              error.message ?? "The agent reported an error.",
+              error.code ?? 0,
+              error.data,
+            ),
           );
         else waiting.resolve(msg.result);
       }

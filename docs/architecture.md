@@ -9,7 +9,7 @@ Nok is a local-first coding agent that runs on the user’s own Claude and Codex
 | Built (V0, V1) | Not built yet |
 | --- | --- |
 | Daemon, web app, macOS desktop app (not notarised) | Phone app, relay, cloud, accounts, sync |
-| Claude Code, Codex and Antigravity adapters, switching mid-thread | More agents through ACP |
+| Claude Code, Codex, Antigravity and Grok Build adapters, switching mid-thread | More agents through ACP |
 | Profiles, spaces, threads, optional worktree per thread, diff, commit | Push and pull requests from Nok |
 | Permission modes, trusted repos, always-allow rules | Skills reaching agents, the reviewer, the cross-repo linker |
 | Memory: `GLOBAL.md` and one `MEMORY.md` per profile | Workspace, repo and user memory; the memory editor |
@@ -94,7 +94,7 @@ Clients talk only to the daemon; the daemon drives the official agent CLIs and f
 | API gateway | JSON-RPC over WebSocket for all clients; one access token per launch (per paired device in V3) | `ws`, zod contracts from `packages/contracts` | Built |
 | Claude adapter | Runs Claude Code under the user’s own login, streams events | `claude -p`, with stream-json in and out | Built |
 | Codex adapter | Talks to Codex’s official harness | `codex app-server` (JSON-RPC: threads, turns, items) | Built |
-| ACP adapter | Antigravity; Grok Build, OpenCode and others next ([plan](plans/providers.md)). One process per session; a small profile holds what differs per agent | Agent Client Protocol (`agy acp`) | Antigravity built |
+| ACP adapter | Antigravity and Grok Build; OpenCode and others next ([plan](plans/providers.md)). One process per session; a small profile holds what differs per agent | Agent Client Protocol (`agy acp`, `grok agent stdio`) | Antigravity built; Grok Build built, live check unfinished |
 | Orchestrator | Threads, turns, agent switching, rewinding and forking; append-only event log, projections for the UI | Plain functions over SQLite events | Built |
 | Prompt composer | Builds each thread’s context: a memory snapshot now, a skill index and workspace map later | `--append-system-prompt` (Claude), developer instructions (Codex), `--add-dir` for sibling repos | Built (memory) |
 | Context engine | Indexes repos: symbols, file tree, ranked repo map, text search; file watcher for incremental updates | `@vscode/ripgrep` now; `web-tree-sitter` and `@parcel/watcher` in V2 | Text search and file tree built; rest V2 |

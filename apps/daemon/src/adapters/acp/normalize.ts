@@ -90,6 +90,7 @@ export function createAcpNormalizer({
       return ended ? [] : [{ type: "plan", toolCallId: update.toolCallId, steps }];
     }
     if (ENDED.has(entry.call.status ?? "")) return result(entry);
+    if (profile.isStub?.(entry.call)) return [];
     // The lines an edit changes come with its approval or its end, so its card waits for them.
     if (entry.call.kind === "edit" && diffsOf(entry.call).length === 0) return [];
     return announce(entry);
@@ -129,9 +130,10 @@ export function createAcpNormalizer({
       }
     },
     /** The call an approval is about, announced first so its card has something to sit under. */
-    ask(call: ToolCall): { tool: MappedTool; events: AgentEvent[] } {
+    ask(call: ToolCall): { tool: MappedTool; edits: string[]; events: AgentEvent[] } {
       const entry = track(call);
-      return { tool: entry.tool, events: announce(entry) };
+      const edits = diffsOf(entry.call).map((d) => d.path);
+      return { tool: entry.tool, edits, events: announce(entry) };
     },
     deny: (toolCallId: string) => void denied.add(toolCallId),
     /** Ends the turn. Commands with no result yet are still running: they come back as such. */

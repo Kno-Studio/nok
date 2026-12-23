@@ -1,6 +1,6 @@
 # More agents: Antigravity, Grok Build and others
 
-Status on 2026-12-23: **approved**, in the order below and before the rest of [projects and agent-started threads](projects-and-threads.md). Steps 1 and 2 are built. It moves "other agents through ACP" forward from V4.
+Status on 2026-12-23: **approved**, in the order below and before the rest of [projects and agent-started threads](projects-and-threads.md). Steps 1 and 2 are built; step 3 is built, but its live check isn't finished. It moves "other agents through ACP" forward from V4.
 
 ## What you get
 
@@ -19,7 +19,7 @@ Nok never handles a sign-in. If an agent is signed out, Nok shows the command to
 | Agent | T3 Code connects by | Nok plan | Checked here |
 |---|---|---|---|
 | Antigravity | ACP (`agy acp`) | First | Installed (1.6.1). It opened a session and listed 8 models and the modes default, accept-edits, auto and plan |
-| Grok Build, which now includes Cursor | The bundled Cursor SDK; it retired its ACP version | Second, by ACP (`grok agent stdio`, or `agent acp` from the Cursor CLI) | The Cursor CLI here is from August and signed out. It answers, then asks for `agent login` |
+| Grok Build, which now includes Cursor | The bundled Cursor SDK; it retired its ACP version | Second, by ACP (`grok agent stdio`) | Installed (2.0.25). It opened and resumed sessions, and ran an edit and a command |
 | OpenCode | Its own local server | Third, by ACP | Not installed |
 | Kiro, fx | ACP | Later, as profiles | Not installed |
 | Pi, Muse Code | Their own interfaces | Not planned | Not installed |
@@ -30,7 +30,7 @@ Cursor and Grok Build are one product now: Cursor's CLI docs redirect to Grok's,
 ## Are we allowed to?
 
 - **Antigravity: yes.** Google's [terms](https://antigravity.google/terms) allow wrapping the unmodified CLI in another interface through ACP. They forbid using its sign-in tokens directly, which Nok never does.
-- **Grok Build: not stated.** Its [docs](https://docs.x.ai/build/overview) describe ACP for use in other apps, but the pages read say nothing about subscriptions there. Check its terms before step 3.
+- **Grok Build: yes for ACP, not stated for subscriptions.** Its [docs](https://docs.grok.com/build/overview) offer ACP for use in other apps. Cursor's terms say nothing against it. xAI's own terms page couldn't be read.
 - **The rest:** check each one's terms before adding it.
 
 ## How Nok's features map
@@ -65,6 +65,14 @@ Each step is one PR.
 - Its built-in sub-agents don't get their own threads, and its past sessions aren't listed to pick up.
 - A server it leaves running shows no output, and stopping one stops the others of that thread.
 - After a rewind it starts a new session with a summary, since it can't branch from an earlier message.
+
+## Grok Build in Nok
+
+- Over ACP it has a default and a plan mode. In Auto-edit, Nok accepts its edits inside the project's folders, except hidden files, and everything else asks. **Auto works like Auto-edit**, so it asks more than Auto does with the other agents.
+- It runs reading commands, `mkdir` and `touch` without asking, whatever the mode.
+- It also runs the hooks in `~/.claude/settings.json`. That is its own default.
+- Checked live on 2026-12-23: opening and resuming a session, modes, the model, Nok's MCP server connecting, an edit with approval, a command, and the message at the plan's limit.
+- **Not checked live**, because the free plan ran out: calling Nok's tools, a server left running, stopping a turn, a reply after a resume, and Plan mode.
 
 ## Risks
 

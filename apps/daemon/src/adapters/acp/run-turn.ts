@@ -5,6 +5,7 @@ import { type RpcFailure, rpcFailure } from "../../lib/json-rpc.ts";
 import { MCP_SERVER_NAME } from "../../mcp/host.ts";
 import type { RunTurn, TurnInput } from "../types.ts";
 import { acpCopy } from "./copy.ts";
+import { editsStayInRepos } from "./edits.ts";
 import { createAcpNormalizer } from "./normalize.ts";
 import type { AcpProfile } from "./profile.ts";
 import { PermissionAsk, PromptReply, SessionUpdate, ToolCall } from "./schema.ts";
@@ -42,6 +43,10 @@ export function createAcpAdapter({
   const copy = acpCopy(profile.name);
   const messageOf = (err: unknown) => {
     if ((err as RpcFailure)?.code === AUTH_REQUIRED) return copy.notSignedIn;
+    const { data } = (err ?? {}) as RpcFailure;
+    const detail =
+      typeof data === "string" ? data : (data as { message?: unknown } | null)?.message;
+    if (typeof detail === "string" && detail) return detail;
     return err instanceof Error ? err.message : String(err);
   };
 
@@ -116,7 +121,9 @@ export function createAcpAdapter({
     rpc
       .request("session/prompt", { sessionId, prompt })
       .then((reply) => {
-        const { stopReason, usage } = PromptReply.parse(reply);
+        const { stopReason, usage, _meta } = PromptReply.parse(reply);
+        const own = usage ? undefined : profile.usage?.(_meta);
+        if (own) emit([{ type: "usage", ...own }]);
         if (usage) {
           const cached = (usage.cachedReadTokens ?? 0) + (usage.cachedWriteTokens ?? 0);
           emit([
@@ -144,11 +151,16 @@ export function createAcpAdapter({
     normalizer: Normalizer,
     emit: (events: AgentEvent[]) => void,
   ) {
-    const { tool, events } = normalizer.ask(toolCall);
+    const { tool, edits, events } = normalizer.ask(toolCall);
     emit(events);
     const { toolCallId } = toolCall;
     // Nok's own tools ask the user themselves, so the agent's question would be a repeat.
-    const preApproved = input.permission === "full_access" || tool.name.startsWith(NOK_TOOL);
+    const preApproved =
+      input.permission === "full_access" ||
+      tool.name.startsWith(NOK_TOOL) ||
+      (profile.nokAcceptsEdits &&
+        (input.permission === "auto_edit" || input.permission === "auto") &&
+        (await editsStayInRepos(edits, input.repos)));
     const decision = preApproved
       ? { allow: true }
       : await input.requestApproval?.({ toolName: tool.name, input: tool.input, toolCallId });

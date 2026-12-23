@@ -11,6 +11,7 @@ const daemon = await startDaemon({
     claude: process.env.NOK_CLAUDE_COMMAND,
     codex: process.env.NOK_CODEX_COMMAND,
     antigravity: process.env.NOK_ANTIGRAVITY_COMMAND,
+    grok: process.env.NOK_GROK_COMMAND,
   },
   worktreesDir: process.env.NOK_WORKTREES_DIR,
   log: createLogger({ name: "daemon.log" }),
