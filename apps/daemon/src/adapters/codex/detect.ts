@@ -44,12 +44,18 @@ export async function listCodexModels(pool: AppServerPool): Promise<AgentModel[]
     const params: ModelListParams = { cursor };
     const reply = ModelPage.parse(await rpc.request("model/list", params));
     for (const m of reply.data) {
+      const effort = {
+        efforts: m.supportedReasoningEfforts?.map((e) => e.reasoningEffort),
+        defaultEffort: m.defaultReasoningEffort,
+      };
+      if (m.isDefault) models.unshift({ ...CODEX_DEFAULT, ...effort });
       if (m.hidden) continue;
       models.push({
         id: m.model,
         label: m.displayName,
         description: m.description ?? null,
         more: false,
+        ...effort,
       });
     }
     cursor = reply.nextCursor ?? null;
@@ -118,7 +124,7 @@ export async function detectCodex({
     fix: message === codexCopy.notSignedIn && !signedIn ? codexFix.signIn : null,
     update:
       newest && isNewer(newest, version) ? { version: newest, command: codexFix.update } : null,
-    models: [CODEX_DEFAULT, ...models],
+    models: models.some((m) => m.id === CODEX_DEFAULT.id) ? models : [CODEX_DEFAULT, ...models],
     plan,
     reportsLimits: true,
   };

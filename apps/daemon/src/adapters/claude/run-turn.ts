@@ -69,6 +69,7 @@ export function createClaudeAdapter({
 
   const settingsOf = (input: TurnInput): ClaudeSettings => ({
     model: pickModel(input.model, adapterModel),
+    effort: input.effort,
     permission: input.permission ?? "supervised",
   });
 

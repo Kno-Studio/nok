@@ -4,6 +4,7 @@ import {
   type Approval,
   type Commit,
   DEFAULT_AGENT,
+  type Effort,
   type LimitWindow,
   type LineCount,
   type PermissionMode,
@@ -65,6 +66,8 @@ export interface ThreadState {
   mode: ThreadMode;
   permission: PermissionMode;
   model: string;
+  /** Null leaves it to the agent. */
+  effort: Effort | null;
   agent: AgentId;
   repos: ThreadRepo[];
   changes: RepoChanges[] | null;
@@ -100,6 +103,7 @@ function newThread(id: string): ThreadState {
     mode: "local",
     permission: "supervised",
     model: "default",
+    effort: null,
     agent: DEFAULT_AGENT,
     repos: [],
     changes: null,
@@ -338,6 +342,8 @@ function applyToThread(
       return { ...thread, mode: msg.mode, repos: msg.repos };
     case "thread_model":
       return { ...thread, model: msg.model };
+    case "thread_effort":
+      return { ...thread, effort: msg.effort };
     case "thread_permission":
       return { ...thread, permission: msg.mode };
     case "thread_agent":

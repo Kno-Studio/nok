@@ -5,6 +5,7 @@ import {
   type BrowserPush,
   type Commit,
   DEFAULT_AGENT,
+  Effort,
   type PermissionMode,
   type Profile,
   type RepoChanges,
@@ -45,6 +46,7 @@ export interface SessionState {
   activeThreadId: string | null;
   requestError: string | null;
   newThreadModel: string;
+  newThreadEffort: Effort | null;
   newThreadAgent: AgentId;
   newThreadModes: Record<string, ThreadMode>;
   newThreadPermission: PermissionMode;
@@ -81,6 +83,8 @@ export interface Session {
   setNewThreadMode(mode: ThreadMode): void;
   /** Picks the model (and agent) for new threads and the open one; another agent takes over. */
   setModel(model: string, agent?: AgentId): void;
+  /** How hard new threads and the open one think. Null leaves it to the agent. */
+  setEffort(effort: Effort | null): void;
   startThread(prompt: string, resume?: Resume, images?: string[]): void;
   sendMessage(prompt: string, images?: string[]): void;
   /** Hands the open thread to another agent (on its default model) and carries on. */
@@ -109,6 +113,7 @@ export interface SessionOptions {
 const ACTIVE_SPACE_KEY = "nok.activeSpace";
 const ACTIVE_THREAD_KEY = "nok.activeThread";
 const MODEL_KEY = "nok.model";
+const EFFORT_KEY = "nok.effort";
 const AGENT_KEY = "nok.agent";
 const PROFILE_KEY = "nok.activeProfile";
 const PERMISSION_KEY = "nok.permission";
@@ -153,6 +158,18 @@ export function newThreadPermission(state: SessionState): PermissionMode {
     : "supervised";
 }
 
+/** The same effort on another model, or that model's own default where it has no such level. */
+export function fitEffort(
+  agents: AgentStatuses | null,
+  agent: AgentId,
+  model: string,
+  effort: Effort | null,
+): Effort | null {
+  const found = agents?.[agent]?.models.find((m) => m.id === model);
+  if (!effort || !found || found.efforts?.includes(effort)) return effort;
+  return found.defaultEffort ?? null;
+}
+
 const PERMISSIONS: PermissionMode[] = ["plan", "supervised", "auto_edit", "auto", "full_access"];
 const storedPermission = (value: string | null): PermissionMode =>
   PERMISSIONS.find((m) => m === value) ?? "supervised";
@@ -179,6 +196,7 @@ export function createSession({
     activeThreadId: storage.getItem(ACTIVE_THREAD_KEY) || null,
     requestError: null,
     newThreadModel: storage.getItem(MODEL_KEY) ?? FIRST_MODEL,
+    newThreadEffort: Effort.safeParse(storage.getItem(EFFORT_KEY)).data ?? null,
     newThreadAgent: AgentId.safeParse(storage.getItem(AGENT_KEY)).data ?? DEFAULT_AGENT,
     newThreadModes: {},
     newThreadPermission: storedPermission(storage.getItem(PERMISSION_KEY)),
@@ -259,6 +277,17 @@ export function createSession({
   };
   const withThread = (action: (threadId: string) => void) => {
     if (state.activeThreadId) action(state.activeThreadId);
+  };
+
+  const setNewEffort = (effort: Effort | null) => {
+    storage.setItem(EFFORT_KEY, effort ?? "");
+    set({ newThreadEffort: effort });
+  };
+  const switchModel = async (threadId: string, model: string, agent: AgentId) => {
+    const before = state.threads.byId[threadId]?.effort ?? null;
+    const effort = fitEffort(state.agents, agent, model, before);
+    await request("thread.model", { threadId, model, agent });
+    if (effort !== before) await request("thread.effort", { threadId, effort });
   };
 
   const checkAgents = async () => {
@@ -384,20 +413,27 @@ export function createSession({
       storage.setItem(MODEL_KEY, model);
       storage.setItem(AGENT_KEY, agent);
       set({ newThreadModel: model, newThreadAgent: agent });
-      withThread((threadId) => run(request("thread.model", { threadId, model, agent })));
+      setNewEffort(fitEffort(state.agents, agent, model, state.newThreadEffort));
+      withThread((threadId) => run(switchModel(threadId, model, agent)));
+    },
+    setEffort(effort) {
+      setNewEffort(effort);
+      withThread((threadId) => run(request("thread.effort", { threadId, effort })));
     },
     startThread(prompt, resume, images = []) {
       const space = activeSpace(state);
       if (!space) return;
       const agent = resume?.agent ?? state.newThreadAgent;
+      // Only the agent that wrote a session can resume it.
+      const model = agent === state.newThreadAgent ? state.newThreadModel : "default";
       run(
         request("thread.start", {
           spaceId: space.id,
           prompt,
           images,
           mode: newThreadMode(state),
-          // Only the agent that wrote a session can resume it.
-          model: agent === state.newThreadAgent ? state.newThreadModel : "default",
+          model,
+          effort: fitEffort(state.agents, agent, model, state.newThreadEffort),
           agent,
           permission: newThreadPermission(state),
           resume,
@@ -410,7 +446,7 @@ export function createSession({
         const scheduled = state.threads.byId[threadId]?.scheduled;
         run(
           (scheduled ? request("thread.unschedule", { threadId }) : Promise.resolve())
-            .then(() => request("thread.model", { threadId, model: "default", agent }))
+            .then(() => switchModel(threadId, "default", agent))
             .then(() => request("thread.send", { threadId, prompt })),
         );
       });

@@ -34,6 +34,7 @@ describe("Codex adapter", () => {
         prompt: "retitle the readme",
         repos: REPOS,
         model: "gpt-6-luna",
+        effort: "high",
         systemPrompt: "Use tabs.",
         requestApproval: (req) => {
           asked.push(req);
@@ -57,6 +58,7 @@ describe("Codex adapter", () => {
     const answers = sent().filter((m) => m.method === undefined && m.id !== undefined);
     expect(answers.map((a) => a.result)).toEqual([{ decision: "decline" }, { decision: "accept" }]);
 
+    expect(request("turn/start")?.params).toMatchObject({ effort: "high" });
     expect(request("thread/start")?.params).toMatchObject({
       cwd: "/tmp/nok-fixture-repo",
       model: "gpt-6-luna",
@@ -104,7 +106,7 @@ describe("Codex adapter", () => {
   it("sends no model for default", async () => {
     const { run, request } = setUp("turn-edit.jsonl");
     await collect(run({ prompt: "x", repos: REPOS, model: "default" }));
-    expect(request("turn/start")?.params).toMatchObject({ model: null });
+    expect(request("turn/start")?.params).toMatchObject({ model: null, effort: null });
   });
 
   it("denies approvals when nobody can answer", async () => {

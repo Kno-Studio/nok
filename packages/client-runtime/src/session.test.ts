@@ -1,9 +1,10 @@
-import type { RpcMethod, Space, TerminalPush, ThreadPush } from "@nok/contracts";
+import type { AgentStatus, RpcMethod, Space, TerminalPush, ThreadPush } from "@nok/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { DaemonClientOptions } from "./daemon-client.ts";
 import {
   activeSpace,
   createSession,
+  fitEffort,
   newThreadMode,
   newThreadPermission,
   profileSpaces,
@@ -134,6 +135,7 @@ describe("createSession", () => {
       images: [],
       mode: "local",
       model: "opus",
+      effort: null,
       agent: "claude",
       permission: "supervised",
       resume: undefined,
@@ -358,5 +360,21 @@ describe("continueWith", () => {
       },
       { method: "thread.approvePlan", params: { threadId: "t1", mode: "auto_edit" } },
     ]);
+  });
+});
+
+describe("fitEffort", () => {
+  const model = { id: "m", label: "M", description: null, more: false };
+  const fitted = (efforts?: string[], defaultEffort?: string) => {
+    const status = { models: [{ ...model, efforts, defaultEffort }] } as unknown as AgentStatus;
+    return fitEffort({ codex: status }, "codex", "m", "max");
+  };
+
+  it("keeps a level the model has, and otherwise takes the model's own default", () => {
+    expect(fitted(["low", "max"])).toBe("max");
+    expect(fitted(["low", "medium"], "medium")).toBe("medium");
+    expect(fitted(["low"])).toBeNull();
+    expect(fitted()).toBeNull();
+    expect(fitEffort(null, "codex", "m", "max")).toBe("max");
   });
 });

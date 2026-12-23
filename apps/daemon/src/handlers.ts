@@ -99,6 +99,7 @@ export function createHandler({
             req.params.agent,
             req.params.permission,
             req.params.images,
+            req.params.effort,
           ),
         };
       case "thread.changes":
@@ -107,6 +108,9 @@ export function createHandler({
         return { commits: await threads.commit(req.params.threadId, req.params.message) };
       case "thread.model":
         threads.setModel(req.params.threadId, req.params.model, req.params.agent);
+        return { ok: true };
+      case "thread.effort":
+        threads.setEffort(req.params.threadId, req.params.effort);
         return { ok: true };
       case "thread.schedule":
         threads.schedule(req.params.threadId, req.params.prompt, req.params.at);

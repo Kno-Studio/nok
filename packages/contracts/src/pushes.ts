@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AgentId, ModelId, Resume } from "./agent.ts";
+import { AgentId, Effort, ModelId, Resume } from "./agent.ts";
 import { Commit, RepoChanges, ThreadMode, ThreadRepo } from "./changes.ts";
 import { Seq, SpaceId, ThreadId } from "./common.ts";
 import { AgentEvent, PlanStep } from "./events.ts";
@@ -37,6 +37,12 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     repos: z.array(ThreadRepo),
   }),
   z.object({ kind: z.literal("thread_model"), seq: Seq, threadId: ThreadId, model: ModelId }),
+  z.object({
+    kind: z.literal("thread_effort"),
+    seq: Seq,
+    threadId: ThreadId,
+    effort: Effort.nullable(),
+  }),
   z.object({
     kind: z.literal("thread_permission"),
     seq: Seq,
