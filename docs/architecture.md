@@ -9,7 +9,7 @@ Nok is a local-first coding agent that runs on the user’s own Claude and Codex
 | Built (V0, V1) | Not built yet |
 | --- | --- |
 | Daemon, web app, macOS desktop app (unsigned) | Phone app, relay, cloud, accounts, sync |
-| Claude Code and Codex adapters, switching mid-thread | Other agents through ACP |
+| Claude Code, Codex and Antigravity adapters, switching mid-thread | More agents through ACP |
 | Profiles, spaces, threads, optional worktree per thread, diff, commit | Push and pull requests from Nok |
 | Permission modes, trusted repos, always-allow rules | Skills reaching agents, the reviewer, the cross-repo linker |
 | Memory: `GLOBAL.md` and one `MEMORY.md` per profile | Workspace, repo and user memory; the memory editor |
@@ -94,14 +94,14 @@ Clients talk only to the daemon; the daemon drives the official agent CLIs and f
 | API gateway | JSON-RPC over WebSocket for all clients; one access token per launch (per paired device in V3) | `ws`, zod contracts from `packages/contracts` | Built |
 | Claude adapter | Runs Claude Code under the user’s own login, streams events | `claude -p`, with stream-json in and out | Built |
 | Codex adapter | Talks to Codex’s official harness | `codex app-server` (JSON-RPC: threads, turns, items) | Built |
-| ACP adapter | Gemini CLI, OpenCode, Cursor CLI and others | Agent Client Protocol | V4 |
+| ACP adapter | Antigravity; Grok Build, OpenCode and others next ([plan](plans/providers.md)). One process per session; a small profile holds what differs per agent | Agent Client Protocol (`agy acp`) | Antigravity built |
 | Orchestrator | Threads, turns, agent switching, rewinding and forking; append-only event log, projections for the UI | Plain functions over SQLite events | Built |
 | Prompt composer | Builds each thread’s context: a memory snapshot now, a skill index and workspace map later | `--append-system-prompt` (Claude), developer instructions (Codex), `--add-dir` for sibling repos | Built (memory) |
 | Context engine | Indexes repos: symbols, file tree, ranked repo map, text search; file watcher for incremental updates | `@vscode/ripgrep` now; `web-tree-sitter` and `@parcel/watcher` in V2 | Text search and file tree built; rest V2 |
 | Cross-repo linker | Links routes ↔ client calls, shared packages, env vars, DB schema ↔ models | Rules per framework (NestJS, Next.js, FastAPI first) | V4 |
 | Nok MCP server | Exposes Nok to every agent: `nok_search` and `nok_repo_map`; later `nok_symbol`, `nok_memory`, `nok_session_search` (V2), `nok_skill_view`, `nok_impact` (V4) | MCP TypeScript SDK, localhost HTTP with a per-thread token | Two tools built |
 | Git service | Optional worktree per thread per repo, diff, commit; push and PRs later | `git` CLI | Built (no push or PRs) |
-| Permissions | Nok modes (Plan, Supervised, Auto-edit, Auto, Full access) mapped to each agent’s flags; always-allow rules; trusted repos | Claude `--permission-mode`, Codex approval policy + sandbox | Built |
+| Permissions | Nok modes (Plan, Supervised, Auto-edit, Auto, Full access) mapped to each agent’s flags; always-allow rules; trusted repos | Claude `--permission-mode`, Codex approval policy + sandbox, ACP session modes | Built |
 | Reviewer | After a thread, proposes memory and skill patches for you to approve | A cheap headless run on the user’s own provider | V4 |
 | Storage | Events, threads, spaces, profiles; transcript search (FTS5) in V2 | SQLite (`better-sqlite3`) + Drizzle | Built (no search) |
 
