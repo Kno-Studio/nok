@@ -16,8 +16,10 @@ npmRebuild: false
 nodeGypRebuild: false
 buildDependenciesFromSource: false
 mac:
-  # Unsigned for personal use in V1; signing and notarisation come in V3.
-  identity: null
+  # Ad-hoc: without any signature, macOS calls a downloaded app damaged and won't offer to open
+  # it. Signing with a Developer ID and notarisation come in V3.
+  identity: "-"
+  hardenedRuntime: false
   category: public.app-category.developer-tools
   target: dmg
 dmg:
