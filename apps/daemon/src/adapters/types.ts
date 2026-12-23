@@ -3,6 +3,7 @@ import type {
   AgentId,
   AgentSession,
   AgentStatus,
+  Effort,
   PermissionMode,
 } from "@nok/contracts";
 import type { McpHost } from "../mcp/host.ts";
@@ -69,6 +70,8 @@ export interface TurnInput {
   /** Leaves that session as it is and goes on from this checkpoint of it in a new one. */
   branchAt?: string;
   model?: string;
+  /** One of the model's levels. Missing leaves it to the agent. */
+  effort?: Effort;
   systemPrompt?: string;
   /** Defaults to supervised. Read again each turn, so a change applies from the next one. */
   permission?: PermissionMode;

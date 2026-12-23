@@ -76,6 +76,7 @@ export function turnParams({
   images = [],
   repos,
   model,
+  effort,
   permission = "supervised",
 }: {
   threadId: string;
@@ -83,6 +84,7 @@ export function turnParams({
   images?: { path: string }[];
   repos: RepoRef[];
   model?: string;
+  effort?: string;
   permission?: PermissionMode;
 }): TurnStartParams {
   return {
@@ -96,6 +98,7 @@ export function turnParams({
     ],
     cwd: repos[0]?.path ?? null,
     model: pickModel(model),
+    effort: effort ?? null,
     approvalPolicy: CODEX_MODES[permission].approvalPolicy,
     approvalsReviewer: CODEX_MODES[permission].approvalsReviewer,
     sandboxPolicy: sandboxPolicy(permission, repos),

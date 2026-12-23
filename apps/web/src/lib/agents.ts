@@ -5,6 +5,7 @@ import {
   type AgentStatuses,
   agentName,
   BUILT_IN_AGENTS,
+  type Effort,
   type LimitWindow,
 } from "@nok/contracts";
 
@@ -38,4 +39,16 @@ export function splitModels(models: AgentModel[], selected: string | null) {
     main.push({ id: selected, label: selected, description: null, more: false });
   }
   return { main, more };
+}
+
+const EFFORT_NAMES: Record<string, string> = { xhigh: "Extra high" };
+export const effortName = (effort: Effort | null) =>
+  effort ? (EFFORT_NAMES[effort] ?? effort[0]?.toUpperCase() + effort.slice(1)) : "Default";
+
+/** The lever's stops. "Default" is one of them only when the agent doesn't say what it means. */
+export function effortStops({ efforts = [], defaultEffort }: AgentModel, effort: Effort | null) {
+  const known = defaultEffort !== undefined && efforts.includes(defaultEffort);
+  const stops: (Effort | null)[] = known ? efforts : [null, ...efforts];
+  const at = stops.indexOf(known ? (effort ?? defaultEffort) : effort);
+  return { stops, at: Math.max(at, 0) };
 }

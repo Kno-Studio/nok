@@ -1,6 +1,6 @@
 import { spawn as nodeSpawn } from "node:child_process";
 import { tmpdir } from "node:os";
-import type { AgentModel } from "@nok/contracts";
+import { type AgentModel, Effort } from "@nok/contracts";
 import { z } from "zod";
 import { createLineSplitter } from "../../lib/ndjson.ts";
 import type { SpawnClaude } from "./run-turn.ts";
@@ -25,6 +25,7 @@ const InitializeReply = z.looseObject({
             displayName: z.string().min(1),
             description: z.string().optional(),
             overflow: z.boolean().optional(),
+            supportedEffortLevels: z.array(Effort).optional().catch(undefined),
           }),
         )
         .optional(),
@@ -96,6 +97,7 @@ export function listClaudeModels({
           label: m.value === "default" ? "Default" : m.displayName,
           description: m.description ?? null,
           more: m.overflow === true,
+          efforts: m.supportedEffortLevels,
         })),
       );
     });

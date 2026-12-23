@@ -8,6 +8,7 @@ import {
   agentName,
   type Commit,
   DEFAULT_AGENT,
+  type Effort,
   type GitIdentity,
   type PermissionMode,
   type RepoChanges,
@@ -87,6 +88,7 @@ interface Thread extends Rewindable {
   mode: ThreadMode;
   permission: PermissionMode;
   model: string;
+  effort?: Effort;
   title: string;
   repos: ThreadRepo[];
   edited: Set<string>;
@@ -461,6 +463,7 @@ export function createThreadManager({
         resumeSessionId: thread.sessionId,
         branchAt: thread.branching ? thread.checkpoint : undefined,
         model: thread.model,
+        effort: thread.effort,
         systemPrompt: thread.systemPrompt,
         permission: thread.permission,
         env: thread.spaceId ? gitEnv(gitIdentity(thread.spaceId)) : {},
@@ -642,6 +645,7 @@ export function createThreadManager({
       mode: from.mode,
       permission: from.permission,
       model: from.model,
+      effort: from.effort,
       title,
       repos: from.repos,
       edited: new Set(from.edited),
@@ -711,6 +715,8 @@ export function createThreadManager({
         open.delete(thread.id);
       } else if (push.kind === "thread_model") {
         thread.model = push.model;
+      } else if (push.kind === "thread_effort") {
+        thread.effort = push.effort ?? undefined;
       } else if (push.kind === "thread_permission") {
         thread.permission = push.mode;
       } else if (push.kind === "thread_agent") {
@@ -805,6 +811,7 @@ export function createThreadManager({
       agent: AgentId = DEFAULT_AGENT,
       permission: PermissionMode = "supervised",
       images: string[] = [],
+      effort: Effort | null = null,
     ): string {
       checkPermission(spaceId, permission);
       runnerFor(resume?.agent ?? agent);
@@ -819,6 +826,7 @@ export function createThreadManager({
         // A resumed session continues in the folder it ran in, so it can't move to a worktree.
         mode: resume ? "local" : mode,
         model,
+        effort: effort ?? undefined,
         title: resume?.title ?? (firstLine(prompt) || "Image"),
         sessionId: resume?.sessionId,
         resumeCwd: resume?.cwd,
@@ -838,6 +846,7 @@ export function createThreadManager({
       publish({ kind: "thread_workspace", threadId: thread.id, mode: thread.mode, repos: [] });
       publish({ kind: "thread_agent", threadId: thread.id, agent: thread.agent, from: null });
       publish({ kind: "thread_model", threadId: thread.id, model });
+      if (effort) publish({ kind: "thread_effort", threadId: thread.id, effort });
       publish({ kind: "thread_permission", threadId: thread.id, mode: permission });
       void runInThread(thread, prompt, images);
       return thread.id;
@@ -861,6 +870,12 @@ export function createThreadManager({
       if (thread.model === model) return;
       thread.model = model;
       publish({ kind: "thread_model", threadId, model });
+    },
+    setEffort(threadId: string, effort: Effort | null): void {
+      const thread = get(threadId);
+      if ((thread.effort ?? null) === effort) return;
+      thread.effort = effort ?? undefined;
+      publish({ kind: "thread_effort", threadId, effort });
     },
     send(threadId: string, prompt: string, images: string[] = []): void {
       const thread = get(threadId);

@@ -25,6 +25,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
   const spaces = useProfileSpaces();
   const connected = useNok((s) => s.status === "connected");
   const model = useNok((s) => s.newThreadModel);
+  const effort = useNok((s) => s.newThreadEffort);
   const agent = useNok((s) => s.newThreadAgent);
   const permission = useNok(newThreadPermission);
   const worktree = useNok((s) => (space ? s.newThreadModes[space.id] === "worktree" : false));
@@ -109,6 +110,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
               <ComposerOptions
                 space={space}
                 model={model}
+                effort={effort}
                 agent={agent}
                 permission={permission}
                 worktree={

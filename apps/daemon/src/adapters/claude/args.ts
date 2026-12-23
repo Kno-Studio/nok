@@ -18,6 +18,7 @@ export interface ClaudeTurnArgs {
   resumeSessionId?: string;
   branchAt?: string;
   model?: string;
+  effort?: string;
   addDirs?: string[];
   appendSystemPrompt?: string;
   mcpConfigPath?: string;
@@ -31,6 +32,7 @@ export function buildClaudeArgs({
   resumeSessionId,
   branchAt,
   model,
+  effort,
   addDirs = [],
   appendSystemPrompt,
   mcpConfigPath,
@@ -63,6 +65,7 @@ export function buildClaudeArgs({
     ...(resumeSessionId ? ["--resume", resumeSessionId] : []),
     ...(resumeSessionId && branchAt ? ["--resume-session-at", branchAt, "--fork-session"] : []),
     ...(model ? ["--model", model] : []),
+    ...(effort ? ["--effort", effort] : []),
     ...(appendSystemPrompt ? ["--append-system-prompt", appendSystemPrompt] : []),
   ];
 }

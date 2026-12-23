@@ -39,4 +39,9 @@ describe("buildClaudeArgs", () => {
   it("never puts the prompt in argv", () => {
     expect(buildClaudeArgs({ resumeSessionId: "abc", model: "sonnet" })).toHaveLength(15);
   });
+
+  it("sets the effort only when one is chosen", () => {
+    expect(buildClaudeArgs({ effort: "high" }).join(" ")).toContain("--effort high");
+    expect(buildClaudeArgs()).not.toContain("--effort");
+  });
 });

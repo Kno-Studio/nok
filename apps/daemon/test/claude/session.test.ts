@@ -104,17 +104,19 @@ describe("a Claude with a command left running", () => {
     expect(processes[0]?.closed).toBe(false);
   });
 
-  it("switches model and mode without starting again", async () => {
+  it("switches model, effort and mode without starting again", async () => {
     const { processes, withServer, turn } = setUp();
     await withServer({ model: "haiku" });
     const second = turn("go", {
       resumeSessionId: "sess-1",
       model: "sonnet",
+      effort: "high",
       permission: "auto_edit",
     });
-    await vi.waitFor(() => expect(processes[0]?.sent).toHaveLength(4));
+    await vi.waitFor(() => expect(processes[0]?.sent).toHaveLength(5));
     expect(requests(processes[0])).toEqual([
       { subtype: "set_model", model: "sonnet" },
+      { subtype: "apply_flag_settings", settings: { effortLevel: "high" } },
       { subtype: "set_permission_mode", mode: "acceptEdits" },
     ]);
     processes[0]?.print(init, result);

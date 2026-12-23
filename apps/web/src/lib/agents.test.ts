@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { liveWindows, splitModels } from "./agents";
+import { effortName, effortStops, liveWindows, splitModels } from "./agents";
 
 describe("liveWindows", () => {
   const window = (name: string, usedPercent: number | null, resetsAt: number | null) => ({
@@ -43,5 +43,21 @@ describe("splitModels", () => {
       ["default", "haiku"],
       ["old", "older"],
     ]);
+  });
+});
+
+describe("effortStops", () => {
+  const model = { id: "m", label: "M", description: null, more: false, efforts: ["low", "xhigh"] };
+
+  it("starts at the model's own default when the agent says what it is", () => {
+    const known = { ...model, defaultEffort: "xhigh" };
+    expect(effortStops(known, null)).toEqual({ stops: ["low", "xhigh"], at: 1 });
+    expect(effortStops(known, "low").at).toBe(0);
+  });
+
+  it("offers Default as a stop when it doesn't", () => {
+    expect(effortStops(model, null)).toEqual({ stops: [null, "low", "xhigh"], at: 0 });
+    expect(effortStops(model, "xhigh").at).toBe(2);
+    expect([null, "low", "xhigh"].map(effortName)).toEqual(["Default", "Low", "Extra high"]);
   });
 });

@@ -33,6 +33,7 @@ describe("listClaudeModels", () => {
           value: "sonnet",
           displayName: "Sonnet 5.5",
           description: "Most efficient",
+          supportedEffortLevels: ["low", "high"],
         },
         { value: "claude-opus-4-8", displayName: "Opus 4.8", overflow: true },
       ]),
@@ -45,6 +46,7 @@ describe("listClaudeModels", () => {
         label: "Sonnet 5.5",
         description: "Most efficient",
         more: false,
+        efforts: ["low", "high"],
       },
       { id: "claude-opus-4-8", label: "Opus 4.8", description: null, more: true },
     ]);
