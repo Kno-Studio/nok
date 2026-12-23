@@ -8,6 +8,7 @@ export interface FileTarget {
 export type Tab =
   | { kind: "changes" }
   | { kind: "files" }
+  | { kind: "pulls" }
   /** A preview gives its place to the next file; double-clicking the tab keeps it. */
   | ({ kind: "file"; preview: boolean } & FileTarget)
   /** `job` is an agent's background command, which can't be started again. */

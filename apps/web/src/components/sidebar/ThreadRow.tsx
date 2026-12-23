@@ -10,13 +10,16 @@ import { SidebarMeta, SidebarRow } from "@nok/ui/components/sidebar-row";
 import { StatusMark } from "@nok/ui/components/status-mark";
 import { type TreeLine, TreeRow } from "@nok/ui/components/tree-row";
 import { cn } from "cn";
-import { Pencil, Trash2, Undo2 } from "lucide-react";
+import { GitPullRequest, Pencil, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { useElapsed } from "@/hooks/useElapsed";
+import { mayHavePulls } from "@/lib/pulls";
 import { markFor } from "@/lib/thread-mark";
 import { age } from "@/lib/time";
 import { getSession } from "@/state/session";
 import { confirmThen, DELETE_COPY, DISCARD_COPY, showThread } from "@/state/ui";
+import { showPulls } from "@/state/workbench";
+import { ThreadPulls } from "./ThreadPulls";
 
 interface ThreadRowProps {
   thread: ThreadState;
@@ -80,6 +83,7 @@ export function ThreadRow({ thread, active, lines }: ThreadRowProps) {
               }}
               trailing={
                 <>
+                  <ThreadPulls thread={thread} />
                   {mark && <StatusMark kind={mark} />}
                   {meta && (
                     <SidebarMeta
@@ -101,6 +105,18 @@ export function ThreadRow({ thread, active, lines }: ThreadRowProps) {
             <Pencil strokeWidth={1.75} />
             Rename
           </ContextMenuItem>
+          {mayHavePulls(thread) && (
+            <ContextMenuItem
+              onClick={() => {
+                showThread();
+                session.openThread(thread.id);
+                showPulls({ threadOnly: true });
+              }}
+            >
+              <GitPullRequest strokeWidth={1.75} />
+              Pull requests
+            </ContextMenuItem>
+          )}
           {thread.mode === "worktree" && (
             <ContextMenuItem
               disabled={busy}

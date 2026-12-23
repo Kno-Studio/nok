@@ -125,6 +125,7 @@ The app gets a panel area beside the thread for looking at what the agent touche
 | Document viewer | Rendered Markdown, PDF | `react-markdown` + `pdf.js` | V2 |
 | Built-in browser | Preview the app the agent is building (localhost), with back, forward and reload | Electron `WebContentsView` | V1 |
 | Agent-driven browser | Let the agent click through and screenshot the app to check its work | `nok_browser_*` tools on Nok’s MCP server | V1 |
+| Pull requests | List a project’s pull requests, or all projects’, filtered by state, search or thread; a thread’s own also show on its sidebar row | GitHub’s own CLI, `gh`, on the user’s sign-in | V1 |
 | Open in editor | Hand any file to VS Code / Cursor / Zed at the right line | `code -g file:line` and equivalents | V1 |
 
 On the phone, the terminal and viewers are read-only views; the built-in browser is desktop only.
@@ -141,7 +142,7 @@ The sidebar has a page per profile, swiped with two fingers (on a Mac, a small n
 
 - **Sidebar (left):** a page per profile (swipe, dots, or the menu at the top); projects and spaces, each with its threads; “Open folder” (⌘O), or drop a folder on it. Bottom: Search (⌘K), Settings. Collapses with ⌘B.
 - **Thread (centre):** messages, the agent’s plan, one “Working / Worked for” row per turn with its latest step beside it and all of them inside, a changed-files card, approval cards, and the composer. Under the composer: repo, agent and model, permission mode, and the worktree toggle. `@` names files; images can be attached.
-- **Workbench (right):** closable tabs, kept per thread: Changes, Files, each open file, each terminal, and a Browser. Closed at first; opens to Changes on the first diff; toggles with ⌘J; can expand over the thread. Tabs, open panes and unsent text survive a restart.
+- **Workbench (right):** closable tabs, kept per thread: Changes, Files, each open file, each terminal, a Browser, and Pull requests. Closed at first; opens to Changes on the first diff; toggles with ⌘J; can expand over the thread. Tabs, open panes and unsent text survive a restart.
 
 **First run (one setup page, no tour)**
 

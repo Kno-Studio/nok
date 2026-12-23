@@ -13,6 +13,7 @@ import { digitIndex } from "@/shortcuts/registry";
 import { useShortcuts } from "@/shortcuts/useShortcuts";
 import { useBrowserFeed } from "@/state/browser";
 import { openFolder } from "@/state/projects";
+import { usePullFeed } from "@/state/pulls";
 import { getSession, useNok } from "@/state/session";
 import { useTerminalFeed } from "@/state/terminals";
 import { openSettings, showNewThread, showThread, toggleSidebar, ui, useUi } from "@/state/ui";
@@ -40,6 +41,7 @@ export function Shell() {
   useRevealChanges(thread);
   useTerminalFeed();
   useBrowserFeed();
+  usePullFeed();
 
   const running = thread?.status === "running" || thread?.status === "waiting";
   useShortcuts({
