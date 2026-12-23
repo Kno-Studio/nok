@@ -123,7 +123,24 @@ function completed(item: Item, cwd: string): AgentEvent[] {
   });
   switch (item.type) {
     case "agentMessage":
-      return [{ type: "message", messageId: item.id, role: "assistant", text: item.text }];
+      return [
+        {
+          type: "message",
+          messageId: item.id,
+          role: "assistant",
+          text: item.text,
+          ...(item.questions?.length && {
+            questions: item.questions.map(({ title, options }, i) => ({
+              id: `q${i}`,
+              header: "",
+              question: title,
+              options: (options ?? []).map((label) => ({ label, description: "" })),
+              multiple: false,
+              secret: false,
+            })),
+          }),
+        },
+      ];
     case "commandExecution": {
       const denied = item.status === "declined";
       const failed = item.status === "failed" || (item.exitCode ?? 0) !== 0;

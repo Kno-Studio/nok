@@ -112,6 +112,7 @@ export function createCodexAdapter({
         return;
       }
 
+      let turnId: string | undefined;
       const normalizer = createCodexNormalizer({ threadId, cwd });
       cleanups.push(
         server.rpc.onNotification((method, params) => {
@@ -122,6 +123,12 @@ export function createCodexAdapter({
           createApprovalHandler({
             requestApproval: input.requestApproval,
             inputFor: normalizer.inputFor,
+            steer: (text) => {
+              const input = [{ type: "text", text, text_elements: [] }];
+              server.rpc
+                .request("turn/steer", { threadId, expectedTurnId: turnId, input })
+                .catch(() => {});
+            },
           }),
         ),
       );
@@ -134,7 +141,6 @@ export function createCodexAdapter({
       }
       void server.exited.then((err) => fail(err.message));
 
-      let turnId: string | undefined;
       let killTimer: ReturnType<typeof setTimeout> | undefined;
       cleanups.push(() => clearTimeout(killTimer));
       const interrupt = () => {

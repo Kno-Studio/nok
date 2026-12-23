@@ -95,7 +95,14 @@ describe("storage", () => {
     first.log.append({
       kind: "approval_requested",
       threadId: id,
-      approval: { id: "ap_1", toolName: "Edit", input: {}, toolCallId: null, requestedAt: 1 },
+      approval: {
+        id: "ap_1",
+        toolName: "Edit",
+        input: {},
+        toolCallId: null,
+        requestedAt: 1,
+        remember: [],
+      },
     });
 
     const second = daemon(db);

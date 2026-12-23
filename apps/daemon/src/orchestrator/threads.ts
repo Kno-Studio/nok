@@ -1,22 +1,27 @@
 import { randomUUID } from "node:crypto";
 import { join, relative } from "node:path";
 import {
+  type AccessMode,
   type AgentEvent,
   type AgentId,
   type Approval,
   type ApprovalDecision,
+  accessOf,
   agentName,
   type Commit,
   DEFAULT_AGENT,
   type Effort,
   type GitIdentity,
-  type PermissionMode,
+  type QuestionAnswers,
+  type RememberScope,
   type RepoChanges,
   type Resume,
+  type ThreadAccess,
   type ThreadMode,
   type ThreadPush,
   type ThreadRepo,
   type ThreadStatus,
+  turnMode,
   type UnsequencedPush,
 } from "@nok/contracts";
 import type {
@@ -35,6 +40,14 @@ import { currentBranch } from "../git/exec.ts";
 import { addWorktree, branchName } from "../git/worktree.ts";
 import type { RepoRef } from "../mcp/types.ts";
 import { nokHome } from "../paths.ts";
+import { answersText } from "../permissions/questions.ts";
+import {
+  allowedInSession,
+  noAllows,
+  rememberForSession,
+  rememberScopes,
+  type SessionAllows,
+} from "../permissions/session.ts";
 import type { OpenJob } from "../pty/terminals.ts";
 import { rpcError } from "../rpc-error.ts";
 import type { RegisterTools, ToolScope } from "../tools/scope.ts";
@@ -62,10 +75,19 @@ type ResolvedBy = "user" | "stopped" | "ended";
 
 interface PendingApproval {
   approval: Approval;
+  request: ApprovalRequest;
   resolve: (decision: TurnDecision) => void;
 }
 
-interface Thread extends Rewindable {
+/** The user's answer to an approval. */
+export interface ApprovalAnswer {
+  decision: ApprovalDecision;
+  remember?: RememberScope | null;
+  reason?: string;
+  answers?: QuestionAnswers;
+}
+
+interface Thread extends Rewindable, ThreadAccess {
   id: string;
   /** The thread whose agent started this one. Always a main thread, however deep it started. */
   parentId?: string;
@@ -86,7 +108,7 @@ interface Thread extends Rewindable {
   /** What Nok's own tools asked for once and got. Gone after a restart. */
   granted?: Set<string>;
   mode: ThreadMode;
-  permission: PermissionMode;
+  allows: SessionAllows;
   model: string;
   effort?: Effort;
   title: string;
@@ -133,6 +155,12 @@ const DENY_MESSAGES: Record<ResolvedBy, string> = {
   stopped: "The user stopped the turn.",
   ended: "The turn ended before the user answered.",
 };
+const SKIPPED_MESSAGE = "The user skipped these questions. Go on with your best judgement.";
+
+const denial = (message: string, reason?: string): TurnDecision =>
+  reason
+    ? { allow: false, message: `${message} They said:\n${reason}`, reason }
+    : { allow: false, message };
 
 export function createThreadManager({
   runTurn,
@@ -266,22 +294,34 @@ export function createThreadManager({
   function resolveApproval(
     thread: Thread,
     approvalId: string,
-    decision: ApprovalDecision,
+    { decision, reason, answers }: ApprovalAnswer,
     by: ResolvedBy,
   ) {
     const pending = thread.pending.get(approvalId);
     if (!pending) return false;
     thread.pending.delete(approvalId);
+    const { questions } = pending.approval;
     pending.resolve(
-      decision === "allow" ? { allow: true } : { allow: false, message: DENY_MESSAGES[by] },
+      decision === "allow"
+        ? { allow: true, ...(answers && { answers }) }
+        : denial(by === "user" && questions ? SKIPPED_MESSAGE : DENY_MESSAGES[by], reason),
     );
-    publish({ kind: "approval_resolved", threadId: thread.id, approvalId, decision, by });
+    const reply = reason || (questions && answers ? answersText(questions, answers) : "");
+    publish({
+      kind: "approval_resolved",
+      threadId: thread.id,
+      approvalId,
+      decision,
+      by,
+      ...(reply && { reply }),
+    });
     if (thread.pending.size === 0 && thread.status === "waiting") setStatus(thread, "running");
     return true;
   }
 
   const denyAll = (thread: Thread, by: ResolvedBy) => {
-    for (const id of [...thread.pending.keys()]) resolveApproval(thread, id, "deny", by);
+    for (const id of [...thread.pending.keys()])
+      resolveApproval(thread, id, { decision: "deny" }, by);
   };
 
   const turnEnded = (thread: Thread) => !thread.controller || thread.controller.signal.aborted;
@@ -289,17 +329,33 @@ export function createThreadManager({
   async function requestApproval(thread: Thread, request: ApprovalRequest): Promise<TurnDecision> {
     if (turnEnded(thread)) return { allow: false, message: DENY_MESSAGES.ended };
     const answer = await preAnswer({
-      permission: thread.permission,
+      permission: turnMode(thread),
       request,
       repos: thread.repos,
       rules,
+      allows: thread.allows,
     }).catch(() => null);
-    const decision = answer ?? (await askUser(thread, request));
+    // What's remembered doesn't count while planning, so nothing is offered then.
+    const remember = thread.planning ? [] : await rememberScopes(request, thread.repos);
+    const decision = answer ?? (await askUser(thread, request, remember));
     if (decision.allow) await thread.commandEdits?.allowed(request.toolCallId);
     return decision;
   }
 
-  function askUser(thread: Thread, request: ApprovalRequest): Promise<TurnDecision> {
+  /** One yes for the session can answer other requests already waiting. */
+  async function answerCovered(thread: Thread) {
+    for (const [id, { request }] of [...thread.pending]) {
+      if (await allowedInSession(thread.allows, request, thread.repos)) {
+        resolveApproval(thread, id, { decision: "allow" }, "user");
+      }
+    }
+  }
+
+  function askUser(
+    thread: Thread,
+    request: ApprovalRequest,
+    remember: RememberScope[] = [],
+  ): Promise<TurnDecision> {
     return new Promise((resolve) => {
       if (turnEnded(thread)) {
         resolve({ allow: false, message: DENY_MESSAGES.ended });
@@ -311,8 +367,10 @@ export function createThreadManager({
         input: request.input,
         toolCallId: request.toolCallId,
         requestedAt: now(),
+        remember,
+        ...(request.questions && { questions: request.questions }),
       };
-      thread.pending.set(approval.id, { approval, resolve });
+      thread.pending.set(approval.id, { approval, request, resolve });
       publish({ kind: "approval_requested", threadId: thread.id, approval });
       if (thread.status !== "waiting") setStatus(thread, "waiting");
     });
@@ -324,7 +382,7 @@ export function createThreadManager({
       threadId: thread.id,
       spaceId: thread.spaceId ?? "",
       cwd,
-      permission: () => thread.permission,
+      permission: () => turnMode(thread),
       ask: (request) => askUser(thread, request),
       granted: thread.granted,
     };
@@ -388,7 +446,7 @@ export function createThreadManager({
   /** Gives an agent started inside `starter` a thread of its own, under the main thread. */
   function startSubthread(starter: Thread, subagent: Subagent): SubagentHandle {
     const parent = threads.get(rootId(starter)) ?? starter;
-    const { spaceId, agent, mode, permission, repos } = parent;
+    const { spaceId, agent, mode, permission, planning, allows, repos } = parent;
     const model = subagent.model ?? parent.model;
     const thread: Thread = {
       id: `th_${newId()}`,
@@ -401,6 +459,8 @@ export function createThreadManager({
       pending: new Map(),
       mode,
       permission,
+      planning,
+      allows,
       model,
       title: subagent.title,
       repos,
@@ -421,7 +481,7 @@ export function createThreadManager({
     publish({ kind: "thread_workspace", threadId, mode, repos });
     publish({ kind: "thread_agent", threadId, agent, from: null });
     publish({ kind: "thread_model", threadId, model });
-    publish({ kind: "thread_permission", threadId, mode: permission });
+    publishAccess(thread);
 
     return runSubthread(subagent.prompt, {
       async begin(prompt) {
@@ -447,7 +507,7 @@ export function createThreadManager({
     // Trust can be taken back after a thread was given full access.
     if (thread.permission === "full_access" && !canFullAccess(thread.spaceId ?? "")) {
       thread.permission = "supervised";
-      publish({ kind: "thread_permission", threadId: thread.id, mode: "supervised" });
+      publishAccess(thread);
     }
     beginTurn(thread, prompt, images);
 
@@ -465,7 +525,7 @@ export function createThreadManager({
         model: thread.model,
         effort: thread.effort,
         systemPrompt: thread.systemPrompt,
-        permission: thread.permission,
+        permission: turnMode(thread),
         env: thread.spaceId ? gitEnv(gitIdentity(thread.spaceId)) : {},
         signal: controller.signal,
         requestApproval: (request) => requestApproval(thread, request),
@@ -610,7 +670,11 @@ export function createThreadManager({
     return i > 0 ? [repos[i] as R, ...repos.slice(0, i), ...repos.slice(i + 1)] : repos;
   }
 
-  function checkPermission(spaceId: string, mode: PermissionMode) {
+  function publishAccess({ id, permission, planning }: Thread) {
+    publish({ kind: "thread_permission", threadId: id, mode: permission, planning });
+  }
+
+  function checkPermission(spaceId: string, mode: AccessMode) {
     if (mode === "full_access" && !canFullAccess(spaceId)) {
       throw rpcError(
         "bad_request",
@@ -644,6 +708,8 @@ export function createThreadManager({
       pending: new Map(),
       mode: from.mode,
       permission: from.permission,
+      planning: from.planning,
+      allows: noAllows(),
       model: from.model,
       effort: from.effort,
       title,
@@ -674,6 +740,8 @@ export function createThreadManager({
           pending: new Map(),
           mode: "local",
           permission: "supervised",
+          planning: false,
+          allows: noAllows(),
           model: "default",
           title: "",
           repos: [],
@@ -718,7 +786,7 @@ export function createThreadManager({
       } else if (push.kind === "thread_effort") {
         thread.effort = push.effort ?? undefined;
       } else if (push.kind === "thread_permission") {
-        thread.permission = push.mode;
+        Object.assign(thread, accessOf(push));
       } else if (push.kind === "thread_agent") {
         switchAgent(thread, push.agent, push.from);
       } else if (push.kind === "thread_workspace") {
@@ -809,9 +877,10 @@ export function createThreadManager({
       model = "default",
       resume?: Resume,
       agent: AgentId = DEFAULT_AGENT,
-      permission: PermissionMode = "supervised",
+      permission: AccessMode = "supervised",
       images: string[] = [],
       effort: Effort | null = null,
+      planning = false,
     ): string {
       checkPermission(spaceId, permission);
       runnerFor(resume?.agent ?? agent);
@@ -823,6 +892,8 @@ export function createThreadManager({
         systemPrompt: readMemory(spaceId),
         pending: new Map(),
         permission,
+        planning,
+        allows: noAllows(),
         // A resumed session continues in the folder it ran in, so it can't move to a worktree.
         mode: resume ? "local" : mode,
         model,
@@ -847,7 +918,7 @@ export function createThreadManager({
       publish({ kind: "thread_agent", threadId: thread.id, agent: thread.agent, from: null });
       publish({ kind: "thread_model", threadId: thread.id, model });
       if (effort) publish({ kind: "thread_effort", threadId: thread.id, effort });
-      publish({ kind: "thread_permission", threadId: thread.id, mode: permission });
+      publishAccess(thread);
       void runInThread(thread, prompt, images);
       return thread.id;
     },
@@ -1005,37 +1076,44 @@ export function createThreadManager({
         t.controller?.abort();
       }
     },
-    approve(
-      threadId: string,
-      approvalId: string,
-      decision: ApprovalDecision,
-      always = false,
-    ): void {
+    approve(threadId: string, approvalId: string, answer: ApprovalAnswer): void {
       const thread = get(threadId);
-      const approval = thread.pending.get(approvalId)?.approval;
-      if (!approval || !resolveApproval(thread, approvalId, decision, "user")) {
+      const { approval, request } = thread.pending.get(approvalId) ?? {};
+      if (!approval || !request || !resolveApproval(thread, approvalId, answer, "user")) {
         throw rpcError("not_found", "That approval was already answered or has expired.");
       }
-      if (always && decision === "allow") {
+      const { decision, remember } = answer;
+      if (decision !== "allow" || !remember || !approval.remember.includes(remember)) return;
+      if (remember === "repo") {
         rememberCommand(rules, thread.repos, approval.toolName, approval.input);
+      } else {
+        rememberForSession(thread.allows, request);
+        void answerCovered(thread);
       }
     },
     /** Applies from the thread's next turn. */
-    setPermission(threadId: string, mode: PermissionMode): void {
+    setPermission(threadId: string, mode: AccessMode): void {
       const thread = get(threadId);
       checkPermission(thread.spaceId ?? "", mode);
       if (thread.permission === mode) return;
       thread.permission = mode;
-      publish({ kind: "thread_permission", threadId, mode });
+      publishAccess(thread);
     },
-    approvePlan(threadId: string, mode: "supervised" | "auto_edit"): void {
+    /** Applies from the thread's next turn. */
+    setPlanning(threadId: string, on: boolean): void {
+      const thread = get(threadId);
+      if (thread.planning === on) return;
+      thread.planning = on;
+      publishAccess(thread);
+    },
+    approvePlan(threadId: string): void {
       const thread = get(threadId);
       assertIdle(thread);
-      if (thread.permission !== "plan") {
+      if (!thread.planning) {
         throw rpcError("bad_request", "This thread isn't in Plan mode.");
       }
-      thread.permission = mode;
-      publish({ kind: "thread_permission", threadId, mode });
+      thread.planning = false;
+      publishAccess(thread);
       void runInThread(thread, PLAN_APPROVED);
     },
   };

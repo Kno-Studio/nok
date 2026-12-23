@@ -69,7 +69,7 @@ describe("Codex adapter", () => {
     expect(request("turn/start")?.params).toMatchObject({
       threadId: THREAD,
       input: [{ type: "text", text: "retitle the readme" }],
-      sandboxPolicy: { type: "workspaceWrite", writableRoots: ["/dev/types"] },
+      sandboxPolicy: { type: "readOnly" },
     });
   });
 

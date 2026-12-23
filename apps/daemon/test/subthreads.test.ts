@@ -63,7 +63,8 @@ describe("sub-threads", () => {
 
     const asked = published.find((m) => m.kind === "approval_requested");
     expect(asked?.threadId).toBe(childId);
-    if (asked?.kind === "approval_requested") threads.approve(childId, asked.approval.id, "allow");
+    if (asked?.kind === "approval_requested")
+      threads.approve(childId, asked.approval.id, { decision: "allow" });
     expect(await answer).toEqual({ allow: true });
   });
 

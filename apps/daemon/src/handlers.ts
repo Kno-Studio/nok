@@ -106,6 +106,7 @@ export function createHandler({
             req.params.permission,
             req.params.images,
             req.params.effort,
+            req.params.planning,
           ),
         };
       case "thread.changes":
@@ -164,18 +165,16 @@ export function createHandler({
         threads.interrupt(req.params.threadId);
         return { ok: true };
       case "thread.approve":
-        threads.approve(
-          req.params.threadId,
-          req.params.approvalId,
-          req.params.decision,
-          req.params.always,
-        );
+        threads.approve(req.params.threadId, req.params.approvalId, req.params);
         return { ok: true };
       case "thread.permission":
         threads.setPermission(req.params.threadId, req.params.mode);
         return { ok: true };
+      case "thread.planning":
+        threads.setPlanning(req.params.threadId, req.params.on);
+        return { ok: true };
       case "thread.approvePlan":
-        threads.approvePlan(req.params.threadId, req.params.mode);
+        threads.approvePlan(req.params.threadId);
         return { ok: true };
       case "profiles.list":
         return { profiles: profiles.list() };

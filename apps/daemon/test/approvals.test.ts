@@ -74,7 +74,7 @@ describe("approvals", () => {
     expect(approval).toMatchObject({ toolName: "Edit", toolCallId: "c1", requestedAt: 1000 });
     expect(statuses()).toEqual(["running", "waiting"]);
 
-    threads.approve(threadId, approval.id, "allow");
+    threads.approve(threadId, approval.id, { decision: "allow" });
     await settled();
     expect(decisions).toEqual([{ allow: true }]);
     expect(statuses()).toEqual(["running", "waiting", "running", "idle"]);
@@ -95,7 +95,7 @@ describe("approvals", () => {
     const { threads, requested, settled } = setup(editTurn(decisions));
     const threadId = threads.start("edit a.ts", "sp_1");
     const { approval } = await requested();
-    threads.approve(threadId, approval.id, "deny");
+    threads.approve(threadId, approval.id, { decision: "deny" });
     await settled();
     expect(decisions).toEqual([{ allow: false, message: "The user denied this action." }]);
   });
@@ -104,9 +104,13 @@ describe("approvals", () => {
     const { threads, requested, settled } = setup(editTurn([]));
     const threadId = threads.start("edit a.ts", "sp_1");
     const { approval } = await requested();
-    threads.approve(threadId, approval.id, "allow");
-    expect(() => threads.approve(threadId, approval.id, "deny")).toThrow(/already answered/);
-    expect(() => threads.approve(threadId, "ap_nope", "allow")).toThrow(/already answered/);
+    threads.approve(threadId, approval.id, { decision: "allow" });
+    expect(() => threads.approve(threadId, approval.id, { decision: "deny" })).toThrow(
+      /already answered/,
+    );
+    expect(() => threads.approve(threadId, "ap_nope", { decision: "allow" })).toThrow(
+      /already answered/,
+    );
     await settled();
   });
 
