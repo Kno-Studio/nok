@@ -29,14 +29,23 @@ describe("listClaudeModels", () => {
           displayName: "Default (recommended)",
           description: "Opus 5.5 · For complex work",
         },
-        { value: "sonnet", displayName: "Sonnet 5.5", description: "Most efficient" },
+        {
+          value: "sonnet",
+          displayName: "Sonnet 5.5",
+          description: "Most efficient",
+        },
         { value: "claude-opus-4-8", displayName: "Opus 4.8", overflow: true },
       ]),
     });
     const models = await listClaudeModels({ spawn });
     expect(models).toEqual([
       { id: "default", label: "Default", description: "Opus 5.5 · For complex work", more: false },
-      { id: "sonnet", label: "Sonnet 5.5", description: "Most efficient", more: false },
+      {
+        id: "sonnet",
+        label: "Sonnet 5.5",
+        description: "Most efficient",
+        more: false,
+      },
       { id: "claude-opus-4-8", label: "Opus 4.8", description: null, more: true },
     ]);
     expect(JSON.stringify(models)).not.toContain("someone@example.com");
@@ -61,7 +70,13 @@ describe("cachedModels", () => {
   it("keeps a good answer and asks again after a failed one", async () => {
     const answers = [[], [{ id: "sonnet", label: "Sonnet", description: null, more: false }]];
     let asked = 0;
-    const get = cachedModels(async () => answers[asked++] ?? []);
+    let broken = true;
+    const get = cachedModels(async () => {
+      if (broken) throw new Error("timed out");
+      return answers[asked++] ?? [];
+    });
+    expect(await get("1.0.0")).toEqual([]);
+    broken = false;
     expect(await get("1.0.0")).toEqual([]);
     expect(await get("1.0.0")).toHaveLength(1);
     expect(await get("1.0.0")).toHaveLength(1);
