@@ -108,7 +108,12 @@ export function pressToDock(e: ReactPointerEvent<HTMLElement>, item: DockItem) {
     });
   };
 
-  const onMove = ({ clientX, clientY }: PointerEvent) => {
+  const onMove = ({ clientX, clientY, buttons }: PointerEvent) => {
+    // The release can be missed, e.g. over the desktop app's own browser view.
+    if ((buttons & 1) === 0) {
+      stop();
+      return;
+    }
     const near = Math.hypot(clientX - from.x, clientY - from.y) < THRESHOLD;
     if (!near || drag.get().now) aim(clientX, clientY);
   };
