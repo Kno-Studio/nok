@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AgentId } from "./agent.ts";
 import { Images } from "./attachments.ts";
+import { AgentQuestion } from "./questions.ts";
 
 export const Provider = AgentId;
 export type Provider = z.infer<typeof Provider>;
@@ -24,6 +25,8 @@ const Message = z.object({
   text: z.string(),
   /** Images the user sent with it. */
   images: Images.optional(),
+  /** Asked in an agent's message, to answer with the next one. */
+  questions: z.array(AgentQuestion).optional(),
 });
 
 const ToolCall = z.object({

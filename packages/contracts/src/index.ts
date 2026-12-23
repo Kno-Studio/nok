@@ -12,6 +12,7 @@ export * from "./permissions.ts";
 export * from "./product.ts";
 export * from "./profiles.ts";
 export * from "./pushes.ts";
+export * from "./questions.ts";
 export * from "./rpc.ts";
 export * from "./spaces.ts";
 export * from "./thread.ts";
