@@ -3,8 +3,6 @@ import { createStore, readJson, useStore, writeJson } from "@/lib/store";
 
 export interface Appearance {
   palette: PaletteName;
-  /** The workbench takes the other side. */
-  sidebarSide: "left" | "right";
   treeLines: boolean;
   swipeProfiles: boolean;
 }
@@ -12,7 +10,6 @@ export interface Appearance {
 const KEY = "nok.appearance";
 const DEFAULTS: Appearance = {
   palette: "nok",
-  sidebarSide: "left",
   treeLines: true,
   swipeProfiles: true,
 };

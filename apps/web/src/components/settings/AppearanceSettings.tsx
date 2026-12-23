@@ -3,7 +3,7 @@ import { Segmented } from "@nok/ui/components/segmented";
 import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
 import { Switch } from "@nok/ui/components/switch";
 import { ThemePicker } from "@nok/ui/components/theme-picker";
-import { type Appearance, setAppearance, useAppearance } from "@/state/appearance";
+import { setAppearance, useAppearance } from "@/state/appearance";
 import { setTheme, type Theme, useUi } from "@/state/ui";
 
 const MODES: { id: Theme; label: string }[] = [
@@ -21,14 +21,10 @@ const PALETTES: { id: PaletteName; label: string }[] = [
   { id: "gruvbox", label: "Gruvbox" },
   { id: "black", label: "Black" },
 ];
-const SIDES: { id: Appearance["sidebarSide"]; label: string }[] = [
-  { id: "left", label: "Left" },
-  { id: "right", label: "Right" },
-];
 
 export function AppearanceSettings() {
   const theme = useUi((s) => s.theme);
-  const { palette, sidebarSide, treeLines, swipeProfiles } = useAppearance((a) => a);
+  const { palette, treeLines, swipeProfiles } = useAppearance((a) => a);
   return (
     <>
       <SettingGroup title="Theme">
@@ -44,20 +40,6 @@ export function AppearanceSettings() {
             onChange={(next) => setAppearance({ palette: next })}
           />
         </div>
-      </SettingGroup>
-      <SettingGroup title="Layout">
-        <SettingRow
-          label="Sidebar"
-          hint="The workbench goes on the other side."
-          control={
-            <Segmented
-              label="Sidebar"
-              options={SIDES}
-              value={sidebarSide}
-              onChange={(side) => setAppearance({ sidebarSide: side })}
-            />
-          }
-        />
       </SettingGroup>
       <SettingGroup title="Sidebar">
         <SettingRow

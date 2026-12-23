@@ -8,6 +8,7 @@ import {
   GitPullRequest,
   Globe,
   Keyboard,
+  LayoutPanelLeft,
   type LucideIcon,
   Moon,
   PanelLeft,
@@ -20,10 +21,12 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useResolvedTheme } from "@/hooks/useResolvedTheme";
+import { PRESETS } from "@/lib/layout-presets";
 import type { ShortcutId } from "@/shortcuts/registry";
+import { applyPreset, toggleSidebar, useLayout } from "@/state/layout";
 import { openFolder } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
-import { openSettings, setTheme, showThread, toggleSidebar, ui } from "@/state/ui";
+import { openSettings, setTheme, showThread, ui } from "@/state/ui";
 import {
   findFile,
   showBrowser,
@@ -46,6 +49,7 @@ export interface PaletteCommand {
 export function usePaletteCommands(): PaletteCommand[] {
   const dark = useResolvedTheme() === "dark";
   const inThread = useNok((s) => s.activeThreadId !== null);
+  const saved = useLayout((s) => s.saved);
   return [
     {
       id: "new-thread",
@@ -121,6 +125,20 @@ export function usePaletteCommands(): PaletteCommand[] {
       keywords: "toggle theme dark light",
       run: () => setTheme(dark ? "light" : "dark"),
     },
+    {
+      id: "layouts",
+      label: "Arrange panes",
+      icon: LayoutPanelLeft,
+      keywords: "layout preset dock move split window",
+      run: () => openSettings("layout"),
+    },
+    ...[...saved, ...PRESETS].map((preset) => ({
+      id: `layout-${preset.id}`,
+      label: `Layout: ${preset.name}`,
+      icon: LayoutPanelLeft,
+      keywords: "arrange panes preset",
+      run: () => applyPreset(preset),
+    })),
     {
       id: "open-folder",
       label: "Open folder",

@@ -1,6 +1,6 @@
 import { changeCount, type ThreadState } from "@nok/client-runtime";
 import { useEffect, useRef } from "react";
-import { ui } from "@/state/ui";
+import { anyPaneOpen } from "@/state/layout";
 import { showTab } from "@/state/workbench";
 
 /**
@@ -21,6 +21,6 @@ export function useRevealChanges(thread: ThreadState | undefined) {
     }
     if (!watched.current.has(id) || revealed.current.has(id)) return;
     revealed.current.add(id);
-    if (!ui.get().workbenchOpen) showTab({ kind: "changes" });
+    if (!anyPaneOpen()) showTab({ kind: "changes" });
   }, [id, count, running]);
 }
