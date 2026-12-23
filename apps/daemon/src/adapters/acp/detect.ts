@@ -48,12 +48,13 @@ export async function detectAcp({
   };
   let version: string;
   try {
-    version = (await exec(command, ["--version"])).trim().split(/\s+/).at(-1) ?? "";
+    const output = (await exec(command, ["--version"])).trim();
+    version = /\d+\.\d+\.\d+\S*/.exec(output)?.[0] ?? output;
   } catch {
     return status;
   }
   const signedIn = await exec(command, profile.statusArgs).then(
-    () => true,
+    (output) => profile.signedIn?.(output) ?? true,
     () => false,
   );
   const found = { ...status, installed: true, version };

@@ -13,6 +13,7 @@ const BUILT_IN = new Map<AgentId, { name: string; app: string }>([
   ["claude", { name: "Claude", app: "Claude Code" }],
   ["codex", { name: "Codex", app: "Codex" }],
   ["antigravity", { name: "Antigravity", app: "Antigravity" }],
+  ["grok", { name: "Grok Build", app: "Grok Build" }],
 ]);
 export const BUILT_IN_AGENTS: readonly AgentId[] = [...BUILT_IN.keys()];
 export const agentName = (id: AgentId): string => BUILT_IN.get(id)?.name ?? id;
