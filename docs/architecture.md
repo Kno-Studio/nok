@@ -143,7 +143,7 @@ The sidebar has a page per profile, swiped with two fingers (on a Mac, a small n
 
 - **Sidebar (left):** a page per profile (swipe, dots, or the menu at the top); projects and spaces, each with its threads; “Open folder” (⌘O), or drop a folder on it. Bottom: Search (⌘K), Settings. Collapses with ⌘B.
 - **Thread (centre):** messages, the agent’s plan, one “Working / Worked for” row per turn with its latest step beside it and all of them inside, a changed-files card, approval cards, and the composer. Under the composer: repo, agent and model, permission mode, and the worktree toggle. `@` names files; images can be attached.
-- **Workbench (right):** closable tabs, kept per thread: Changes, Files, each open file, each terminal, a Browser, Commits, and Pull requests. Closed at first; opens to Changes on the first diff; toggles with ⌘J; can expand over the thread. Tabs, open panes and unsent text survive a restart.
+- **Workbench (right):** closable tabs, kept per thread: Changes, Files, each open file, each terminal, a Browser, Commits, and Pull requests. Closed at first; opens to Changes on the first diff; toggles with ⌘L, and the terminal alone with ⌘J; can expand over the thread. Tabs, open panes and unsent text survive a restart.
 
 **First run (one setup page, no tour)**
 

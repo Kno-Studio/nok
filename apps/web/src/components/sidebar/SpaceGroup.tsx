@@ -8,11 +8,14 @@ import {
 } from "@nok/ui/components/dropdown-menu";
 import { Reveal } from "@nok/ui/components/reveal";
 import { SidebarGroup } from "@nok/ui/components/sidebar-group";
-import { SidebarRow } from "@nok/ui/components/sidebar-row";
+import { SidebarMeta, SidebarRow } from "@nok/ui/components/sidebar-row";
 import { TreeRow } from "@nok/ui/components/tree-row";
 import { cn } from "cn";
 import { ChevronRight, FolderGit2, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ProjectIcon } from "@/components/projects/ProjectIcon";
+import { shortPath } from "@/lib/paths";
+import { isMulti } from "@/lib/project-filter";
 import { getSession, useNok } from "@/state/session";
 import { showNewThread, toggleSpaceCollapsed, ui, useUi } from "@/state/ui";
 import { ThreadFamily } from "./ThreadFamily";
@@ -88,14 +91,43 @@ export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGrou
             strong
             aria-expanded={!collapsed}
             onClick={() => toggleSpaceCollapsed(space.id)}
+            title={space.repos.map((r) => shortPath(r.path)).join("\n")}
             icon={
-              <ChevronRight
-                strokeWidth={2}
-                className={cn("transition-transform", !collapsed && "rotate-90")}
-              />
+              // What kind of project it is; the arrow that folds it takes its place on hover.
+              <>
+                <ProjectIcon
+                  space={space}
+                  className="group-focus-within:hidden group-hover:hidden"
+                />
+                <ChevronRight
+                  strokeWidth={2}
+                  className={cn(
+                    "hidden transition-transform group-focus-within:block group-hover:block",
+                    !collapsed && "rotate-90",
+                  )}
+                />
+              </>
             }
             label={space.name}
-            className={cn("pr-16", active && "text-fg")}
+            trailing={
+              isMulti(space) && (
+                <SidebarMeta
+                  className={cn(
+                    "font-normal group-focus-within:opacity-0 group-hover:opacity-0",
+                    menuOpen && "opacity-0",
+                  )}
+                >
+                  <span className="sr-only">, </span>
+                  {space.repos.length}
+                  <span className="sr-only"> folders</span>
+                </SidebarMeta>
+              )
+            }
+            className={cn(
+              "group-focus-within:pr-16 group-hover:pr-16",
+              menuOpen && "pr-16",
+              active && "text-fg",
+            )}
           />
           <div
             className={cn(

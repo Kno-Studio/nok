@@ -2,14 +2,14 @@ import type { AgentId } from "@nok/contracts";
 import { Skeleton } from "@nok/ui/components/skeleton";
 import { cn } from "cn";
 import { NokMark } from "@/components/NokMark";
-import { useAppearance } from "@/state/appearance";
+import { useCorners } from "@/components/shell/pane-corners";
+import { useLayout } from "@/state/layout";
 import { getSession } from "@/state/session";
-import { useUi } from "@/state/ui";
 import { UsageMeter } from "./UsageMeter";
 
 /**
  * Where you are, on the row that is also the window's title bar. The pane toggles float over its
- * ends, so it makes room for one whenever the pane beside it is closed.
+ * ends, so it makes room for one in whichever corner of the window it reaches.
  */
 export function ThreadHeader({
   place,
@@ -24,18 +24,15 @@ export function ThreadHeader({
   title: string;
   agent: AgentId;
 }) {
-  const sidebarOpen = useUi((s) => s.sidebarOpen);
-  const workbenchOpen = useUi((s) => s.workbenchOpen);
-  const flipped = useAppearance((a) => a.sidebarSide === "right");
-  const [startOpen, endOpen] = flipped
-    ? [workbenchOpen, sidebarOpen]
-    : [sidebarOpen, workbenchOpen];
+  const sidebarOpen = useLayout((s) => s.current.sidebar.open);
+  const { top, start, end } = useCorners();
   return (
     <header
       className={cn(
-        "app-drag @container/header flex h-header shrink-0 items-center gap-2 text-sm transition-[padding] duration-200 ease-out",
-        startOpen ? "pl-4" : "pl-toggle-inset",
-        endOpen ? "pr-4" : "pr-toggle",
+        top && "app-drag",
+        "@container/header flex h-header shrink-0 items-center gap-2 text-sm transition-[padding] duration-200 ease-out",
+        start ? "pl-toggle-inset" : "pl-4",
+        end ? "pr-toggle" : "pr-4",
       )}
     >
       {!sidebarOpen && <NokMark size={14} />}

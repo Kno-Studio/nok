@@ -8,6 +8,7 @@ import {
   AlertDialogFooter,
   AlertDialogTitle,
 } from "@nok/ui/components/alert-dialog";
+import { ProjectsDialog } from "@/components/projects/ProjectsDialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { FolderDialog } from "@/components/spaces/FolderDialog";
 import { RemoveSpaceDialog } from "@/components/spaces/RemoveSpaceDialog";
@@ -31,6 +32,7 @@ export function Dialogs() {
   return (
     <>
       <SettingsDialog />
+      <ProjectsDialog />
       <FolderDialog
         open={folderDialog}
         onOpenChange={(open) => ui.set({ folderDialog: open })}

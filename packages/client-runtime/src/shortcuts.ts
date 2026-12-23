@@ -37,8 +37,8 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "allow", keys: ["mod", "enter"], label: "Allow the approval", group: "Thread" },
   { id: "deny", keys: ["mod", "backspace"], label: "Deny the approval", group: "Thread" },
   { id: "sidebar", keys: ["mod", "b"], label: "Toggle sidebar", group: "Panes" },
-  { id: "workbench", keys: ["mod", "j"], label: "Toggle workbench", group: "Panes" },
-  { id: "terminal", keys: ["mod", "'"], label: "Terminal", group: "Panes" },
+  { id: "workbench", keys: ["mod", "l"], label: "Toggle work panes", group: "Panes" },
+  { id: "terminal", keys: ["mod", "j"], label: "Toggle terminal", group: "Panes" },
   { id: "find-file", keys: ["mod", "p"], label: "Go to file", group: "Panes" },
   // "digit" is any of 1–9; the handler reads which one from the event. Not in the desktop menu.
   {

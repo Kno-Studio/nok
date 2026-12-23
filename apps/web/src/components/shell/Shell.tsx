@@ -6,18 +6,20 @@ import { Workbench } from "@/components/workbench/Workbench";
 import { useAttention } from "@/hooks/useAttention";
 import { useFreshAgents } from "@/hooks/useFreshAgents";
 import { useRevealChanges } from "@/hooks/useRevealChanges";
+import { useSyncedTabs } from "@/hooks/useSyncedTabs";
 import { useSystemNotifications } from "@/hooks/useSystemNotifications";
 import { useTheme } from "@/hooks/useTheme";
 import { useThreadToasts } from "@/hooks/useThreadToasts";
 import { digitIndex } from "@/shortcuts/registry";
 import { useShortcuts } from "@/shortcuts/useShortcuts";
 import { useBrowserFeed } from "@/state/browser";
+import { toggleSidebar } from "@/state/layout";
 import { openFolder } from "@/state/projects";
 import { usePullFeed } from "@/state/pulls";
 import { getSession, useNok } from "@/state/session";
 import { useTerminalFeed } from "@/state/terminals";
-import { openSettings, showNewThread, showThread, toggleSidebar, ui, useUi } from "@/state/ui";
-import { findFile, showTerminal, toggleWorkbench } from "@/state/workbench";
+import { openSettings, showNewThread, showThread, ui, useUi } from "@/state/ui";
+import { findFile, toggleTerminal, toggleWorkbench } from "@/state/workbench";
 import { Dialogs } from "./Dialogs";
 import { MainPane } from "./MainPane";
 import { PaneFrame } from "./PaneFrame";
@@ -39,6 +41,7 @@ export function Shell() {
   useThreadToasts();
   useSystemNotifications();
   useRevealChanges(thread);
+  useSyncedTabs(thread);
   useTerminalFeed();
   useBrowserFeed();
   usePullFeed();
@@ -55,7 +58,7 @@ export function Shell() {
     "open-folder": () => void openFolder(),
     sidebar: toggleSidebar,
     workbench: toggleWorkbench,
-    terminal: () => void showTerminal(),
+    terminal: () => void toggleTerminal(),
     "find-file": findFile,
     "switch-profile": (e) => {
       const profile = e ? session.getState().profiles?.[digitIndex(e)] : undefined;
@@ -83,7 +86,7 @@ export function Shell() {
         <PaneFrame
           sidebar={<Sidebar />}
           main={<MainPane />}
-          workbench={<Workbench thread={thread} />}
+          tools={(pane) => <Workbench pane={pane} thread={thread} />}
         />
       )}
       <CommandPalette />

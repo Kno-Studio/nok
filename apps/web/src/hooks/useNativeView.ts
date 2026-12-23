@@ -14,16 +14,23 @@ const same = (a: Area | null, b: Area | null) =>
     a.width === b.width &&
     a.height === b.height);
 
-/** Dialogs, menus and toasts: whatever floats over the panes. */
+/** Dialogs, menus, toasts and a pane being dragged: whatever goes over the panes. */
 const floating = () =>
-  document.querySelector("body > [data-base-ui-portal] > *, [data-sonner-toast]") !== null;
+  document.querySelector(
+    "body > [data-base-ui-portal] > *, body > [data-dock-drag], [data-sonner-toast]",
+  ) !== null;
 
 /** Where the page may show: nowhere while something covers it or its pane is sliding. */
 function visibleArea(el: HTMLElement): Area | null {
   if (floating()) return null;
   const { x, y, width, height } = el.getBoundingClientRect();
-  const pane = el.closest("[data-slot=side-pane]")?.getBoundingClientRect();
-  const fits = !pane || (x >= pane.left - 1 && x + width <= pane.right + 1);
+  const pane = el.closest("[data-slot=pane]")?.getBoundingClientRect();
+  const fits =
+    !pane ||
+    (x >= pane.left - 1 &&
+      x + width <= pane.right + 1 &&
+      y >= pane.top - 1 &&
+      y + height <= pane.bottom + 1);
   return fits && width > 0 && height > 0 ? { x, y, width, height } : null;
 }
 
@@ -72,6 +79,9 @@ export function useNativeView(ref: RefObject<HTMLElement | null>, tab: string, o
     sizes.observe(el);
     const layers = new MutationObserver(look);
     layers.observe(document.body, { childList: true });
+    // Resizing a pane before it moves it without resizing it.
+    const pane = el.closest("[data-slot=pane]");
+    if (pane) layers.observe(pane, { attributeFilter: ["style"] });
     const toasts = document.querySelector("[data-sonner-toaster]")?.parentElement;
     if (toasts) layers.observe(toasts, { childList: true, subtree: true });
     const events = ["transitionrun", "transitionend", "animationend"] as const;

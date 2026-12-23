@@ -1,76 +1,136 @@
-import { SidePane } from "@nok/ui/components/side-pane";
-import { cn } from "cn";
+import { Pane, PaneEdge } from "@nok/ui/components/pane";
 import { PanelLeft, PanelRight } from "lucide-react";
-import type { ReactNode } from "react";
-import { useWindowWidth } from "@/hooks/useWindowWidth";
-import { paneLayout, SIDEBAR, WORKBENCH } from "@/lib/pane-layout";
-import { useAppearance } from "@/state/appearance";
-import { setPanes, setPaneWidth, toggleSidebar, useUi } from "@/state/ui";
+import { type ReactNode, useCallback, useMemo, useRef } from "react";
+import { usePanesSliding } from "@/hooks/usePanesSliding";
+import { useWindowSize } from "@/hooks/useWindowSize";
+import { arrange, type Placed, type Splitter } from "@/lib/arrange";
+import { type Layout, paneById, SIDEBAR, THREAD, type ToolPane, toolPanes } from "@/lib/layout";
+import { paneName } from "@/lib/tools";
+import { workPanes } from "@/lib/work-panes";
+import { useDockBoard } from "@/state/dock-drag";
+import { setSize, toggleSidebar, useLayout } from "@/state/layout";
 import { toggleWorkbench } from "@/state/workbench";
+import { DockOverlay } from "./DockOverlay";
 import { PaneToggle } from "./PaneToggle";
+import { Corners } from "./pane-corners";
 
 interface PaneFrameProps {
   sidebar: ReactNode;
   main: ReactNode;
-  workbench: ReactNode;
+  tools: (pane: ToolPane) => ReactNode;
 }
 
 const AT_START = "left-window-inset pl-2";
 const AT_END = "right-0 pr-2";
 
-export function PaneFrame({ sidebar, main, workbench }: PaneFrameProps) {
-  const sidebarOpen = useUi((s) => s.sidebarOpen);
-  const workbenchOpen = useUi((s) => s.workbenchOpen);
-  const saved = useUi((s) => s.paneWidths);
-  const expanded = useUi((s) => s.workbenchOpen && s.workbenchExpanded);
-  const flipped = useAppearance((a) => a.sidebarSide === "right");
-  const windowWidth = useWindowWidth();
-  const layout = paneLayout(windowWidth, saved);
+/** A hidden pane folds from where it last was, even if its neighbours have moved since. */
+function folded(placed: Placed, last: Placed | undefined): Placed {
+  if (placed.open || !last) return placed;
+  const { box, folded } = placed;
+  const { x, y, width, height } = last.box;
+  return {
+    ...placed,
+    anchor: last.anchor,
+    content: last.content,
+    box: folded === "row" ? { ...box, y, height } : { ...box, x, width },
+  };
+}
+
+function edgeLabel(layout: Layout, { target }: Splitter): string {
+  if (target === SIDEBAR) return "Resize sidebar";
+  let node = layout.root;
+  for (const at of target) {
+    const child = "children" in node ? node.children[at] : undefined;
+    if (child) node = child;
+  }
+  if (!("id" in node)) return "Resize panes";
+  const pane = paneById(layout, node.id);
+  return `Resize ${pane ? paneName(pane).toLowerCase() : "chat"}`;
+}
+
+/**
+ * The window's panes, each placed on its own where the layout says. They are never nested or
+ * reordered, so a pane that moves keeps its terminal, its scroll and what was typed in it.
+ */
+export function PaneFrame({ sidebar, main, tools }: PaneFrameProps) {
+  const layout = useLayout((s) => s.current);
+  const wanted = useLayout((s) => s.expanded);
+  const { width, height } = useWindowSize();
+  const now = useMemo(
+    () => arrange(layout, width, height, wanted),
+    [layout, width, height, wanted],
+  );
+  const expanded = wanted && now.panes[wanted]?.open ? wanted : null;
+  const sliding = usePanesSliding(layout, expanded);
+  const last = useRef<Record<string, Placed>>({});
+  const host = useRef<HTMLDivElement>(null);
+  useDockBoard(
+    host,
+    useCallback((next: Layout) => arrange(next, width, height), [width, height]),
+  );
+
+  const flipped = layout.sidebar.side === "right";
   const [SidebarIcon, WorkbenchIcon] = flipped ? [PanelRight, PanelLeft] : [PanelLeft, PanelRight];
+  const panes = toolPanes(layout);
+  const work = workPanes(layout);
+
+  const frame = (id: string, children: ReactNode) => {
+    const raw = now.panes[id];
+    if (!raw) return null;
+    const placed = folded(raw, last.current[id]);
+    if (placed.open) last.current[id] = placed;
+    const { x, y, width: wide } = placed.box;
+    return (
+      <Pane
+        key={id}
+        box={placed.box}
+        content={id === THREAD ? undefined : placed.content}
+        anchor={placed.anchor}
+        open={placed.open}
+        covered={expanded !== null && id !== expanded && id !== SIDEBAR}
+        sliding={sliding}
+        floating={placed.floating}
+        className={id === THREAD ? "bg-canvas" : "bg-raised"}
+      >
+        <Corners top={y === 0} start={y === 0 && x === 0} end={y === 0 && x + wide === width}>
+          {children}
+        </Corners>
+      </Pane>
+    );
+  };
 
   return (
-    // Reversed rather than reordered, so changing sides keeps what the panes hold.
     <div
-      className={cn(
-        "relative flex h-full overflow-hidden bg-canvas text-fg",
-        flipped && "flex-row-reverse",
-      )}
+      ref={host}
+      data-dock-board=""
+      className="relative h-full overflow-hidden bg-canvas text-fg"
     >
-      <SidePane
-        side={flipped ? "right" : "left"}
-        label="sidebar"
-        open={sidebarOpen}
-        width={layout.sidebar}
-        min={SIDEBAR.min}
-        max={SIDEBAR.max}
-        onResize={(width) => setPaneWidth("sidebar", width)}
-        onReset={() => setPaneWidth("sidebar")}
-      >
-        {sidebar}
-      </SidePane>
-      <div inert={expanded} className={cn("h-full min-w-0 flex-1", expanded && "invisible")}>
-        {main}
-      </div>
-      <SidePane
-        side={flipped ? "left" : "right"}
-        label="workbench"
-        open={workbenchOpen}
-        width={expanded ? windowWidth - (sidebarOpen ? layout.sidebar : 0) : layout.workbench}
-        min={WORKBENCH.min}
-        max={layout.workbenchMax}
-        overlay={layout.overlay}
-        onResize={(width) => {
-          if (expanded) setPanes({ workbenchExpanded: false });
-          setPaneWidth("workbench", width);
-        }}
-        onReset={() => setPaneWidth("workbench")}
-      >
-        {workbench}
-      </SidePane>
+      {frame(SIDEBAR, sidebar)}
+      {frame(THREAD, main)}
+      {/* In a fixed order, as moving an element in the page would reset its scroll. */}
+      {panes
+        .toSorted((a, b) => a.id.localeCompare(b.id))
+        .map((pane) => frame(pane.id, tools(pane)))}
+      {now.splitters.map((splitter) => (
+        <PaneEdge
+          key={splitter.key}
+          label={edgeLabel(layout, splitter)}
+          axis={splitter.axis}
+          box={splitter.box}
+          value={splitter.value}
+          min={splitter.min}
+          max={splitter.max}
+          toward={splitter.toward}
+          quiet={splitter.quiet}
+          sliding={sliding}
+          onResize={(size) => setSize(splitter, size)}
+          onReset={() => setSize(splitter)}
+        />
+      ))}
       <PaneToggle
         id="sidebar"
         name="sidebar"
-        open={sidebarOpen}
+        open={layout.sidebar.open}
         onToggle={toggleSidebar}
         className={flipped ? AT_END : AT_START}
       >
@@ -78,13 +138,14 @@ export function PaneFrame({ sidebar, main, workbench }: PaneFrameProps) {
       </PaneToggle>
       <PaneToggle
         id="workbench"
-        name="workbench"
-        open={workbenchOpen}
+        name="work panes"
+        open={work.some((id) => now.panes[id]?.open)}
         onToggle={toggleWorkbench}
         className={flipped ? AT_START : AT_END}
       >
         <WorkbenchIcon className="size-4" strokeWidth={1.75} />
       </PaneToggle>
+      <DockOverlay />
     </div>
   );
 }

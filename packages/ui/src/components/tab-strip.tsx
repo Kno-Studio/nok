@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import {
   type ComponentProps,
   createContext,
+  type PointerEvent,
   type ReactNode,
   type RefObject,
   use,
@@ -74,6 +75,8 @@ interface ClosableTabProps {
   ended?: boolean;
   onClose: () => void;
   onDoubleClick?: () => void;
+  /** The press that may turn into a drag. */
+  onPointerDown?: (e: PointerEvent<HTMLElement>) => void;
 }
 
 /** Close with the ×, a middle click, or Delete while the tab has focus. */
@@ -87,6 +90,7 @@ function ClosableTab({
   ended = false,
   onClose,
   onDoubleClick,
+  onPointerDown,
 }: ClosableTabProps) {
   const tab = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
@@ -118,6 +122,7 @@ function ClosableTab({
         value={value}
         title={title}
         onDoubleClick={onDoubleClick}
+        onPointerDown={onPointerDown}
         onAuxClick={(e) => {
           if (e.button === 1) close();
         }}
