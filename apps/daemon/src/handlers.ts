@@ -16,6 +16,7 @@ import type { ThreadManager } from "./orchestrator/threads.ts";
 import { readRules, removeRule } from "./permissions/rules.ts";
 import type { ProfileStore } from "./profiles/store.ts";
 import type { Terminals } from "./pty/terminals.ts";
+import { createPullLister, type ListPulls } from "./pulls/list.ts";
 import { rpcError, unhandled } from "./rpc-error.ts";
 import { listRepoFiles } from "./spaces/files.ts";
 import { listFolders } from "./spaces/folders.ts";
@@ -39,6 +40,7 @@ export interface HandlerDeps {
   log: PushLog;
   terminals: Terminals;
   attachments?: Attachments;
+  listPulls?: ListPulls;
   broadcast: (msg: ServerMessage) => void;
 }
 
@@ -56,6 +58,7 @@ export function createHandler({
   log,
   terminals,
   attachments = createAttachments(),
+  listPulls = createPullLister(),
   broadcast,
   browser = createBrowserRelay({ broadcast }),
 }: HandlerDeps) {
@@ -254,6 +257,10 @@ export function createHandler({
         return { repos: await suggestRepos() };
       case "repo.inspect":
         return inspectFolder(req.params.path);
+      case "pulls.list": {
+        const { spaceId, fresh } = req.params;
+        return { repos: await listPulls(spaces.repoPaths(spaceId), fresh) };
+      }
       case "attachment.add":
         return { id: await attachments.add(req.params.mime, req.params.base64) };
       case "attachment.read":
