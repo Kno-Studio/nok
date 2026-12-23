@@ -47,6 +47,7 @@ export async function detectClaude(
       update: null,
       models: DEFAULT_ONLY,
       plan: null,
+      reportsLimits: true,
     };
   }
 
@@ -72,5 +73,6 @@ export async function detectClaude(
       newest && isNewer(newest, version) ? { version: newest, command: claudeFix.update } : null,
     models: models.length > 0 ? models : DEFAULT_ONLY,
     plan,
+    reportsLimits: true,
   };
 }

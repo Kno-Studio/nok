@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cachedModels, listClaudeModels, MODELS_ARGS } from "../../src/adapters/claude/models.ts";
+import { listClaudeModels, MODELS_ARGS } from "../../src/adapters/claude/models.ts";
+import { cachedModels } from "../../src/agents/models.ts";
 import { fakeSpawn } from "../helpers/fake-process.ts";
 
 const reply = (models: unknown[]) =>

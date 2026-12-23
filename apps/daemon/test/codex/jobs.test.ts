@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createAppServerPool } from "../../src/adapters/codex/app-server.ts";
 import { BACKGROUND_OUTPUT } from "../../src/adapters/codex/normalize.ts";
-import { parseFixture, replaySpawn } from "../../src/adapters/codex/replay.ts";
 import { createCodexAdapter } from "../../src/adapters/codex/run-turn.ts";
+import { parseFixture, replaySpawn } from "../../src/adapters/replay.ts";
 import { codexFixture, collect } from "../helpers/fixtures.ts";
 import { jobLog } from "../helpers/job-log.ts";
 

@@ -55,6 +55,7 @@ beforeEach(async () => {
         update: null,
         models: [],
         plan: null,
+        reportsLimits: true,
       };
       return { claude: ready, codex: ready };
     },

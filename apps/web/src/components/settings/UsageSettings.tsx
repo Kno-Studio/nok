@@ -17,9 +17,11 @@ export function UsageSettings() {
   const agents = useNok((s) => s.agents);
   return (
     <>
-      {agentIds(agents).map((agent) => (
-        <PlanUsage key={agent} agent={agent} />
-      ))}
+      {agentIds(agents)
+        .filter((id) => agents?.[id]?.reportsLimits)
+        .map((agent) => (
+          <PlanUsage key={agent} agent={agent} />
+        ))}
       {open && <ThreadDetails thread={open} />}
       <TopThreads />
     </>

@@ -1,10 +1,11 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { cachedModels } from "../../agents/models.ts";
 import { createReleaseCheck } from "../../agents/updates.ts";
 import type { Agent, AgentSetup } from "../types.ts";
 import { detectClaude } from "./detect.ts";
 import { claudeHistorySummary, listClaudeSessions } from "./history.ts";
-import { cachedModels, listClaudeModels } from "./models.ts";
+import { listClaudeModels } from "./models.ts";
 import { createClaudeAdapter } from "./run-turn.ts";
 
 export function createClaudeAgent({ command, mcp }: AgentSetup): Agent {

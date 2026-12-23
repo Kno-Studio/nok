@@ -18,6 +18,7 @@ describe("formatDebugInfo", () => {
           update: null,
           models: [],
           plan: "Max",
+          reportsLimits: true,
         },
         codex: {
           installed: false,
@@ -28,6 +29,7 @@ describe("formatDebugInfo", () => {
           update: null,
           models: [],
           plan: null,
+          reportsLimits: true,
         },
       },
     });

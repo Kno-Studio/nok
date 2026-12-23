@@ -1,6 +1,6 @@
 # More agents: Antigravity, Grok Build and others
 
-Status on 2026-12-23: **approved**, in the order below and before the rest of [projects and agent-started threads](projects-and-threads.md). Step 1 is built. It moves "other agents through ACP" forward from V4.
+Status on 2026-12-23: **approved**, in the order below and before the rest of [projects and agent-started threads](projects-and-threads.md). Steps 1 and 2 are built. It moves "other agents through ACP" forward from V4.
 
 ## What you get
 
@@ -59,6 +59,12 @@ Each step is one PR.
 
 - Automated tests replay recorded sessions and never call a real agent.
 - Each agent gets one short live check on its cheapest model: a reply, an edit with approval, a stop and a resume.
+
+## What Antigravity can't do in Nok yet
+
+- Its built-in sub-agents don't get their own threads, and its past sessions aren't listed to pick up.
+- A server it leaves running shows no output, and stopping one stops the others of that thread.
+- After a rewind it starts a new session with a summary, since it can't branch from an earlier message.
 
 ## Risks
 

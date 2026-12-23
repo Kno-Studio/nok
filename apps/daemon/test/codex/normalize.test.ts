@@ -1,7 +1,7 @@
 import type { AgentEvent } from "@nok/contracts";
 import { describe, expect, it } from "vitest";
 import { createCodexNormalizer, rateLimit } from "../../src/adapters/codex/normalize.ts";
-import { parseFixture } from "../../src/adapters/codex/replay.ts";
+import { parseFixture } from "../../src/adapters/replay.ts";
 import { codexFixture } from "../helpers/fixtures.ts";
 
 const THREAD = "019b3c1e-0000-7000-8000-000000000001";

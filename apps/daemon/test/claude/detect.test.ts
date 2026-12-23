@@ -36,6 +36,7 @@ describe("detectClaude", () => {
       update: null,
       models: [SONNET],
       plan: "Claude Max",
+      reportsLimits: true,
     });
   });
 
@@ -85,6 +86,7 @@ describe("detectClaude", () => {
       update: null,
       models: DEFAULT_ONLY,
       plan: null,
+      reportsLimits: true,
     });
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createAppServerPool } from "../../src/adapters/codex/app-server.ts";
 import { codexCopy } from "../../src/adapters/codex/copy.ts";
 import { CODEX_DEFAULT, detectCodex } from "../../src/adapters/codex/detect.ts";
-import { parseFixture, replaySpawn } from "../../src/adapters/codex/replay.ts";
+import { parseFixture, replaySpawn } from "../../src/adapters/replay.ts";
 import { codexFixture } from "../helpers/fixtures.ts";
 
 const pool = (fixture = parseFixture(codexFixture("detect.jsonl"))) =>

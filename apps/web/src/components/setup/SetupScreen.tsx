@@ -40,7 +40,7 @@ export function SetupScreen() {
         <div className="flex flex-col gap-2">
           <NokMark size={28} />
           <h1 className="pt-2 text-xl font-semibold text-fg">Set up Nok</h1>
-          <p className="text-base text-fg-2">Runs on your own Claude Code and Codex.</p>
+          <p className="text-base text-fg-2">Runs on the coding agents you already use.</p>
         </div>
 
         <SetupSection title="Agents" action={<CheckAgents />}>
@@ -53,7 +53,7 @@ export function SetupScreen() {
 
         <SetupSection title="Recent sessions">
           <ul className="flex flex-col">
-            {agentIds(agents).map((id) => {
+            {(history?.map((h) => h.agent) ?? agentIds(agents)).map((id) => {
               const h = history?.find((a) => a.agent === id);
               return (
                 <li key={id} className="flex h-row items-center gap-2 px-2 text-sm">
