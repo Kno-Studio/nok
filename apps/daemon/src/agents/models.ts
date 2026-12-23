@@ -22,11 +22,13 @@ export function cachedModels(
     const entry: Kept = {
       version,
       at: now(),
-      models: list().then((models) => {
-        if (models.length > 0) return models;
-        if (kept === entry) kept = before;
-        return before?.models ?? models;
-      }),
+      models: list()
+        .catch((): AgentModel[] => [])
+        .then((models) => {
+          if (models.length > 0) return models;
+          if (kept === entry) kept = before;
+          return before?.models ?? models;
+        }),
     };
     kept = entry;
     return entry.models;

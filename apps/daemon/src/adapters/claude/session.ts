@@ -30,6 +30,7 @@ interface Turn {
 /** What can change between turns without starting Claude again. */
 export interface ClaudeSettings {
   model?: string;
+  effort?: string;
   permission: NonNullable<TurnInput["permission"]>;
 }
 
@@ -217,8 +218,15 @@ export function createClaudeSession({
     close,
     /** Asks Claude to go on with other settings. False when it can't. */
     async adapt(next: ClaudeSettings): Promise<boolean> {
-      const { model, permission } = next;
+      const { model, effort, permission } = next;
       if (model !== settings.model && !(await control.request({ subtype: "set_model", model }))) {
+        return false;
+      }
+      const flags = { effortLevel: effort ?? null };
+      if (
+        effort !== settings.effort &&
+        !(await control.request({ subtype: "apply_flag_settings", settings: flags }))
+      ) {
         return false;
       }
       const mode = CLAUDE_MODES[permission];

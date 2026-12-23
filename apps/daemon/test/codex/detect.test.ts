@@ -26,7 +26,11 @@ describe("detectCodex", () => {
       message: null,
       plan: "ChatGPT Plus",
     });
-    expect(status.models[0]).toEqual(CODEX_DEFAULT);
+    expect(status.models[0]).toMatchObject({
+      ...CODEX_DEFAULT,
+      efforts: ["low", "medium", "high", "xhigh", "max"],
+      defaultEffort: "medium",
+    });
     expect(status.models.length).toBeGreaterThan(1);
     expect(status.models.every((m) => m.id && m.label)).toBe(true);
   });

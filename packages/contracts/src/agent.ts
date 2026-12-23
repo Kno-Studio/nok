@@ -18,11 +18,22 @@ export const BUILT_IN_AGENTS: readonly AgentId[] = [...BUILT_IN.keys()];
 export const agentName = (id: AgentId): string => BUILT_IN.get(id)?.name ?? id;
 export const agentApp = (id: AgentId): string => BUILT_IN.get(id)?.app ?? id;
 
+/** How hard a model thinks, in its agent's own words: each model lists the levels it has. */
+export const Effort = z
+  .string()
+  .max(20)
+  .regex(/^[a-z]+$/);
+export type Effort = z.infer<typeof Effort>;
+
 export const AgentModel = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
   description: z.string().nullable(),
   more: z.boolean(),
+  /** Lowest first. Missing when the effort can't be chosen. */
+  efforts: z.array(Effort).optional(),
+  /** What it uses when none is chosen, if the agent says. */
+  defaultEffort: Effort.optional(),
 });
 export type AgentModel = z.infer<typeof AgentModel>;
 export const ModelId = z.string().min(1).max(100);

@@ -115,6 +115,7 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
                 <ComposerOptions
                   space={space}
                   model={thread.model}
+                  effort={thread.effort}
                   agent={thread.agent}
                   permission={thread.permission}
                   worktree={thread.mode === "worktree" ? { on: true } : null}

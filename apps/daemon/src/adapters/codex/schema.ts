@@ -1,3 +1,4 @@
+import { Effort } from "@nok/contracts";
 import { z } from "zod";
 
 /**
@@ -142,6 +143,11 @@ export const ModelPage = z.looseObject({
       description: z.string().nullish(),
       hidden: z.boolean().optional(),
       isDefault: z.boolean().optional(),
+      supportedReasoningEfforts: z
+        .array(z.looseObject({ reasoningEffort: Effort }))
+        .optional()
+        .catch(undefined),
+      defaultReasoningEffort: Effort.optional().catch(undefined),
     }),
   ),
   nextCursor: z.string().nullish(),

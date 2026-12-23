@@ -97,6 +97,27 @@ describe("thread manager", () => {
     expect(adapter.inputs.map((i) => i.model)).toEqual(["sonnet", "haiku"]);
   });
 
+  it("runs each turn at the thread's effort, also after a restart", async () => {
+    const first = setup();
+    const threadId = first.threads.start("first", "sp_1");
+    await first.settled();
+    first.threads.setEffort(threadId, "high");
+    first.threads.send(threadId, "second");
+    await vi.waitFor(() => expect(first.adapter.inputs).toHaveLength(2));
+    await first.settled();
+    expect(first.adapter.inputs.map((i) => i.effort)).toEqual([undefined, "high"]);
+    const history = first.published.map((m, i) => ({ ...m, seq: i + 1 })) as ThreadPush[];
+
+    const second = setup();
+    second.threads.restore(history);
+    second.threads.send(threadId, "third");
+    await second.settled();
+    second.threads.setEffort(threadId, null);
+    second.threads.send(threadId, "fourth");
+    await vi.waitFor(() => expect(second.adapter.inputs).toHaveLength(2));
+    expect(second.adapter.inputs.map((i) => i.effort)).toEqual(["high", undefined]);
+  });
+
   it("keeps the model across a restart", async () => {
     const first = setup();
     const threadId = first.threads.start("first", "sp_1", "local", "sonnet");

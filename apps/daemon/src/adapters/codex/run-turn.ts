@@ -159,6 +159,7 @@ export function createCodexAdapter({
             images: input.images,
             repos,
             model: input.model,
+            effort: input.effort,
             permission: input.permission,
           }),
         );

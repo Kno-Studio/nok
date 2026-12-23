@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AgentId, DEFAULT_AGENT, ModelId, Resume } from "../agent.ts";
+import { AgentId, DEFAULT_AGENT, Effort, ModelId, Resume } from "../agent.ts";
 import { Images } from "../attachments.ts";
 import { Commit, RepoChanges, ThreadMode } from "../changes.ts";
 import { Ok, Prompt, Seq, SpaceId, ThreadId } from "../common.ts";
@@ -25,6 +25,7 @@ export const threadMethods = {
         mode: ThreadMode.default("local"),
         agent: AgentId.default(DEFAULT_AGENT),
         model: ModelId.default("default"),
+        effort: Effort.nullable().default(null),
         resume: Resume.optional(),
         permission: PermissionMode.default("supervised"),
       })
@@ -72,6 +73,11 @@ export const threadMethods = {
   "thread.model": {
     /** A different agent takes over on the next turn, in a new session seeded with a handoff. */
     params: z.object({ threadId: ThreadId, model: ModelId, agent: AgentId.optional() }),
+    result: Ok,
+  },
+  /** From the next turn. Null leaves it to the agent. */
+  "thread.effort": {
+    params: z.object({ threadId: ThreadId, effort: Effort.nullable() }),
     result: Ok,
   },
   "thread.changes": {

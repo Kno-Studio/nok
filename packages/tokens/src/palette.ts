@@ -118,7 +118,7 @@ export function mix(theme: ThemeName, recipe: Recipe): Palette {
     "tint-run": run,
     "tint-look": look,
     scrim: oklch(0, 0, 0, mode.scrim),
-    glass: surface(page + mode.glass, 0.3),
+    glass: surface(page + mode.glass, 0.5),
     "glass-hover": mode.sheen,
   };
 }
