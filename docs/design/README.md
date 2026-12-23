@@ -16,7 +16,7 @@ Design canvas: https://claude.ai/artifact/GX3VtTAT8pAXtxpX4bChmS
 
 ## Rules
 - Greys first. Ink for emphasis, four text greys (`fg` to `fg-4`), lines only where a control needs an edge, and in the sidebar to join threads to their project and sub-threads to their thread.
-- Colour only where it means something: green and red in diffs, red for failures, and the three tints under Tokens. No brand accent.
+- Colour only where it means something: green and red in diffs, for open and closed pull requests, and for lines in the commit graph (which uses the tints too), red for failures, and the three tints under Tokens. No brand accent.
 - Menus and popovers are glass: `glass` over a 16px blur, solid when the system asks for less transparency.
 - No dividers and no outlined cards, except the `AskCard`. Separate with space. No bars down the left of a block either: notices are soft filled blocks with an icon (`NoticeRow`), and anything waiting on the user is an `AskCard`.
 - A turn's steps fold into one `WorkRow` under the prompt: "Working 12s", then "Worked for 34s". Replies, plans, approvals and errors are never folded.
@@ -44,7 +44,7 @@ Values live in TypeScript (`packages/tokens/src`) and `pnpm --filter @nok/tokens
 - Surfaces: `canvas`, `raised`, `hover`, `selected`, `group` (with its own hover and selected), `inset`, `glass`. Lines: `line`, `line-strong`.
 - Text: `fg`, `fg-2`, `fg-3`, `fg-4` (placeholder and disabled only). Emphasis: `ink` and `on-ink`.
 - Diffs: `add-fg`, `add-bg`, `del-fg`, `del-bg`. Failure: `danger`. Behind dialogs: `scrim`.
-- What the agent did: `tint-edit` (amber: changing files, and Full access), `tint-run` (violet: commands), `tint-look` (blue: reading, searching, the web). Only the icon and the `$` of a command are tinted; text stays grey. Limits turn `tint-edit` when 20% is left and `danger` at 5%.
+- What the agent did: `tint-edit` (amber: changing files, and Full access), `tint-run` (violet: commands, and merged pull requests), `tint-look` (blue: reading, searching, the web). Only the icon and the `$` of a command are tinted; text stays grey. Limits turn `tint-edit` when 20% is left and `danger` at 5%.
 - Type: `text-xs` 12, `text-sm` 13, `text-base` 14, `text-lg` 16, `text-xl` 20. Two weights: normal and semibold.
 - Radius: `rounded-control` 6, `rounded-row` 8, `rounded-panel` 10.
 - Tailwind's own palette, sizes and radii are reset, so only these names exist. `pnpm lint` also runs `scripts/check-styles.mjs`, which rejects raw colours, raw lengths and off-grid spacing.

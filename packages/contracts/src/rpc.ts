@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { agentMethods } from "./methods/agents.ts";
 import { BrowserPush, browserMethods } from "./methods/browser.ts";
+import { commitMethods } from "./methods/commits.ts";
 import { fileMethods } from "./methods/files.ts";
 import { profileMethods } from "./methods/profiles.ts";
+import { pullMethods } from "./methods/pulls.ts";
 import { ruleMethods } from "./methods/rules.ts";
 import { setupMethods } from "./methods/setup.ts";
 import { spaceMethods } from "./methods/spaces.ts";
@@ -21,8 +23,10 @@ export const rpcMethods = {
   ...spaceMethods,
   ...terminalMethods,
   ...browserMethods,
+  ...commitMethods,
   ...fileMethods,
   ...profileMethods,
+  ...pullMethods,
   ...ruleMethods,
   ...setupMethods,
 } as const;

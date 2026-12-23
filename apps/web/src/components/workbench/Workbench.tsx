@@ -9,8 +9,10 @@ import { useTerminals } from "@/state/terminals";
 import { type Scope, selectTab, syncTabs, useTabs } from "@/state/workbench";
 import { BrowserPane } from "./BrowserPane";
 import { Changes } from "./Changes";
+import { CommitsPane } from "./commits/CommitsPane";
 import { FilesPane } from "./files/FilesPane";
 import { FileView } from "./files/FileView";
+import { PullsPane } from "./pulls/PullsPane";
 import { TerminalView } from "./terminal/TerminalView";
 import { WorkbenchHeader } from "./WorkbenchHeader";
 
@@ -38,6 +40,10 @@ export function Workbench({ thread }: { thread?: ThreadState }) {
         return <Changes thread={thread} />;
       case "files":
         return space && <FilesPane space={space} threadId={threadId} version={count} />;
+      case "commits":
+        return space && <CommitsPane key={space.id} space={space} thread={thread} />;
+      case "pulls":
+        return <PullsPane space={space ?? undefined} thread={thread} />;
       case "file":
         return <FileView {...scope} file={tab} showRepo={(space?.repos.length ?? 0) > 1} />;
       case "terminal":
@@ -74,7 +80,7 @@ export function Workbench({ thread }: { thread?: ThreadState }) {
         </TabsContent>
       ) : (
         <EmptyState title="No open tabs">
-          Open a terminal, browser, files or changes with +.
+          Open a terminal, browser, files, changes, commits or pull requests with +.
         </EmptyState>
       )}
     </Tabs>

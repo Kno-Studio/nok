@@ -13,12 +13,14 @@ import { FolderDialog } from "@/components/spaces/FolderDialog";
 import { RemoveSpaceDialog } from "@/components/spaces/RemoveSpaceDialog";
 import { SpaceDialog } from "@/components/spaces/SpaceDialog";
 import { TrustDialog } from "@/components/spaces/TrustDialog";
+import { openProject } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
 import { ui, useUi } from "@/state/ui";
 
 /** Every dialog the shell can open, driven by the UI store. */
 export function Dialogs() {
   const spaceDialog = useUi((s) => s.spaceDialog);
+  const folderDialog = useUi((s) => s.folderDialog);
   const removing = useUi((s) => s.removingSpace);
   const confirm = useUi((s) => s.confirm);
   const session = getSession();
@@ -29,7 +31,13 @@ export function Dialogs() {
   return (
     <>
       <SettingsDialog />
-      <FolderDialog />
+      <FolderDialog
+        open={folderDialog}
+        onOpenChange={(open) => ui.set({ folderDialog: open })}
+        title="Open folder"
+        action="Open"
+        onPick={openProject}
+      />
       <SpaceDialog
         open={spaceDialog.open}
         space={editing}

@@ -10,12 +10,14 @@ import {
 import type { AgentRegistry } from "./agents/registry.ts";
 import { type BrowserRelay, createBrowserRelay } from "./browser/relay.ts";
 import { type Attachments, createAttachments } from "./files/attachments.ts";
-import { workRoots } from "./files/roots.ts";
+import { rootNamed, workRoots } from "./files/roots.ts";
+import { listCommits, readCommit } from "./git/log.ts";
 import type { PushLog } from "./orchestrator/push-log.ts";
 import type { ThreadManager } from "./orchestrator/threads.ts";
 import { readRules, removeRule } from "./permissions/rules.ts";
 import type { ProfileStore } from "./profiles/store.ts";
 import type { Terminals } from "./pty/terminals.ts";
+import { createPullLister, type ListPulls } from "./pulls/list.ts";
 import { rpcError, unhandled } from "./rpc-error.ts";
 import { listRepoFiles } from "./spaces/files.ts";
 import { listFolders } from "./spaces/folders.ts";
@@ -39,6 +41,7 @@ export interface HandlerDeps {
   log: PushLog;
   terminals: Terminals;
   attachments?: Attachments;
+  listPulls?: ListPulls;
   broadcast: (msg: ServerMessage) => void;
 }
 
@@ -56,6 +59,7 @@ export function createHandler({
   log,
   terminals,
   attachments = createAttachments(),
+  listPulls = createPullLister(),
   broadcast,
   browser = createBrowserRelay({ broadcast }),
 }: HandlerDeps) {
@@ -66,6 +70,8 @@ export function createHandler({
   const knownRepo = (path: string) => {
     if (!spaces.isKnownRepo(path)) throw rpcError("not_found", "That repo isn't in any space.");
   };
+  const repoAt = (at: { spaceId: string; threadId: string | null; repo: string }) =>
+    rootNamed(workRoots({ spaces, threads }, at.spaceId, at.threadId), at.repo).path;
   const knownProfile = (profileId: string | undefined) => {
     if (profileId !== undefined && !profiles.exists(profileId)) {
       throw rpcError("not_found", "That profile was removed.");
@@ -254,6 +260,14 @@ export function createHandler({
         return { repos: await suggestRepos() };
       case "repo.inspect":
         return inspectFolder(req.params.path);
+      case "pulls.list": {
+        const { spaceId, fresh } = req.params;
+        return { repos: await listPulls(spaces.repoPaths(spaceId), fresh) };
+      }
+      case "commits.list":
+        return listCommits(repoAt(req.params), req.params);
+      case "commits.read":
+        return readCommit(repoAt(req.params), req.params.sha);
       case "attachment.add":
         return { id: await attachments.add(req.params.mime, req.params.base64) };
       case "attachment.read":

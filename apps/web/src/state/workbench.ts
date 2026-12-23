@@ -19,6 +19,7 @@ import {
   type TabSet,
   tabId,
 } from "@/lib/workbench-tabs";
+import { pulls } from "./pulls";
 import { getSession, useNok } from "./session";
 import { addTerminalInfo, removeTerminalInfo } from "./terminals";
 import { setPanes, ui } from "./ui";
@@ -90,6 +91,12 @@ export function useTabs(): TabSet {
 }
 
 export const showTab = (tab: Tab) => reveal((set) => openTab(set, tab));
+
+/** Opens Pull requests, for a whole project or only the open thread. */
+export function showPulls({ threadOnly = false } = {}) {
+  pulls.set({ threadOnly });
+  showTab({ kind: "pulls" });
+}
 
 export function selectTab(id: string) {
   const scope = currentScope();

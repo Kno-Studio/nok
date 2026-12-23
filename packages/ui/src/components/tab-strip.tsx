@@ -28,6 +28,8 @@ function slide(el: HTMLElement, direction: "in" | "out") {
   });
 }
 
+const show = (tab: Element) => tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+
 /** A row of closable tabs, inside `Tabs`. Scrolls sideways when full and keeps `active` in view. */
 function TabStrip({
   active,
@@ -41,9 +43,8 @@ function TabStrip({
   }, []);
   useEffect(() => {
     if (active === null) return;
-    list.current
-      ?.querySelector("[data-slot=closable-tab]:has([aria-selected=true])")
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const tab = list.current?.querySelector("[data-slot=closable-tab]:has([aria-selected=true])");
+    if (tab) show(tab);
   }, [active]);
   return (
     <Settled value={settled}>
@@ -91,10 +92,15 @@ function ClosableTab({
   const closing = useRef(false);
   const settled = use(Settled);
   useLayoutEffect(() => {
-    if (!tab.current || !settled.current) return;
-    const entering = slide(tab.current, "in");
+    const el = tab.current;
+    if (!el || !settled.current) return;
+    const entering = slide(el, "in");
     entering.finished.then(
-      () => entering.cancel(),
+      () => {
+        entering.cancel();
+        // The strip looked for it while it had no width.
+        if (el.querySelector("[aria-selected=true]")) show(el);
+      },
       () => {},
     );
     return () => entering.cancel();
