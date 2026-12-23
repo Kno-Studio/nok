@@ -12,6 +12,7 @@ import {
   ChevronDown,
   FileDiff,
   Folder,
+  GitGraph,
   GitPullRequest,
   Globe,
   Maximize2,
@@ -113,6 +114,9 @@ export function WorkbenchHeader({
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => showTab({ kind: "changes" })}>
             <FileDiff /> Changes
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => showTab({ kind: "commits" })}>
+            <GitGraph /> Commits
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => showPulls()}>
             <GitPullRequest /> Pull requests

@@ -4,6 +4,7 @@ import {
   FileDiff,
   FileText,
   Folder,
+  GitGraph,
   GitPullRequest,
   Globe,
   SquareTerminal,
@@ -26,6 +27,8 @@ export function tabInfo(tab: Tab, terminals: TerminalInfo[] | null): TabInfo {
       return { icon: <FileDiff strokeWidth={1.75} />, label: "Changes" };
     case "files":
       return { icon: <Folder strokeWidth={1.75} />, label: "Files" };
+    case "commits":
+      return { icon: <GitGraph strokeWidth={1.75} />, label: "Commits" };
     case "pulls":
       return { icon: <GitPullRequest strokeWidth={1.75} />, label: "Pull requests" };
     case "file":

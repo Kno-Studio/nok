@@ -1,18 +1,10 @@
 import type { Space } from "@nok/contracts";
-import { Button } from "@nok/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@nok/ui/components/dropdown-menu";
 import { Input } from "@nok/ui/components/input";
 import { Toggle } from "@nok/ui/components/toggle";
-import { cn } from "cn";
-import { ChevronDown, RefreshCw } from "lucide-react";
 import type { StateFilter } from "@/lib/pulls";
 import { pulls, setPullFilter, usePulls } from "@/state/pulls";
+import { Choice } from "../Choice";
+import { RefreshButton } from "../RefreshButton";
 
 const STATES: { id: StateFilter; label: string }[] = [
   { id: "all", label: "Any state" },
@@ -20,36 +12,6 @@ const STATES: { id: StateFilter; label: string }[] = [
   { id: "merged", label: "Merged" },
   { id: "closed", label: "Closed" },
 ];
-
-function Choice<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { id: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="quiet" aria-label={label} />}>
-        <span className="max-w-40 truncate">{options.find((o) => o.id === value)?.label}</span>
-        <ChevronDown aria-hidden="true" className="size-3 text-fg-4" strokeWidth={2} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-auto min-w-40">
-        <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as T)}>
-          {options.map((o) => (
-            <DropdownMenuRadioItem key={o.id} value={o.id} closeOnClick>
-              {o.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 /** Search, project, state and the open thread, with a refresh. */
 export function PullFilters({
@@ -87,16 +49,7 @@ export function PullFilters({
           value={search}
           onChange={(e) => onSearch(e.target.value)}
         />
-        <Button
-          variant="quiet"
-          size="icon-sm"
-          aria-label="Refresh"
-          title="Refresh"
-          disabled={loading}
-          onClick={onRefresh}
-        >
-          <RefreshCw className={cn("size-3.5", loading && "animate-spin")} strokeWidth={1.75} />
-        </Button>
+        <RefreshButton loading={loading} onClick={onRefresh} />
       </div>
       <div className="flex flex-wrap items-center gap-1">
         {!(inThread && threadOnly) && (

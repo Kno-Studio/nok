@@ -4,6 +4,7 @@ import {
   FolderOpen,
   FolderPlus,
   Gauge,
+  GitGraph,
   GitPullRequest,
   Globe,
   Keyboard,
@@ -84,6 +85,13 @@ export function usePaletteCommands(): PaletteCommand[] {
           },
         ]
       : []),
+    {
+      id: "commits",
+      label: "Commits",
+      icon: GitGraph,
+      keywords: "git graph history log branches",
+      run: () => showTab({ kind: "commits" }),
+    },
     {
       id: "pulls",
       label: "Pull requests",

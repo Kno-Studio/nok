@@ -16,7 +16,7 @@ Design canvas: https://claude.ai/artifact/GX3VtTAT8pAXtxpX4bChmS
 
 ## Rules
 - Greys first. Ink for emphasis, four text greys (`fg` to `fg-4`), lines only where a control needs an edge, and in the sidebar to join threads to their project and sub-threads to their thread.
-- Colour only where it means something: green and red in diffs, and for open and closed pull requests, red for failures, and the three tints under Tokens. No brand accent.
+- Colour only where it means something: green and red in diffs, for open and closed pull requests, and for lines in the commit graph (which uses the tints too), red for failures, and the three tints under Tokens. No brand accent.
 - Menus and popovers are glass: `glass` over a 16px blur, solid when the system asks for less transparency.
 - No dividers and no outlined cards, except the `AskCard`. Separate with space. No bars down the left of a block either: notices are soft filled blocks with an icon (`NoticeRow`), and anything waiting on the user is an `AskCard`.
 - A turn's steps fold into one `WorkRow` under the prompt: "Working 12s", then "Worked for 34s". Replies, plans, approvals and errors are never folded.
