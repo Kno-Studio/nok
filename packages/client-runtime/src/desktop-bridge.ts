@@ -15,6 +15,8 @@ export interface SystemNotice {
 export interface DesktopBridge {
   daemon: { url: string; token: string };
   app: { version: string; electron: string; platform: string };
+  /** How far the page is zoomed, 1 at 100%. `outerWidth` can be 0 or stale, so don't use that. */
+  zoom(): number;
   revealInFinder(path: string): Promise<void>;
   /** The system's folder picker; null when it's cancelled. */
   pickFolder(): Promise<string | null>;
