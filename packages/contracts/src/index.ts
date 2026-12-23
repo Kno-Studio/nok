@@ -3,6 +3,7 @@ export * from "./attachments.ts";
 export * from "./changes.ts";
 export * from "./events.ts";
 export * from "./methods/browser.ts";
+export * from "./methods/commits.ts";
 export * from "./methods/files.ts";
 export * from "./methods/pulls.ts";
 export * from "./methods/setup.ts";
