@@ -3,6 +3,7 @@ import {
   FileSearch,
   FolderOpen,
   FolderPlus,
+  Folders,
   Gauge,
   GitGraph,
   GitPullRequest,
@@ -26,7 +27,7 @@ import type { ShortcutId } from "@/shortcuts/registry";
 import { applyPreset, toggleSidebar, useLayout } from "@/state/layout";
 import { openFolder } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
-import { openSettings, setTheme, showThread, ui } from "@/state/ui";
+import { openProjects, openSettings, setTheme, showThread, ui } from "@/state/ui";
 import {
   findFile,
   showBrowser,
@@ -146,6 +147,13 @@ export function usePaletteCommands(): PaletteCommand[] {
       keywords: "add new project repo",
       keys: "open-folder",
       run: () => void openFolder(),
+    },
+    {
+      id: "projects",
+      label: "Manage projects",
+      icon: Folders,
+      keywords: "spaces folders filter move remove profile list",
+      run: openProjects,
     },
     {
       id: "new-space",

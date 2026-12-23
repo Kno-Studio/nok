@@ -30,6 +30,8 @@ export interface UiState {
   shortcutsOpen: boolean;
   spaceDialog: { open: false } | { open: true; space?: Space };
   folderDialog: boolean;
+  /** The window that manages every project. */
+  projectsOpen: boolean;
   removingSpace: Space | null;
   /** The space whose folders Full access is asking about. */
   trusting: Space | null;
@@ -58,6 +60,7 @@ export const ui = createStore<UiState>({
   shortcutsOpen: false,
   spaceDialog: { open: false },
   folderDialog: false,
+  projectsOpen: false,
   removingSpace: null,
   trusting: null,
   confirm: null,
@@ -118,6 +121,9 @@ export function openSettings(
     profileDraft: newProfile,
   });
 }
+
+export const openProjects = () =>
+  ui.set({ projectsOpen: true, settingsOpen: false, paletteOpen: false });
 
 export function confirmThen(copy: ConfirmCopy, run: () => void) {
   ui.set({ confirm: { copy, run } });
