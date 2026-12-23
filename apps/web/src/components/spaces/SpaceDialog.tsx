@@ -1,3 +1,4 @@
+import { desktopBridge } from "@nok/client-runtime";
 import type { Profile, RepoInfo, Space } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import {
@@ -11,8 +12,9 @@ import { Input } from "@nok/ui/components/input";
 import { NoticeRow } from "@nok/ui/components/notice-row";
 import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { Toggle } from "@nok/ui/components/toggle";
-import { Plus, X } from "lucide-react";
+import { FolderOpen, Plus, X } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { FolderDialog } from "./FolderDialog";
 import { RepoLine } from "./RepoLine";
 
 export interface SpaceDialogProps {
@@ -48,6 +50,7 @@ export function SpaceDialog({
   const [path, setPath] = useState("");
   const [pathError, setPathError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [suggestions, setSuggestions] = useState<RepoInfo[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -65,6 +68,7 @@ export function SpaceDialog({
     setRepos(space?.repos ?? []);
     setPath("");
     setPathError(null);
+    setPicking(false);
     setSaveError(null);
     setProfileId(space?.profileId ?? defaultProfileId);
     setSuggestions(null);
@@ -83,11 +87,11 @@ export function SpaceDialog({
     if (!nameEdited) setName(next[0]?.name ?? "");
   };
 
-  const addPath = () => {
-    if (!path.trim() || checking) return;
+  const addPath = (from: string) => {
+    if (!from.trim() || checking) return;
     setChecking(true);
     setPathError(null);
-    inspectRepo(path.trim())
+    inspectRepo(from.trim())
       .then(
         (repo) => {
           add(repo);
@@ -96,6 +100,12 @@ export function SpaceDialog({
         (err) => setPathError(message(err)),
       )
       .finally(() => setChecking(false));
+  };
+  const openFolder = async () => {
+    const bridge = desktopBridge();
+    if (!bridge) return setPicking(true);
+    const picked = await bridge.pickFolder();
+    if (picked) addPath(picked);
   };
 
   const canSave = name.trim().length > 0 && repos.length > 0 && !saving;
@@ -120,7 +130,10 @@ export function SpaceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false}>
+      <DialogContent
+        showCloseButton={false}
+        className="transition-opacity data-nested-dialog-open:opacity-0"
+      >
         <form onSubmit={save} className="flex flex-col gap-5">
           <DialogTitle>{space ? `Edit ${space.name}` : "New space"}</DialogTitle>
 
@@ -158,7 +171,19 @@ export function SpaceDialog({
           )}
 
           <section aria-label="Folders in this space" className="flex flex-col gap-1.5">
-            <span className="text-xs font-semibold text-fg-2">Folders</span>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-fg-2">Folders</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={checking}
+                onClick={() => void openFolder()}
+              >
+                <FolderOpen className="size-3.5" strokeWidth={1.75} />
+                Open folder
+              </Button>
+            </div>
             {repos.length === 0 ? (
               <p className="text-sm text-fg-3">
                 Add at least one. The first is where the agent works; the others it can read and
@@ -202,7 +227,7 @@ export function SpaceDialog({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
-                    addPath();
+                    addPath(path);
                   }
                 }}
               />
@@ -211,7 +236,7 @@ export function SpaceDialog({
                 variant="ghost"
                 className="h-8"
                 disabled={!path.trim() || checking}
-                onClick={addPath}
+                onClick={() => addPath(path)}
               >
                 {checking ? "Checking…" : "Add"}
               </Button>
@@ -256,6 +281,13 @@ export function SpaceDialog({
             </Button>
           </DialogFooter>
         </form>
+        <FolderDialog
+          open={picking}
+          onOpenChange={setPicking}
+          title="Add folder"
+          action="Add"
+          onPick={(picked) => inspectRepo(picked).then(add)}
+        />
       </DialogContent>
     </Dialog>
   );
