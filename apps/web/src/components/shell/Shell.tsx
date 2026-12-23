@@ -10,6 +10,7 @@ import { useSyncedTabs } from "@/hooks/useSyncedTabs";
 import { useSystemNotifications } from "@/hooks/useSystemNotifications";
 import { useTheme } from "@/hooks/useTheme";
 import { useThreadToasts } from "@/hooks/useThreadToasts";
+import { anyDialogOpen } from "@/lib/dialogs";
 import { digitIndex } from "@/shortcuts/registry";
 import { useShortcuts } from "@/shortcuts/useShortcuts";
 import { useBrowserFeed } from "@/state/browser";
@@ -24,8 +25,6 @@ import { Dialogs } from "./Dialogs";
 import { MainPane } from "./MainPane";
 import { PaneFrame } from "./PaneFrame";
 import { ShortcutSheet } from "./ShortcutSheet";
-
-const anyDialogOpen = () => document.querySelector("[role=dialog], [role=alertdialog]") !== null;
 
 export function Shell() {
   const session = getSession();

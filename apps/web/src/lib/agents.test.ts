@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effortName, effortStops, liveWindows, splitModels } from "./agents";
+import { effortName, effortStops, liveWindows, pickerLabel, splitModels } from "./agents";
 
 describe("liveWindows", () => {
   const window = (name: string, usedPercent: number | null, resetsAt: number | null) => ({
@@ -59,5 +59,19 @@ describe("effortStops", () => {
     expect(effortStops(model, null)).toEqual({ stops: [null, "low", "xhigh"], at: 0 });
     expect(effortStops(model, "xhigh").at).toBe(2);
     expect([null, "low", "xhigh"].map(effortName)).toEqual(["Default", "Low", "Extra high"]);
+  });
+});
+
+describe("pickerLabel", () => {
+  const model = { id: "m", label: "Sonnet", description: null, more: false };
+  const levels = { ...model, efforts: ["low", "high"] };
+
+  it("names the agent, model and effort, leaving out what the agent decides", () => {
+    expect(pickerLabel("claude", "m", levels, "high")).toBe("Claude · Sonnet · High");
+    expect(pickerLabel("claude", "m", levels, null)).toBe("Claude · Sonnet");
+    expect(pickerLabel("claude", "m", { ...levels, defaultEffort: "low" }, null)).toBe(
+      "Claude · Sonnet · Low",
+    );
+    expect(pickerLabel("claude", "default", { ...model, id: "default" }, null)).toBe("Claude");
   });
 });

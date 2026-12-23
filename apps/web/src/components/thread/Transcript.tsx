@@ -1,5 +1,5 @@
 import type { ThreadState, TranscriptItem } from "@nok/client-runtime";
-import type { ApprovalDecision, PlanStep } from "@nok/contracts";
+import type { AgentQuestion, PlanStep } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { ArrowDown } from "lucide-react";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import { turnsOf } from "@/lib/turns";
 import { EditedFiles } from "./EditedFiles";
 import { SubthreadRows } from "./SubthreadRows";
 import { ThreadDial } from "./ThreadDial";
-import { TranscriptRow } from "./TranscriptRow";
+import { type AnswerApproval, TranscriptRow } from "./TranscriptRow";
 import { TurnWorkRow } from "./TurnWorkRow";
 import type { MessageActions } from "./UserMessage";
 
@@ -27,7 +27,10 @@ interface TranscriptProps {
   startedAt: number | null;
   /** Missing where the messages aren't the user's. */
   actions?: MessageActions;
-  onAnswer: (approvalId: string, decision: ApprovalDecision, always?: boolean) => void;
+  asking: AgentQuestion[] | null;
+  onAnswer: AnswerApproval;
+  onReply: (text: string) => void;
+  onStop: () => void;
 }
 
 /** The thread column: fixed max width, left-aligned so it never jumps when panes open. */
@@ -42,7 +45,10 @@ export function Transcript({
   running,
   startedAt,
   actions,
+  asking,
   onAnswer,
+  onReply,
+  onStop,
 }: TranscriptProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -117,7 +123,10 @@ export function Transcript({
                   actions={actions}
                   running={running}
                   latest={index === lastMessage}
+                  asking={asking}
                   onAnswer={onAnswer}
+                  onReply={onReply}
+                  onStop={onStop}
                 />
                 {turn && <TurnWorkRow work={turn} startedAt={startedAt} repos={repos} />}
                 {started.length > 0 && <SubthreadRows threads={started} />}

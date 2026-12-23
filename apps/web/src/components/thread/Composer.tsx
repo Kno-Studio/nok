@@ -30,13 +30,17 @@ interface ComposerProps {
   running?: boolean;
   onStop?: () => void;
   onSubmit?: (text: string, images: string[]) => void;
+  /** While the agent waits for an answer, what's typed goes to it. Text only. */
+  onRespond?: (text: string) => void;
+  /** What ↵ does, after "to". */
+  enterDoes?: string;
   files?: () => Promise<RepoFile[]>;
   multiRepo?: boolean;
   /** Chips for repos, model, mode and worktree; they sit under the block. */
   options?: ReactNode;
 }
 
-/** A see-through block: text on top, attach and send below, chips underneath. */
+/** One row that grows with the text: attach, the text, send. Chips sit underneath. */
 export function Composer({
   draft,
   placeholder = "Describe a task, paste an error, or @ a file",
@@ -45,6 +49,8 @@ export function Composer({
   running = false,
   onStop,
   onSubmit,
+  onRespond,
+  enterDoes = "send",
   files,
   multiRepo = false,
   options,
@@ -59,7 +65,9 @@ export function Composer({
   const imagePicker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
-  const hasContent = text.trim().length > 0 || images.images.length > 0;
+  const hasText = text.trim().length > 0;
+  const hasContent = hasText || images.images.length > 0;
+  const responds = onRespond !== undefined && hasText;
   const canSend = !running && onSubmit !== undefined && hasContent && !images.uploading;
   const matches = picker && all ? matchFiles(all, picker.query) : [];
 
@@ -82,6 +90,11 @@ export function Composer({
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
+    if (responds) {
+      onRespond(text.trim());
+      setText("");
+      return;
+    }
     if (!canSend || !onSubmit) return;
     onSubmit(text.trim(), images.ids);
     setText("");
@@ -131,7 +144,10 @@ export function Composer({
       setPicker(null);
       return;
     }
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    // ⌘↵ approves, so it must never send words that decline.
+    if (onRespond && (e.metaKey || e.ctrlKey)) return;
+    submit(e);
   };
 
   // Clicks on the block's empty space land in the text, not on nothing.
@@ -191,7 +207,7 @@ export function Composer({
       <div
         onClick={focusInput}
         className={cn(
-          "flex cursor-text flex-col gap-1 rounded-panel border border-line glass p-2 transition-shadow focus-within:ring-1 focus-within:ring-line-strong",
+          "flex cursor-text flex-col gap-1 rounded-composer border border-line-strong bg-raised p-2 shadow-float transition-shadow",
           dragging && "ring-2 ring-ink",
         )}
       >
@@ -211,34 +227,11 @@ export function Composer({
             ))}
           </ul>
         )}
-        <label htmlFor={id} className="sr-only">
-          {label}
-        </label>
-        <textarea
-          ref={input}
-          id={id}
-          rows={1}
-          // biome-ignore lint/a11y/noAutofocus: the composer is where work starts, by design.
-          autoFocus
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            track(e.target.value, e.target.selectionStart);
-          }}
-          onBlur={() => setPicker(null)}
-          onKeyDown={onKeyDown}
-          onPaste={onPaste}
-          placeholder={placeholder}
-          className={cn(
-            "field-sizing-content max-h-72 w-full resize-none bg-transparent px-2 pt-1 text-base text-fg outline-none placeholder:text-fg-4",
-            size === "start" ? "min-h-16" : "min-h-8",
-          )}
-        />
         {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: same pointer convenience as the block. */}
-        <div onClick={focusInput} className="flex items-center justify-between">
+        <div onClick={focusInput} className="flex items-end gap-1">
           <Button
             variant="ghost"
-            size="icon"
+            size="send"
             type="button"
             aria-label="Add images"
             title="Add images, or paste or drop them here"
@@ -259,14 +252,28 @@ export function Composer({
               input.current?.focus();
             }}
           />
-          {running ? (
-            <Button
-              type="button"
-              size="send"
-              aria-label="Stop"
-              onClick={onStop}
-              className="ml-auto"
-            >
+          <label htmlFor={id} className="sr-only">
+            {label}
+          </label>
+          <textarea
+            ref={input}
+            id={id}
+            rows={1}
+            // biome-ignore lint/a11y/noAutofocus: the composer is where work starts, by design.
+            autoFocus
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              track(e.target.value, e.target.selectionStart);
+            }}
+            onBlur={() => setPicker(null)}
+            onKeyDown={onKeyDown}
+            onPaste={onPaste}
+            placeholder={placeholder}
+            className="field-sizing-content max-h-72 min-w-0 flex-1 resize-none self-center bg-transparent px-1 text-base text-fg outline-none placeholder:text-fg-3"
+          />
+          {running && !responds ? (
+            <Button type="button" size="send" aria-label="Stop" onClick={onStop}>
               <Square className="size-3.5 fill-current" strokeWidth={2} />
             </Button>
           ) : (
@@ -274,8 +281,9 @@ export function Composer({
               type="submit"
               size="send"
               aria-label={size === "start" ? "Start thread" : "Send"}
-              disabled={!canSend}
-              className="ml-auto"
+              disabled={!canSend && !responds}
+              // With nothing typed yet it waits; it only dims when it can't send at all.
+              className={cn(onSubmit && !hasContent && "disabled:opacity-100")}
             >
               <ArrowUp className="size-4" strokeWidth={2} />
             </Button>
@@ -287,7 +295,16 @@ export function Composer({
         alt={preview?.name ?? ""}
         onClose={() => setPreview(null)}
       />
-      {options && <div className="flex flex-wrap items-center gap-1 px-1 pt-1">{options}</div>}
+      {options && (
+        <div className="flex items-start justify-between gap-4 px-1 pt-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">{options}</div>
+          {(onRespond || !running) && (
+            <span className="flex h-row shrink-0 items-center text-sm text-fg-3">
+              ↵ to {enterDoes}
+            </span>
+          )}
+        </div>
+      )}
     </form>
   );
 }

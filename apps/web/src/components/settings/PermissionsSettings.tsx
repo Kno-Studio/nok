@@ -1,13 +1,21 @@
-import type { AllowRule, RepoRules, Space } from "@nok/contracts";
+import {
+  ACCESS_MODES,
+  type AllowRule,
+  PERMISSION_NAMES,
+  type RepoRules,
+  type Space,
+} from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { NoticeRow } from "@nok/ui/components/notice-row";
+import { Segmented } from "@nok/ui/components/segmented";
 import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
 import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { Switch } from "@nok/ui/components/switch";
 import { FolderGit2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useProfileSpaces } from "@/hooks/useProfileSpaces";
-import { getSession } from "@/state/session";
+import { getSession, useNok } from "@/state/session";
+import { SpaceDefaultMode } from "./SpaceDefaultMode";
 
 const ruleLabel = (rule: AllowRule) =>
   rule.command.startsWith("prefix:") ? `${rule.command.slice("prefix:".length)} …` : rule.command;
@@ -32,6 +40,7 @@ function SpaceRules({ space }: { space: Space }) {
 
   return (
     <SettingGroup title={space.name}>
+      <SpaceDefaultMode space={space} />
       {error && (
         <div className="px-4 py-3">
           <NoticeRow tone="danger">{error}</NoticeRow>
@@ -89,9 +98,24 @@ function SpaceRules({ space }: { space: Space }) {
 
 export function PermissionsSettings() {
   const spaces = useProfileSpaces();
+  const mode = useNok((s) => s.defaultPermission);
   if (!spaces) return null;
   return (
     <>
+      <SettingGroup>
+        <SettingRow
+          label="New threads start in"
+          hint="Full access counts only where you trust every folder. Elsewhere threads start in Supervised."
+          control={
+            <Segmented
+              label="New threads start in"
+              options={ACCESS_MODES.map((id) => ({ id, label: PERMISSION_NAMES[id] }))}
+              value={mode}
+              onChange={getSession().setDefaultPermission}
+            />
+          }
+        />
+      </SettingGroup>
       {spaces.length === 0 && (
         <p className="px-1 text-sm text-fg-3">This profile has no spaces yet.</p>
       )}
@@ -100,7 +124,7 @@ export function PermissionsSettings() {
       ))}
       <p className="px-1 text-sm text-fg-3">
         Full access works once every folder in a space is trusted. To let one command through, pick
-        “Always allow in this repo” when the agent asks. Those rules are kept in the repo’s{" "}
+        “Always allow in this repo” from an approval’s menu. Those rules are kept in the repo’s{" "}
         <code className="font-mono text-xs">.nok/settings.json</code>, and ones that came with a
         clone only count once you trust it.
       </p>

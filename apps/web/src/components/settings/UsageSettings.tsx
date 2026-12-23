@@ -1,5 +1,5 @@
 import { changeCount, type ThreadState } from "@nok/client-runtime";
-import { type AgentId, agentName, PERMISSION_NAMES } from "@nok/contracts";
+import { type AgentId, agentName, PERMISSION_NAMES, turnMode } from "@nok/contracts";
 import { LineCounts } from "@nok/ui/components/line-counts";
 import { Meter } from "@nok/ui/components/meter";
 import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
@@ -73,7 +73,7 @@ function ThreadDetails({ thread }: { thread: ThreadState }) {
   const rows = [
     ["Agent", agentName(thread.agent)],
     ["Model", thread.model === "default" ? "Default" : (model ?? thread.model)],
-    ["Permissions", PERMISSION_NAMES[thread.permission]],
+    ["Permissions", PERMISSION_NAMES[turnMode(thread)]],
     ["Works in", thread.mode === "worktree" ? "Its own worktree" : "Your checkout"],
     ["Repos", thread.repos.map((r) => r.name).join(", ")],
   ].filter(([, value]) => value);
