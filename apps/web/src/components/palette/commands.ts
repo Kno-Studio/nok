@@ -4,6 +4,7 @@ import {
   FolderOpen,
   FolderPlus,
   Gauge,
+  GitPullRequest,
   Globe,
   Keyboard,
   type LucideIcon,
@@ -22,7 +23,14 @@ import type { ShortcutId } from "@/shortcuts/registry";
 import { openFolder } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
 import { openSettings, setTheme, showThread, toggleSidebar, ui } from "@/state/ui";
-import { findFile, showBrowser, showTab, showTerminal, toggleWorkbench } from "@/state/workbench";
+import {
+  findFile,
+  showBrowser,
+  showPulls,
+  showTab,
+  showTerminal,
+  toggleWorkbench,
+} from "@/state/workbench";
 
 export interface PaletteCommand {
   id: string;
@@ -76,6 +84,13 @@ export function usePaletteCommands(): PaletteCommand[] {
           },
         ]
       : []),
+    {
+      id: "pulls",
+      label: "Pull requests",
+      icon: GitPullRequest,
+      keywords: "pr github review merge",
+      run: () => showPulls(),
+    },
     {
       id: "sidebar",
       label: "Toggle sidebar",

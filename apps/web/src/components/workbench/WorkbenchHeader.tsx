@@ -12,6 +12,7 @@ import {
   ChevronDown,
   FileDiff,
   Folder,
+  GitPullRequest,
   Globe,
   Maximize2,
   Minimize2,
@@ -28,6 +29,7 @@ import {
   newTerminal,
   selectTab,
   showBrowser,
+  showPulls,
   showTab,
 } from "@/state/workbench";
 import { tabInfo } from "./tab-info";
@@ -111,6 +113,9 @@ export function WorkbenchHeader({
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => showTab({ kind: "changes" })}>
             <FileDiff /> Changes
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => showPulls()}>
+            <GitPullRequest /> Pull requests
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

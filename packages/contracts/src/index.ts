@@ -4,6 +4,7 @@ export * from "./changes.ts";
 export * from "./events.ts";
 export * from "./methods/browser.ts";
 export * from "./methods/files.ts";
+export * from "./methods/pulls.ts";
 export * from "./methods/setup.ts";
 export * from "./methods/terminal.ts";
 export * from "./permissions.ts";
