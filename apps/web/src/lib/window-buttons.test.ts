@@ -5,11 +5,12 @@ function page(platform?: string) {
   let report: (fullScreen: boolean) => void = () => {};
   const root = { dataset: {} as Record<string, string>, style: { setProperty: vi.fn() } };
   vi.stubGlobal("document", { documentElement: root });
-  vi.stubGlobal("window", { outerWidth: 1000, innerWidth: 1250, addEventListener: vi.fn() });
+  vi.stubGlobal("window", { outerWidth: 0, innerWidth: 1250, addEventListener: vi.fn() });
   vi.stubGlobal(
     "nok",
     platform && {
       app: { platform },
+      zoom: () => 0.8,
       onFullScreen: (listener: typeof report) => {
         report = listener;
         listener(false);

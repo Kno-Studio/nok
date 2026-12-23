@@ -8,8 +8,7 @@ export function initWindowButtons() {
   const bridge = desktopBridge();
   if (bridge?.app.platform !== "darwin") return;
   const root = document.documentElement;
-  const setZoom = () =>
-    root.style.setProperty("--nok-zoom", (window.outerWidth / window.innerWidth).toFixed(3));
+  const setZoom = () => root.style.setProperty("--nok-zoom", bridge.zoom().toFixed(3));
   setZoom();
   window.addEventListener("resize", setZoom);
   bridge.onFullScreen((fullScreen) => {

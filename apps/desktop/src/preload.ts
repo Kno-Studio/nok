@@ -1,5 +1,5 @@
 import type { BrowserPage, DesktopBridge, ShortcutId } from "@nok/client-runtime";
-import { contextBridge, type IpcRendererEvent, ipcRenderer, webUtils } from "electron";
+import { contextBridge, type IpcRendererEvent, ipcRenderer, webFrame, webUtils } from "electron";
 import { CHANNELS } from "./channels.ts";
 
 const info = ipcRenderer.sendSync(CHANNELS.info) as Pick<DesktopBridge, "daemon" | "app"> | null;
@@ -20,6 +20,7 @@ if (info) {
   const bridge: DesktopBridge = {
     daemon: info.daemon,
     app: info.app,
+    zoom: () => webFrame.getZoomFactor(),
     revealInFinder: (path) => ipcRenderer.invoke(CHANNELS.reveal, path),
     pickFolder: () => ipcRenderer.invoke(CHANNELS.pickFolder),
     pathForFile: (file) => webUtils.getPathForFile(file),
