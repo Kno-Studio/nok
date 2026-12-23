@@ -19,7 +19,7 @@ import { usePullFeed } from "@/state/pulls";
 import { getSession, useNok } from "@/state/session";
 import { useTerminalFeed } from "@/state/terminals";
 import { openSettings, showNewThread, showThread, ui, useUi } from "@/state/ui";
-import { findFile, showTerminal, toggleWorkbench } from "@/state/workbench";
+import { findFile, toggleTerminal, toggleWorkbench } from "@/state/workbench";
 import { Dialogs } from "./Dialogs";
 import { MainPane } from "./MainPane";
 import { PaneFrame } from "./PaneFrame";
@@ -58,7 +58,7 @@ export function Shell() {
     "open-folder": () => void openFolder(),
     sidebar: toggleSidebar,
     workbench: toggleWorkbench,
-    terminal: () => void showTerminal(),
+    terminal: () => void toggleTerminal(),
     "find-file": findFile,
     "switch-profile": (e) => {
       const profile = e ? session.getState().profiles?.[digitIndex(e)] : undefined;

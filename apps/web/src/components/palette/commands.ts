@@ -33,7 +33,7 @@ import {
   showBrowser,
   showPulls,
   showTab,
-  showTerminal,
+  toggleTerminal,
   toggleWorkbench,
 } from "@/state/workbench";
 
@@ -66,11 +66,11 @@ export function usePaletteCommands(): PaletteCommand[] {
     { id: "find-file", label: "Go to file", icon: FileSearch, keys: "find-file", run: findFile },
     {
       id: "terminal",
-      label: "Terminal",
+      label: "Toggle terminal",
       icon: SquareTerminal,
       keywords: "shell console",
       keys: "terminal",
-      run: () => void showTerminal(),
+      run: () => void toggleTerminal(),
     },
     {
       id: "browser",
@@ -108,16 +108,17 @@ export function usePaletteCommands(): PaletteCommand[] {
       id: "sidebar",
       label: "Toggle sidebar",
       icon: PanelLeft,
+      keywords: "projects threads left hide show",
       keys: "sidebar",
       run: toggleSidebar,
     },
     {
       id: "workbench",
-      label: "Toggle workbench",
+      label: "Toggle work panes",
       icon: PanelRight,
-      keywords: "panel",
+      keywords: "workbench panel right hide show",
       keys: "workbench",
-      run: () => toggleWorkbench(),
+      run: toggleWorkbench,
     },
     {
       id: "theme",

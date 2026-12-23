@@ -33,7 +33,7 @@ Design canvas: https://claude.ai/artifact/GX3VtTAT8pAXtxpX4bChmS
 - Settings > Appearance: light or dark, a theme (Nok, Paper, Stone, Slate, Flat, Nordic, Gruvbox, Black), tree lines and the profile swipe. A header can end up in either top corner of the window, or lower down: `useCorners` says which.
 - A page in the Browser tab is a native view above everything the app draws. While a dialog, menu or toast is up, a picture takes its place (`useNativeView`).
 - Controls are 26px (`h-control`), rows 28px (`h-row`), the send button 34px, the header 44px.
-- Keyboard first: every shortcut lives in `apps/web/src/shortcuts/registry.ts`; chips, the ⌘/ sheet and Settings read from it, so none can show a shortcut that doesn't work.
+- Keyboard first: every shortcut lives in `apps/web/src/shortcuts/registry.ts`; chips, the ⌘/ sheet and Settings read from it, so none can show a shortcut that doesn't work. Each pane key has one job in every layout: ⌘B the sidebar and only that, ⌘L the work panes, ⌘J the terminal.
 - Composer: a glass block over the thread, which scrolls under it and fades at both edges (`EdgeFade`). The text sits on top; attach and send sit on a row below it. Repo, model, effort, mode and worktree chips sit under the block. The model menu lists the current agent's models, with the other agents one step away.
 - Starting a thread: the input box sits in the exact middle of the pane, the heading above it and recent sessions below (`StartLayout`).
 - Opening and closing slides (`Reveal`), and so do workbench tabs. Only what was toggled moves; nothing slides when a view first appears.

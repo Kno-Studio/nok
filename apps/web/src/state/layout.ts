@@ -19,6 +19,7 @@ import {
 } from "@/lib/layout";
 import { type LayoutPreset, PRESETS } from "@/lib/layout-presets";
 import { createStore, readJson, useStore, writeJson } from "@/lib/store";
+import { flipWork } from "@/lib/work-panes";
 
 interface LayoutState {
   current: Layout;
@@ -28,7 +29,7 @@ interface LayoutState {
   saved: LayoutPreset[];
   /** The pane that covers the others. */
   expanded: string | null;
-  /** What toggling the workbench brings back. */
+  /** What toggling the work panes brings back. */
   reopen: string[];
 }
 
@@ -84,6 +85,12 @@ const store = createStore<LayoutState>(read());
 
 export const useLayout = <S>(select: (s: LayoutState) => S) => useStore(store, select);
 export const getLayout = () => store.get().current;
+
+/** The pane covering the others, if it shows. */
+export function getExpanded(): string | null {
+  const { current, expanded } = store.get();
+  return expanded && paneById(current, expanded)?.open ? expanded : null;
+}
 
 function save(patch: Partial<LayoutState>) {
   store.set(patch);
@@ -170,18 +177,18 @@ export function showTool(tool: Tool) {
 
 export const anyPaneOpen = () => toolPanes(getLayout()).some((pane) => pane.open);
 
-/** Hides every tool pane, or brings back the ones that were hidden together. */
-export function togglePanes() {
-  const { current, reopen } = store.get();
-  const panes = toolPanes(current);
-  const open = panes.filter((pane) => pane.open).map((pane) => pane.id);
-  if (open.length > 0) {
-    save({ current: setOpen(current, () => false), reopen: open });
-    return;
-  }
-  const back = panes.filter((pane) => reopen.includes(pane.id));
-  const ids = new Set((back.length > 0 ? back : panes).map((pane) => pane.id));
-  save({ current: setOpen(current, (pane) => ids.has(pane.id)) });
+/** Shows or hides the work panes. Returns the ones it brought up. */
+export function toggleWork(): string[] {
+  const { current, reopen, expanded } = store.get();
+  const big = getExpanded();
+  const covered = big ? toolPanes(current).flatMap((p) => (p.id === big ? [] : [p.id])) : [];
+  const { show, ids } = flipWork(current, reopen, covered);
+  save({
+    current: setOpen(current, (pane) => (ids.includes(pane.id) ? show : pane.open)),
+    reopen: show ? reopen : ids,
+    expanded: show && ids.some((id) => covered.includes(id)) ? null : expanded,
+  });
+  return show ? ids : [];
 }
 
 export const setExpanded = (expanded: string | null) => save({ expanded });

@@ -6,6 +6,7 @@ import { useWindowSize } from "@/hooks/useWindowSize";
 import { arrange, type Placed, type Splitter } from "@/lib/arrange";
 import { type Layout, paneById, SIDEBAR, THREAD, type ToolPane, toolPanes } from "@/lib/layout";
 import { paneName } from "@/lib/tools";
+import { workPanes } from "@/lib/work-panes";
 import { useDockBoard } from "@/state/dock-drag";
 import { setSize, toggleSidebar, useLayout } from "@/state/layout";
 import { toggleWorkbench } from "@/state/workbench";
@@ -71,6 +72,7 @@ export function PaneFrame({ sidebar, main, tools }: PaneFrameProps) {
   const flipped = layout.sidebar.side === "right";
   const [SidebarIcon, WorkbenchIcon] = flipped ? [PanelRight, PanelLeft] : [PanelLeft, PanelRight];
   const panes = toolPanes(layout);
+  const work = workPanes(layout);
 
   const frame = (id: string, children: ReactNode) => {
     const raw = now.panes[id];
@@ -136,8 +138,8 @@ export function PaneFrame({ sidebar, main, tools }: PaneFrameProps) {
       </PaneToggle>
       <PaneToggle
         id="workbench"
-        name="workbench"
-        open={panes.some((pane) => pane.open)}
+        name="work panes"
+        open={work.some((id) => now.panes[id]?.open)}
         onToggle={toggleWorkbench}
         className={flipped ? AT_START : AT_END}
       >

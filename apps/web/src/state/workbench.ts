@@ -22,7 +22,7 @@ import {
   type TabSet,
   tabId,
 } from "@/lib/workbench-tabs";
-import { anyPaneOpen, getLayout, showPane, showTool, togglePanes } from "./layout";
+import { getExpanded, getLayout, showPane, showTool, toggleWork } from "./layout";
 import { pulls } from "./pulls";
 import { getSession, useNok } from "./session";
 import { addTerminalInfo, removeTerminalInfo } from "./terminals";
@@ -153,10 +153,11 @@ export const keepPage = (key: string, url: string, title: string) =>
   changeKey(key, (set) => movedPage(set, url, title));
 
 export function toggleWorkbench() {
-  togglePanes();
+  const opened = toggleWork();
   const scope = currentScope();
   const terminal = scope !== null && activeTab(scope)?.kind === "terminal";
-  ui.set({ focusTerminal: anyPaneOpen() && terminal });
+  const pane = paneOf(getLayout(), "terminal");
+  ui.set({ focusTerminal: terminal && pane !== undefined && opened.includes(pane.id) });
 }
 
 export function showFile(file: FileTarget) {
@@ -198,20 +199,27 @@ export async function newTerminal() {
   ui.set({ focusTerminal: true });
 }
 
-/**
- * Goes to the thread's newest terminal, or starts its first. A pane of only terminals closes again
- * when it's already in use.
- */
-export async function showTerminal() {
+let starting = false;
+
+/** Hides the terminal if it shows, else goes to the thread's newest one, or starts its first. */
+export async function toggleTerminal() {
   const scope = currentScope();
-  if (!scope) return;
-  const { tabs } = workbench.get().tabs[scopeKey(scope)] ?? DEFAULT_TABS;
-  const active = activeTab(scope);
-  const tab = active?.kind === "terminal" ? active : tabs.findLast((t) => t.kind === "terminal");
-  if (!tab) return newTerminal();
+  if (!scope || starting) return;
+  const set = workbench.get().tabs[scopeKey(scope)] ?? DEFAULT_TABS;
   const pane = paneOf(getLayout(), "terminal");
-  if (pane?.open && pane.tools.length === 1 && document.activeElement?.closest(".xterm")) {
+  const shown = pane && activeIn(set, pane.tools);
+  const expanded = getExpanded();
+  const covered = expanded !== null && expanded !== pane?.id;
+  if (pane?.open && !covered && shown?.kind === "terminal" && !ui.get().settingsOpen) {
     showPane(pane.id, false);
+    return;
+  }
+  const tab = shown?.kind === "terminal" ? shown : set.tabs.findLast((t) => t.kind === "terminal");
+  if (!tab) {
+    starting = true;
+    await newTerminal().finally(() => {
+      starting = false;
+    });
     return;
   }
   showTab(tab);
