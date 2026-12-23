@@ -1,5 +1,6 @@
 import {
   type AgentId,
+  type AgentModel,
   type AgentStatus,
   type AgentStatuses,
   agentName,
@@ -27,4 +28,14 @@ export function liveWindows(windows: LimitWindow[] = [], now = Date.now()): Limi
   return windows
     .filter((w) => w.usedPercent !== null && (w.resetsAt === null || w.resetsAt > now))
     .sort((a, b) => (b.usedPercent ?? 0) - (a.usedPercent ?? 0));
+}
+
+/** The first list always holds the selected model, even one the agent no longer lists. */
+export function splitModels(models: AgentModel[], selected: string | null) {
+  const main = models.filter((m) => !m.more || m.id === selected);
+  const more = models.filter((m) => m.more && m.id !== selected);
+  if (selected && !main.some((m) => m.id === selected)) {
+    main.push({ id: selected, label: selected, description: null, more: false });
+  }
+  return { main, more };
 }
