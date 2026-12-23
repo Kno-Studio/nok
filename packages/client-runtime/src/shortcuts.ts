@@ -11,7 +11,8 @@ export type ShortcutId =
   | "switch-profile"
   | "stop"
   | "allow"
-  | "deny";
+  | "deny"
+  | "permissions";
 
 export const SHORTCUT_GROUPS = ["General", "Thread", "Panes", "Profiles"] as const;
 
@@ -34,8 +35,9 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "shortcuts", keys: ["mod", "/"], label: "Keyboard shortcuts", group: "General" },
   { id: "new-thread", keys: ["mod", "n"], label: "New thread", group: "Thread" },
   { id: "stop", keys: ["esc"], label: "Stop the running turn", group: "Thread" },
-  { id: "allow", keys: ["mod", "enter"], label: "Allow the approval", group: "Thread" },
-  { id: "deny", keys: ["mod", "backspace"], label: "Deny the approval", group: "Thread" },
+  { id: "allow", keys: ["mod", "enter"], label: "Approve the request", group: "Thread" },
+  { id: "deny", keys: ["mod", "backspace"], label: "Decline the request", group: "Thread" },
+  { id: "permissions", keys: ["mod", "shift", "a"], label: "Pick permissions", group: "Thread" },
   { id: "sidebar", keys: ["mod", "b"], label: "Toggle sidebar", group: "Panes" },
   { id: "workbench", keys: ["mod", "l"], label: "Toggle work panes", group: "Panes" },
   { id: "terminal", keys: ["mod", "j"], label: "Toggle terminal", group: "Panes" },

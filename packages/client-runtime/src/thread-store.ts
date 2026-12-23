@@ -1,13 +1,15 @@
 import {
+  type AccessMode,
   type AgentEvent,
   type AgentId,
+  type AgentQuestion,
   type Approval,
+  accessOf,
   type Commit,
   DEFAULT_AGENT,
   type Effort,
   type LimitWindow,
   type LineCount,
-  type PermissionMode,
   type PlanStep,
   type RepoChanges,
   type ThreadMode,
@@ -45,9 +47,18 @@ export type TranscriptItem =
       at: number | null;
       workedMs?: number;
     }
-  | { kind: "assistant"; id: string; text: string; streaming: boolean }
+  | {
+      kind: "assistant";
+      id: string;
+      text: string;
+      streaming: boolean;
+      /** To answer with the next message. */
+      questions?: AgentQuestion[];
+    }
   | { kind: "tools"; id: string; calls: ToolCallView[] }
   | { kind: "approval"; id: string; approval: Approval }
+  /** What the user said when they answered one. */
+  | { kind: "reply"; id: string; text: string; declined: boolean }
   | { kind: "error"; id: string; message: string }
   | { kind: "resumed"; id: string; agent: AgentId; updatedAt: number }
   | { kind: "switched"; id: string; agent: AgentId; from: AgentId }
@@ -64,7 +75,8 @@ export interface ThreadState {
   unread: boolean;
   items: TranscriptItem[];
   mode: ThreadMode;
-  permission: PermissionMode;
+  permission: AccessMode;
+  planning: boolean;
   model: string;
   /** Null leaves it to the agent. */
   effort: Effort | null;
@@ -102,6 +114,7 @@ function newThread(id: string): ThreadState {
     items: [],
     mode: "local",
     permission: "supervised",
+    planning: false,
     model: "default",
     effort: null,
     agent: DEFAULT_AGENT,
@@ -162,6 +175,7 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
         id: event.messageId,
         text: event.text,
         streaming: false,
+        ...(event.questions && { questions: event.questions }),
       };
       return index === -1
         ? { ...thread, items: [...items, item] }
@@ -345,7 +359,7 @@ function applyToThread(
     case "thread_effort":
       return { ...thread, effort: msg.effort };
     case "thread_permission":
-      return { ...thread, permission: msg.mode };
+      return { ...thread, ...accessOf(msg) };
     case "thread_agent":
       if (msg.from === null || msg.from === msg.agent) return { ...thread, agent: msg.agent };
       return {
@@ -404,10 +418,16 @@ function applyToThread(
         items: [...thread.items, { kind: "approval", id: msg.approval.id, approval: msg.approval }],
       };
     case "approval_resolved":
-      // Once answered, the tool row shows the outcome; the approval row goes away.
+      // Once answered, the tool row shows the outcome; only the user's own words stay.
       return {
         ...thread,
-        items: thread.items.filter((it) => !(it.kind === "approval" && it.id === msg.approvalId)),
+        items: thread.items.flatMap((it): TranscriptItem[] => {
+          if (it.kind !== "approval" || it.id !== msg.approvalId) return [it];
+          const { reply, decision } = msg;
+          return reply
+            ? [{ kind: "reply", id: it.id, text: reply, declined: decision === "deny" }]
+            : [];
+        }),
       };
   }
 }
@@ -473,6 +493,16 @@ export function subthreadsOf(state: ThreadsState, threadId: string): ThreadState
 export function pendingApproval(thread: ThreadState): Approval | undefined {
   const item = thread.items.find((it) => it.kind === "approval");
   return item?.kind === "approval" ? item.approval : undefined;
+}
+
+/** Questions the agent ended its last turn on. */
+export function openQuestions(thread: ThreadState): AgentQuestion[] | null {
+  if (thread.status !== "idle") return null;
+  const lastUser = thread.items.findLastIndex((it) => it.kind === "user");
+  const asked = thread.items.findLast(
+    (it, i) => i > lastUser && it.kind === "assistant" && it.questions,
+  );
+  return asked?.kind === "assistant" ? (asked.questions ?? null) : null;
 }
 
 export function setChanges(
