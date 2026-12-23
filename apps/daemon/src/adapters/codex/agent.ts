@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { cachedModels } from "../../agents/models.ts";
 import { createReleaseCheck } from "../../agents/updates.ts";
-import { cachedModels } from "../claude/models.ts";
 import type { Agent, AgentSetup } from "../types.ts";
 import { createAppServerPool } from "./app-server.ts";
 import { detectCodex, listCodexModels } from "./detect.ts";

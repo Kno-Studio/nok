@@ -1,4 +1,4 @@
-/** JSON-RPC 2.0 over JSONL, as `codex app-server` speaks it on stdio (no "jsonrpc" field). */
+/** JSON-RPC 2.0 over JSONL, as agents speak it on stdio. */
 type Id = string | number;
 
 export type NotificationListener = (method: string, params: unknown) => void;
@@ -29,7 +29,11 @@ export interface RpcConnection {
   close: (err: Error) => void;
 }
 
-export function createRpcConnection(write: (line: string) => void): RpcConnection {
+/** `envelope` goes on every message: ACP wants a "jsonrpc" field, `codex app-server` has none. */
+export function createRpcConnection(
+  write: (line: string) => void,
+  envelope: { jsonrpc?: "2.0" } = {},
+): RpcConnection {
   const pending = new Map<Id, Pending>();
   const listeners = new Set<NotificationListener>();
   let handler: RequestHandler = async (method) => {
@@ -39,7 +43,7 @@ export function createRpcConnection(write: (line: string) => void): RpcConnectio
   let closed: Error | undefined;
 
   const send = (msg: object) => {
-    if (!closed) write(`${JSON.stringify(msg)}\n`);
+    if (!closed) write(`${JSON.stringify({ ...envelope, ...msg })}\n`);
   };
 
   const answer = (id: Id, method: string, params: unknown) => {
@@ -92,7 +96,10 @@ export function createRpcConnection(write: (line: string) => void): RpcConnectio
         if (!waiting) return;
         pending.delete(msg.id);
         const error = msg.error as { message?: string; code?: number } | undefined;
-        if (error) waiting.reject(rpcFailure(error.message ?? "Codex error", error.code ?? 0));
+        if (error)
+          waiting.reject(
+            rpcFailure(error.message ?? "The agent reported an error.", error.code ?? 0),
+          );
         else waiting.resolve(msg.result);
       }
     },

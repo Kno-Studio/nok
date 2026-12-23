@@ -1,19 +1,25 @@
 /**
- * A stand-in for `codex app-server` that plays back a recorded session, for tests and for
- * trying the UI without a real Codex. A fixture is JSONL of what the server sent, in order:
+ * A stand-in for an agent that speaks JSON-RPC on stdio (`codex app-server`, ACP). It plays back a recorded session, for tests and for
+ * trying the UI without a real agent. A fixture is JSONL of what the server sent, in order:
  * notifications and server requests as they were, and each reply to one of our requests as
  * `{"_for": "<method>", "result": …}`.
  *
  * Playback waits at a reply until we send that request, and after a server request until we
- * answer it. A `thread/resume` that wasn't recorded gets the `thread/start` reply. With `loop`,
+ * answer it. `{"_after": "<method>"}` waits for a request whose reply comes later, as in ACP, where
+ * a turn's reply is its end. A `thread/resume` that wasn't recorded gets the `thread/start` reply. With `loop`,
  * a `turn/start` past the end rewinds to the first recorded one, for endless dev sessions.
  */
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { createLineSplitter } from "../../lib/ndjson.ts";
-import type { CodexProcess, SpawnCodex } from "./app-server.ts";
+import { createLineSplitter } from "../lib/ndjson.ts";
+import type { CodexProcess, SpawnCodex } from "./codex/app-server.ts";
 
-type Line = Record<string, unknown> & { _for?: string; id?: unknown; method?: string };
+type Line = Record<string, unknown> & {
+  _for?: string;
+  _after?: string;
+  id?: unknown;
+  method?: string;
+};
 
 export interface ReplayServer {
   /** One line we (the client) sent. */
@@ -56,6 +62,11 @@ export function createReplayServer(
   function pump(): void {
     while (!awaitingAnswer && cursor < fixture.length) {
       const line = fixture[cursor] as Line;
+      if (line._after) {
+        if (!waiting.some((r) => r.method === line._after)) return;
+        cursor++;
+        continue;
+      }
       if (line._for) {
         // A resumed thread plays the recorded start.
         const request =

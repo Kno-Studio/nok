@@ -1,3 +1,4 @@
+import { rpcFailure } from "../../lib/json-rpc.ts";
 import type { TurnInput } from "../types.ts";
 import { innerCommand } from "./command.ts";
 import { COMMAND_TOOL, PATCH_TOOL } from "./normalize.ts";
@@ -5,7 +6,6 @@ import type {
   CommandExecutionRequestApprovalResponse,
   FileChangeRequestApprovalResponse,
 } from "./protocol/index.ts";
-import { rpcFailure } from "./rpc.ts";
 import { CommandApproval, FileApproval } from "./schema.ts";
 
 const ask = async (

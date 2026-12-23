@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createAppServerPool } from "../../src/adapters/codex/app-server.ts";
 import { codexHistorySummary, listCodexSessions } from "../../src/adapters/codex/history.ts";
-import { parseFixture, replaySpawn } from "../../src/adapters/codex/replay.ts";
+import { parseFixture, replaySpawn } from "../../src/adapters/replay.ts";
 import { codexFixture } from "../helpers/fixtures.ts";
 
 const thread = (id: string, extra: object = {}) => ({

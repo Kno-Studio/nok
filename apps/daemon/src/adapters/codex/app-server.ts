@@ -1,10 +1,15 @@
 import { type ChildProcessWithoutNullStreams, spawn as nodeSpawn } from "node:child_process";
 import { PRODUCT_NAME } from "@nok/contracts";
+import {
+  createRpcConnection,
+  type RequestHandler,
+  type RpcConnection,
+  rpcFailure,
+} from "../../lib/json-rpc.ts";
 import { createLineSplitter } from "../../lib/ndjson.ts";
 import { DAEMON_VERSION } from "../../version.ts";
 import { codexCopy } from "./copy.ts";
 import type { InitializeParams } from "./protocol/index.ts";
-import { createRpcConnection, type RequestHandler, type RpcConnection, rpcFailure } from "./rpc.ts";
 
 export type CodexProcess = Pick<
   ChildProcessWithoutNullStreams,

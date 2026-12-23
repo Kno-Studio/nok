@@ -88,6 +88,7 @@ export async function detectCodex({
       update: null,
       models: [CODEX_DEFAULT],
       plan: null,
+      reportsLimits: true,
     };
   }
 
@@ -119,5 +120,6 @@ export async function detectCodex({
       newest && isNewer(newest, version) ? { version: newest, command: codexFix.update } : null,
     models: [CODEX_DEFAULT, ...models],
     plan,
+    reportsLimits: true,
   };
 }

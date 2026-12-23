@@ -3,7 +3,7 @@
  * fixtures on stdio, every turn the same. Started by scripts/fake-codex.
  */
 import { readFileSync } from "node:fs";
-import { createReplayServer, parseFixture } from "../src/adapters/codex/replay.ts";
+import { createReplayServer, parseFixture } from "../src/adapters/replay.ts";
 import { createLineSplitter } from "../src/lib/ndjson.ts";
 
 const fixture = (name: string) =>
