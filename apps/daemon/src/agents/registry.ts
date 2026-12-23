@@ -1,4 +1,6 @@
 import type { AgentId, AgentSession, AgentStatus, AgentStatuses, RpcResult } from "@nok/contracts";
+import { createAcpAgent } from "../adapters/acp/agent.ts";
+import { antigravity } from "../adapters/acp/profiles/antigravity.ts";
 import { createClaudeAgent } from "../adapters/claude/agent.ts";
 import { createCodexAgent } from "../adapters/codex/agent.ts";
 import type { Agent, AgentSetup, RunTurn } from "../adapters/types.ts";
@@ -10,6 +12,7 @@ export interface AgentRegistry {
   history: {
     /** Every agent's own sessions, newest first. */
     sessions: () => Promise<AgentSession[]>;
+    /** How much there is to pick up, for the agents that keep a history Nok can read. */
     summary: () => Promise<RpcResult<"history.summary">>;
   };
   /** Where each agent keeps the user's skills. */
@@ -29,6 +32,7 @@ export interface BuiltInOptions {
 export const builtInAgents = ({ mcp, commands = {} }: BuiltInOptions): Agent[] => [
   createClaudeAgent({ mcp, command: commands.claude }),
   createCodexAgent({ mcp, command: commands.codex }),
+  createAcpAgent(antigravity, { mcp, command: commands.antigravity }),
 ];
 
 const unknown = (err: unknown): AgentStatus => ({
@@ -40,6 +44,7 @@ const unknown = (err: unknown): AgentStatus => ({
   update: null,
   models: [],
   plan: null,
+  reportsLimits: false,
 });
 
 export function createAgentRegistry(agents: Agent[]): AgentRegistry {
@@ -67,14 +72,10 @@ export function createAgentRegistry(agents: Agent[]): AgentRegistry {
       },
       async summary() {
         const none = { sessions: 0, projects: 0 };
-        return {
-          agents: await Promise.all(
-            agents.map(async (a) => ({
-              agent: a.id,
-              ...((await a.summary?.().catch(() => none)) ?? none),
-            })),
-          ),
-        };
+        const counts = agents.map(async ({ id, summary }) =>
+          summary ? [{ agent: id, ...(await summary().catch(() => none)) }] : [],
+        );
+        return { agents: (await Promise.all(counts)).flat() };
       },
     },
     skillDirs: byId((a) => a.skillsDir),

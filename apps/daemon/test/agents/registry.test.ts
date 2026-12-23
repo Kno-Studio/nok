@@ -12,6 +12,7 @@ const ready: AgentStatus = {
   update: null,
   models: [],
   plan: null,
+  reportsLimits: true,
 };
 const session = (agent: string, updatedAt: number) => ({
   agent,
@@ -44,13 +45,15 @@ describe("agent registry", () => {
         skillsDir: "/skills/alpha",
       }),
       fake("beta", { sessions: async () => [session("beta", 2)] }),
-      fake("gamma", { sessions: () => Promise.reject(new Error("no answer")) }),
+      fake("gamma", {
+        sessions: () => Promise.reject(new Error("no answer")),
+        summary: () => Promise.reject(new Error("no answer")),
+      }),
     ];
     const { history, skillDirs } = createAgentRegistry(agents);
     expect((await history.sessions()).map((s) => s.agent)).toEqual(["beta", "alpha"]);
     expect((await history.summary()).agents).toEqual([
       { agent: "alpha", sessions: 1, projects: 1 },
-      { agent: "beta", sessions: 0, projects: 0 },
       { agent: "gamma", sessions: 0, projects: 0 },
     ]);
     expect(skillDirs).toEqual({ alpha: "/skills/alpha" });

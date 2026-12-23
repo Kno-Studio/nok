@@ -13,3 +13,7 @@ export async function collect<T>(iterable: AsyncIterable<T>): Promise<T[]> {
 export function codexFixture(name: string): string {
   return readFileSync(new URL(`../fixtures/codex/${name}`, import.meta.url), "utf8");
 }
+
+export function antigravityFixture(name: string): string {
+  return readFileSync(new URL(`../fixtures/antigravity/${name}`, import.meta.url), "utf8");
+}

@@ -7,7 +7,11 @@ const token = process.env.NOK_TOKEN || randomBytes(24).toString("hex");
 const daemon = await startDaemon({
   port: Number(process.env.NOK_PORT ?? DAEMON_DEFAULT_PORT),
   token,
-  commands: { claude: process.env.NOK_CLAUDE_COMMAND, codex: process.env.NOK_CODEX_COMMAND },
+  commands: {
+    claude: process.env.NOK_CLAUDE_COMMAND,
+    codex: process.env.NOK_CODEX_COMMAND,
+    antigravity: process.env.NOK_ANTIGRAVITY_COMMAND,
+  },
   worktreesDir: process.env.NOK_WORKTREES_DIR,
   log: createLogger({ name: "daemon.log" }),
 });

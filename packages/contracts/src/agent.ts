@@ -12,6 +12,7 @@ export const DEFAULT_AGENT: AgentId = "claude";
 const BUILT_IN = new Map<AgentId, { name: string; app: string }>([
   ["claude", { name: "Claude", app: "Claude Code" }],
   ["codex", { name: "Codex", app: "Codex" }],
+  ["antigravity", { name: "Antigravity", app: "Antigravity" }],
 ]);
 export const BUILT_IN_AGENTS: readonly AgentId[] = [...BUILT_IN.keys()];
 export const agentName = (id: AgentId): string => BUILT_IN.get(id)?.name ?? id;
@@ -37,6 +38,8 @@ export const AgentStatus = z.object({
   update: z.object({ version: z.string(), command: z.string() }).nullable(),
   models: z.array(AgentModel),
   plan: z.string().nullable(),
+  /** It says how much of its plan is left, so there is something to show for it. */
+  reportsLimits: z.boolean(),
 });
 export type AgentStatus = z.infer<typeof AgentStatus>;
 
