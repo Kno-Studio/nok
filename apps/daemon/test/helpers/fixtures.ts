@@ -17,3 +17,7 @@ export function codexFixture(name: string): string {
 export function antigravityFixture(name: string): string {
   return readFileSync(new URL(`../fixtures/antigravity/${name}`, import.meta.url), "utf8");
 }
+
+export function grokFixture(name: string): string {
+  return readFileSync(new URL(`../fixtures/grok/${name}`, import.meta.url), "utf8");
+}

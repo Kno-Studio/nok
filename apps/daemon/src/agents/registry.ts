@@ -1,6 +1,7 @@
 import type { AgentId, AgentSession, AgentStatus, AgentStatuses, RpcResult } from "@nok/contracts";
 import { createAcpAgent } from "../adapters/acp/agent.ts";
 import { antigravity } from "../adapters/acp/profiles/antigravity.ts";
+import { grok } from "../adapters/acp/profiles/grok.ts";
 import { createClaudeAgent } from "../adapters/claude/agent.ts";
 import { createCodexAgent } from "../adapters/codex/agent.ts";
 import type { Agent, AgentSetup, RunTurn } from "../adapters/types.ts";
@@ -33,6 +34,7 @@ export const builtInAgents = ({ mcp, commands = {} }: BuiltInOptions): Agent[] =
   createClaudeAgent({ mcp, command: commands.claude }),
   createCodexAgent({ mcp, command: commands.codex }),
   createAcpAgent(antigravity, { mcp, command: commands.antigravity }),
+  createAcpAgent(grok, { mcp, command: commands.grok }),
 ];
 
 const unknown = (err: unknown): AgentStatus => ({

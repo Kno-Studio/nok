@@ -1,6 +1,6 @@
 # Nok
 
-Nok is a local-first desktop coding agent that runs on the user's own Claude Code, Codex and Antigravity subscriptions, with multi-repo spaces, profiles and layered memory. It has no model loop of its own: it drives the official agent CLIs and feeds them context through MCP.
+Nok is a local-first desktop coding agent that runs on the user's own Claude Code, Codex, Antigravity and Grok Build subscriptions, with multi-repo spaces, profiles and layered memory. It has no model loop of its own: it drives the official agent CLIs and feeds them context through MCP.
 
 V0 and V1 are built. Don't start later phases (memory editor, phone app, relay, cloud, signing, auto-update, ACP agents) unless asked. `docs/architecture.md` has the decisions and phases; `docs/design/README.md` has the UI rules. Where a doc and the code disagree, trust the code and fix the doc.
 
