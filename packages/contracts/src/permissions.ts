@@ -1,12 +1,28 @@
 import { z } from "zod";
 
-/**
- * How much a thread's agent may do without asking. Supervised is the default. In Auto the
- * agent's own safety check stands in for the user.
- */
-export const PermissionMode = z.enum(["plan", "supervised", "auto_edit", "auto", "full_access"]);
+/** How much an agent may do without asking. In Auto its own safety check stands in for the user. */
+export const AccessMode = z.enum(["supervised", "auto_edit", "auto", "full_access"]);
+export type AccessMode = z.infer<typeof AccessMode>;
+export const ACCESS_MODES = AccessMode.options;
+
+/** What a turn runs in: the thread's access, or Plan while planning is on. */
+export const PermissionMode = z.enum(["plan", ...AccessMode.options]);
 export type PermissionMode = z.infer<typeof PermissionMode>;
-export const PERMISSION_MODES = PermissionMode.options;
+
+export interface ThreadAccess {
+  permission: AccessMode;
+  planning: boolean;
+}
+
+export const turnMode = ({ permission, planning }: ThreadAccess): PermissionMode =>
+  planning ? "plan" : permission;
+
+/** Threads saved before planning was its own switch have Plan as their mode. */
+export const accessOf = (saved: { mode: PermissionMode; planning?: boolean }): ThreadAccess =>
+  saved.mode === "plan"
+    ? { permission: "supervised", planning: true }
+    : { permission: saved.mode, planning: saved.planning ?? false };
+
 export const PERMISSION_NAMES: Record<PermissionMode, string> = {
   plan: "Plan",
   supervised: "Supervised",

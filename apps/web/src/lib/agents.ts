@@ -52,3 +52,21 @@ export function effortStops({ efforts = [], defaultEffort }: AgentModel, effort:
   const at = stops.indexOf(known ? (effort ?? defaultEffort) : effort);
   return { stops, at: Math.max(at, 0) };
 }
+
+/** "Claude · Sonnet · High", leaving out what the agent decides by itself. */
+export function pickerLabel(
+  agent: AgentId,
+  model: string,
+  current: AgentModel | undefined,
+  effort: Effort | null,
+): string {
+  const { stops, at } = current ? effortStops(current, effort) : { stops: [], at: 0 };
+  const level = current?.efforts?.length ? stops[at] : null;
+  return [
+    agentName(agent),
+    model !== "default" && (current?.label ?? model),
+    level && effortName(level),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}

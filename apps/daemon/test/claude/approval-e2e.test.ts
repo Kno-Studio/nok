@@ -124,7 +124,7 @@ describe("approvals end to end (fake claude, real MCP over HTTP)", () => {
       toolCallId: "toolu_015dBkZKWkLmm8pgNNBMR4ZF",
     });
 
-    threads.approve(threadId, approval.id, "allow");
+    threads.approve(threadId, approval.id, { decision: "allow" });
     await waitFor("thread_status", (p) => p.status === "idle");
     expect(seen.answer).toBe('{"behavior":"allow"}');
     expect(seen.env).toMatchObject({
@@ -146,7 +146,7 @@ describe("approvals end to end (fake claude, real MCP over HTTP)", () => {
     const { threads, seen, waitFor } = setup("approve-deny-write.jsonl", denyRequest);
     const threadId = threads.start("Create notes.txt", "sp_1");
     const { approval } = await waitFor("approval_requested");
-    threads.approve(threadId, approval.id, "deny");
+    threads.approve(threadId, approval.id, { decision: "deny" });
     await waitFor("thread_status", (p) => p.status === "idle");
     expect(JSON.parse(seen.answer as string)).toEqual({
       behavior: "deny",

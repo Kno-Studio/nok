@@ -93,7 +93,7 @@ describe("permission modes in threads", () => {
     await until((p) => p.kind === "approval_requested");
     const asked = pushes.find((p) => p.kind === "approval_requested");
     if (asked?.kind !== "approval_requested") throw new Error("no approval");
-    threads.approve(threadId, asked.approval.id, "allow", true);
+    threads.approve(threadId, asked.approval.id, { decision: "allow", remember: "repo" });
     await idle();
     expect(seen.decisions).toEqual([{ allow: true }]);
     expect(saved).toEqual([
@@ -113,20 +113,23 @@ describe("permission modes in threads", () => {
       "default",
       undefined,
       "claude",
-      "plan",
+      "auto_edit",
+      [],
+      null,
+      true,
     );
     await idle();
     expect(seen.decisions).toEqual([{ allow: false, message: PLAN_HOLD }]);
     expect(pushes.some((p) => p.kind === "approval_requested")).toBe(false);
 
-    threads.approvePlan(threadId, "auto_edit");
+    threads.approvePlan(threadId);
     await idle(2);
     expect(seen.inputs[1]).toMatchObject({ prompt: PLAN_APPROVED, permission: "auto_edit" });
-    expect(pushes.filter((p) => p.kind === "thread_permission").map((p) => p.mode)).toEqual([
-      "plan",
-      "auto_edit",
+    expect(pushes.filter((p) => p.kind === "thread_permission")).toMatchObject([
+      { mode: "auto_edit", planning: true },
+      { mode: "auto_edit", planning: false },
     ]);
-    expect(() => threads.approvePlan(threadId, "supervised")).toThrow(/isn't in Plan mode/);
+    expect(() => threads.approvePlan(threadId)).toThrow(/isn't in Plan mode/);
   });
 
   it("never auto-allows commands in Plan mode", async () => {
@@ -134,7 +137,18 @@ describe("permission modes in threads", () => {
     const { threads, until } = setup(askingTurn("Bash", { command: "pnpm test" }, seen), {
       rules: [{ tool: "Bash", command: "pnpm test" }],
     });
-    threads.start("go", "sp_1", "local", "default", undefined, "claude", "plan");
+    threads.start(
+      "go",
+      "sp_1",
+      "local",
+      "default",
+      undefined,
+      "claude",
+      "supervised",
+      [],
+      null,
+      true,
+    );
     await until((p) => p.kind === "approval_requested");
   });
 
@@ -163,7 +177,10 @@ describe("permission modes in threads", () => {
       "default",
       undefined,
       "claude",
-      "plan",
+      "auto_edit",
+      [],
+      null,
+      true,
     );
     await first.idle();
 
@@ -188,6 +205,11 @@ describe("permission modes in threads", () => {
     threads.send(id, "more");
     await idle(2);
     expect(seen.inputs.map((i) => i.permission)).toEqual(["full_access", "supervised"]);
-    expect(pushes).toContainEqual({ kind: "thread_permission", threadId: id, mode: "supervised" });
+    expect(pushes).toContainEqual({
+      kind: "thread_permission",
+      threadId: id,
+      mode: "supervised",
+      planning: false,
+    });
   });
 });

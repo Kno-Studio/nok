@@ -8,7 +8,12 @@ export function StatusLine({ thread }: { thread: ThreadState }) {
 
   let status: React.ReactNode = null;
   if (thread.status === "waiting") {
-    status = <span className="font-semibold text-ink">Needs your approval</span>;
+    const asks = thread.items.some((it) => it.kind === "approval" && it.approval.questions);
+    status = (
+      <span className="font-semibold text-ink">
+        {asks ? "Has a question for you" : "Needs your approval"}
+      </span>
+    );
   } else if (thread.status === "running") {
     status = step;
   } else if (commits?.length) {

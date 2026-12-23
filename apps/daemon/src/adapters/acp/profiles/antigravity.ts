@@ -51,6 +51,7 @@ export const antigravity: AcpProfile = {
     }
     return undefined;
   },
+  isQuestion: ({ toolCallId }) => toolCallId.startsWith("interaction_"),
   planSteps({ name, rawInput }) {
     if (name !== "update_steps") return undefined;
     return Steps.safeParse(rawInput).data?.steps.map(({ title, status }) => ({

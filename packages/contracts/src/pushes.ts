@@ -48,6 +48,7 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     seq: Seq,
     threadId: ThreadId,
     mode: PermissionMode,
+    planning: z.boolean().optional(),
   }),
   /** The agent that runs the next turn. `from` is null when the thread starts. */
   z.object({
@@ -112,6 +113,8 @@ export const ThreadPush = z.discriminatedUnion("kind", [
     approvalId: z.string().min(1),
     decision: ApprovalDecision,
     by: z.enum(["user", "stopped", "ended"]),
+    /** What the user said with it: why not, or their answers. */
+    reply: z.string().optional(),
   }),
 ]);
 export type ThreadPush = z.infer<typeof ThreadPush>;

@@ -1,13 +1,27 @@
-import type { TranscriptItem } from "@nok/client-runtime";
-import { type ApprovalDecision, agentApp, agentName, type PlanStep } from "@nok/contracts";
+import type { ApprovalReply, TranscriptItem } from "@nok/client-runtime";
+import {
+  type AgentQuestion,
+  type ApprovalDecision,
+  agentApp,
+  agentName,
+  type PlanStep,
+} from "@nok/contracts";
 import { NoticeRow } from "@nok/ui/components/notice-row";
+import { answersAsMessage } from "@/lib/questions";
 import { age } from "@/lib/time";
 import type { RepoScope } from "@/lib/tool-summary";
 import { ApprovalRow } from "./ApprovalRow";
 import { Markdown } from "./Markdown";
 import { PlanBlock } from "./PlanBlock";
+import { QuestionCard } from "./QuestionCard";
 import { ToolCall } from "./ToolCall";
 import { type MessageActions, UserMessage } from "./UserMessage";
+
+export type AnswerApproval = (
+  approvalId: string,
+  decision: ApprovalDecision,
+  reply?: ApprovalReply,
+) => void;
 
 interface TranscriptRowProps {
   item: TranscriptItem;
@@ -17,7 +31,11 @@ interface TranscriptRowProps {
   running: boolean;
   /** The last message the user sent. */
   latest: boolean;
-  onAnswer: (approvalId: string, decision: ApprovalDecision, always?: boolean) => void;
+  /** Questions the agent stopped on, still to answer. */
+  asking: AgentQuestion[] | null;
+  onAnswer: AnswerApproval;
+  onReply: (text: string) => void;
+  onStop: () => void;
 }
 
 /** One entry of a thread. */
@@ -28,12 +46,23 @@ export function TranscriptRow({
   actions,
   running,
   latest,
+  asking,
   onAnswer,
+  onReply,
+  onStop,
 }: TranscriptRowProps) {
   switch (item.kind) {
     case "user":
       return <UserMessage item={item} actions={actions} running={running} latest={latest} />;
     case "assistant":
+      if (asking && item.questions === asking) {
+        return (
+          <QuestionCard
+            questions={asking}
+            onAnswer={(answers) => onReply(answersAsMessage(asking, answers))}
+          />
+        );
+      }
       return (
         <div className="flex flex-col gap-3 text-base text-fg">
           <Markdown text={item.text} />
@@ -51,8 +80,24 @@ export function TranscriptRow({
           ))}
         </div>
       );
-    case "approval":
-      return <ApprovalRow approval={item.approval} repos={repos} onAnswer={onAnswer} />;
+    case "approval": {
+      const { id, questions } = item.approval;
+      return questions ? (
+        <QuestionCard
+          questions={questions}
+          onAnswer={(answers) => onAnswer(id, "allow", { answers })}
+          onSkip={() => onAnswer(id, "deny")}
+        />
+      ) : (
+        <ApprovalRow approval={item.approval} repos={repos} onAnswer={onAnswer} onStop={onStop} />
+      );
+    }
+    case "reply":
+      return (
+        <NoticeRow tone="quiet">
+          {item.declined ? "You declined" : "You answered"}: {item.text}
+        </NoticeRow>
+      );
     case "error":
       return <NoticeRow tone="danger">{item.message}</NoticeRow>;
     case "resumed":

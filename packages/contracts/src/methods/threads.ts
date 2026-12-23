@@ -3,9 +3,10 @@ import { AgentId, DEFAULT_AGENT, Effort, ModelId, Resume } from "../agent.ts";
 import { Images } from "../attachments.ts";
 import { Commit, RepoChanges, ThreadMode } from "../changes.ts";
 import { Ok, Prompt, Seq, SpaceId, ThreadId } from "../common.ts";
-import { PermissionMode } from "../permissions.ts";
+import { AccessMode } from "../permissions.ts";
 import { ThreadPush } from "../pushes.ts";
-import { ApprovalDecision } from "../thread.ts";
+import { QuestionAnswers } from "../questions.ts";
+import { ApprovalDecision, RememberScope } from "../thread.ts";
 
 /** Text, images or both: a message needs one of them. */
 const Message = {
@@ -27,7 +28,8 @@ export const threadMethods = {
         model: ModelId.default("default"),
         effort: Effort.nullable().default(null),
         resume: Resume.optional(),
-        permission: PermissionMode.default("supervised"),
+        permission: AccessMode.default("supervised"),
+        planning: z.boolean().default(false),
       })
       .refine(hasContent, EMPTY),
     result: z.object({ threadId: ThreadId }),
@@ -55,19 +57,28 @@ export const threadMethods = {
       threadId: ThreadId,
       approvalId: z.string().min(1),
       decision: ApprovalDecision,
-      /** With allow: saves the command as an always-allow rule in its repo. */
-      always: z.boolean().default(false),
+      /** With allow: how long it lasts, out of what the approval offers. */
+      remember: RememberScope.nullable().default(null),
+      /** With deny: what the agent should know or do instead. */
+      reason: z.string().trim().max(10_000).optional(),
+      /** With allow, when the agent asked questions. */
+      answers: QuestionAnswers.optional(),
     }),
     result: Ok,
   },
   /** Applies from the next action. Full access needs every repo in the space trusted. */
   "thread.permission": {
-    params: z.object({ threadId: ThreadId, mode: PermissionMode }),
+    params: z.object({ threadId: ThreadId, mode: AccessMode }),
     result: Ok,
   },
-  /** Leaves Plan mode for `mode` and asks the agent to carry the plan out. */
+  /** While on, the agent only reads and proposes a plan. */
+  "thread.planning": {
+    params: z.object({ threadId: ThreadId, on: z.boolean() }),
+    result: Ok,
+  },
+  /** Stops planning and asks the agent to carry the plan out, with the thread's own access. */
   "thread.approvePlan": {
-    params: z.object({ threadId: ThreadId, mode: z.enum(["supervised", "auto_edit"]) }),
+    params: z.object({ threadId: ThreadId }),
     result: Ok,
   },
   "thread.model": {

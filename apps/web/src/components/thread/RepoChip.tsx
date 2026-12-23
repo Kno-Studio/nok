@@ -1,7 +1,7 @@
 import type { Space } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@nok/ui/components/popover";
-import { ChevronDown, Folder } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { RepoLine } from "@/components/spaces/RepoLine";
 import { ui } from "@/state/ui";
 
@@ -11,7 +11,6 @@ export function RepoChip({ space }: { space: Space }) {
   return (
     <Popover>
       <PopoverTrigger render={<Button variant="quiet" size="chip" />}>
-        <Folder className="size-3.5" strokeWidth={1.75} />
         {label}
         <ChevronDown aria-hidden="true" className="size-3 text-fg-4" strokeWidth={2} />
       </PopoverTrigger>

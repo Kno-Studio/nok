@@ -28,6 +28,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
   const effort = useNok((s) => s.newThreadEffort);
   const agent = useNok((s) => s.newThreadAgent);
   const permission = useNok(newThreadPermission);
+  const planning = useNok((s) => s.nextPlanning);
   const worktree = useNok((s) => (space ? s.newThreadModes[space.id] === "worktree" : false));
   const resume = useUi((s) => s.resume);
   const [sessions, setSessions] = useState<AgentSession[] | null>(null);
@@ -113,6 +114,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
                 effort={effort}
                 agent={agent}
                 permission={permission}
+                planning={planning}
                 worktree={
                   resume || !space || !hasGit(space)
                     ? null

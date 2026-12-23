@@ -34,7 +34,7 @@ Design canvas: https://claude.ai/artifact/GX3VtTAT8pAXtxpX4bChmS
 - A page in the Browser tab is a native view above everything the app draws. While a dialog, menu or toast is up, a picture takes its place (`useNativeView`).
 - Controls are 26px (`h-control`), rows 28px (`h-row`), the send button 34px, the header 44px.
 - Keyboard first: every shortcut lives in `apps/web/src/shortcuts/registry.ts`; chips, the ⌘/ sheet and Settings read from it, so none can show a shortcut that doesn't work. Each pane key has one job in every layout: ⌘B the sidebar and only that, ⌘L the work panes, ⌘J the terminal.
-- Composer: a glass block over the thread, which scrolls under it and fades at both edges (`EdgeFade`). The text sits on top; attach and send sit on a row below it. Repo, model, effort, mode and worktree chips sit under the block. The model menu lists the current agent's models, with the other agents one step away.
+- Composer: a solid block over the thread, which scrolls under it and fades at both edges (`EdgeFade`). One row that grows with the text: attach, the text, send. Under it, as plain words with no icons: repo, model, mode, Plan and worktree, with what ↵ does at the end. The model picker holds a tab per agent, its models and the effort lever; looking at another agent changes nothing until a model is picked, and it stays open after a pick. While an approval waits, the composer’s text answers it.
 - Starting a thread: the input box sits in the exact middle of the pane, the heading above it and recent sessions below (`StartLayout`).
 - Opening and closing slides (`Reveal`), and so do workbench tabs. Only what was toggled moves; nothing slides when a view first appears.
 - Anything still loading is a skeleton in the shape and size of what replaces it (`Loading` around `Skeleton`, `SkeletonRows`, `SkeletonLines`), never “Loading…” text or a spinner.
@@ -49,7 +49,7 @@ Values live in TypeScript (`packages/tokens/src`) and `pnpm --filter @nok/tokens
 - Diffs: `add-fg`, `add-bg`, `del-fg`, `del-bg`. Failure: `danger`. Behind dialogs: `scrim`.
 - What the agent did: `tint-edit` (amber: changing files, and Full access), `tint-run` (violet: commands, and merged pull requests), `tint-look` (blue: reading, searching, the web). Only the icon and the `$` of a command are tinted; text stays grey. Limits turn `tint-edit` when 20% is left and `danger` at 5%.
 - Type: `text-xs` 12, `text-sm` 13, `text-base` 14, `text-lg` 16, `text-xl` 20. Two weights: normal and semibold.
-- Radius: `rounded-control` 6, `rounded-row` 8, `rounded-panel` 10.
+- Radius: `rounded-control` 6, `rounded-row` 8, `rounded-panel` 10, `rounded-composer` 16 (the message box, so its 8px send button sits evenly inside).
 - Tailwind's own palette, sizes and radii are reset, so only these names exist. `pnpm lint` also runs `scripts/check-styles.mjs`, which rejects raw colours, raw lengths and off-grid spacing.
 
 ## Components (`@nok/ui`)

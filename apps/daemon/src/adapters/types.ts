@@ -1,10 +1,12 @@
 import type {
   AgentEvent,
   AgentId,
+  AgentQuestion,
   AgentSession,
   AgentStatus,
   Effort,
   PermissionMode,
+  QuestionAnswers,
 } from "@nok/contracts";
 import type { McpHost } from "../mcp/host.ts";
 import type { RepoRef, TurnContext } from "../mcp/types.ts";
@@ -13,10 +15,15 @@ export interface ApprovalRequest {
   toolName: string;
   input: unknown;
   toolCallId: string | null;
+  /** Set when the agent wants answers rather than permission. */
+  questions?: AgentQuestion[];
 }
 
 export interface ApprovalDecision {
   allow: boolean;
+  answers?: QuestionAnswers;
+  /** The user's own words with a no. Part of `message` too, for agents that take one. */
+  reason?: string;
   message?: string;
 }
 
