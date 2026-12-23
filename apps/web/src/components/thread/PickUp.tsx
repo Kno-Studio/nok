@@ -1,9 +1,8 @@
-import type { AgentSession, Space } from "@nok/contracts";
+import { type AgentSession, agentApp, type Space } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { NoticeRow } from "@nok/ui/components/notice-row";
 import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { History } from "lucide-react";
-import { AGENT_APPS } from "@/lib/agents";
 import { age } from "@/lib/time";
 
 interface PickUpProps {
@@ -38,7 +37,7 @@ export function PickUp({ sessions, space, onPick }: PickUpProps) {
             >
               <History className="size-4 shrink-0 text-fg-3" strokeWidth={1.75} />
               <span className="flex-1 truncate text-fg-2">{s.title}</span>
-              <span className="shrink-0 text-xs text-fg-3">{AGENT_APPS[s.agent]}</span>
+              <span className="shrink-0 text-xs text-fg-3">{agentApp(s.agent)}</span>
               {space.repos.length > 1 && (
                 <span className="shrink-0 text-xs text-fg-3">{repoOf(space, s.cwd)}</span>
               )}

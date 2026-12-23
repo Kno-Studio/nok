@@ -1,5 +1,5 @@
 import type { ThreadState } from "@nok/client-runtime";
-import { AGENT_NAMES } from "@nok/contracts";
+import { agentName } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { getSession } from "@/state/session";
 
@@ -11,7 +11,7 @@ export function SubthreadBar({ thread, running }: { thread: ThreadState; running
   return (
     <div className="flex items-center gap-2 rounded-panel glass px-4 py-3 text-sm">
       <span className="min-w-0 flex-1 truncate text-fg-3">
-        Started by {AGENT_NAMES[thread.agent]}
+        Started by {agentName(thread.agent)}
       </span>
       {running && parent.canStop && (
         <Button variant="ghost" onClick={session.interrupt}>

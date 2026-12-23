@@ -1,4 +1,4 @@
-import { AGENT_IDS, type RpcResult } from "@nok/contracts";
+import { agentApp, type RpcResult } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { Skeleton } from "@nok/ui/components/skeleton";
 import { ToolRow } from "@nok/ui/components/tool-row";
@@ -6,7 +6,7 @@ import { FileText, History } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NokMark } from "@/components/NokMark";
 import { COLUMN } from "@/components/thread/Transcript";
-import { AGENT_APPS, isReady } from "@/lib/agents";
+import { agentIds, isReady } from "@/lib/agents";
 import { getSession, useNok } from "@/state/session";
 import { finishSetup } from "@/state/ui";
 import { AgentLine } from "./AgentLine";
@@ -22,7 +22,7 @@ export function SetupScreen() {
   const connected = useNok((s) => s.status === "connected");
   const [history, setHistory] = useState<RpcResult<"history.summary">["agents"] | null>(null);
   const [found, setFound] = useState<RpcResult<"setup.scan">>({ memory: [], skills: [] });
-  const ready = AGENT_IDS.some((id) => isReady(agents?.[id]));
+  const ready = agentIds(agents).some((id) => isReady(agents?.[id]));
 
   useEffect(() => {
     if (!connected) return;
@@ -45,20 +45,20 @@ export function SetupScreen() {
 
         <SetupSection title="Agents" action={<CheckAgents />}>
           <ul className="flex flex-col">
-            {AGENT_IDS.map((id) => (
-              <AgentLine key={id} name={AGENT_APPS[id]} status={agents?.[id] ?? null} />
+            {agentIds(agents).map((id) => (
+              <AgentLine key={id} name={agentApp(id)} status={agents?.[id] ?? null} />
             ))}
           </ul>
         </SetupSection>
 
         <SetupSection title="Recent sessions">
           <ul className="flex flex-col">
-            {AGENT_IDS.map((id) => {
+            {agentIds(agents).map((id) => {
               const h = history?.find((a) => a.agent === id);
               return (
                 <li key={id} className="flex h-row items-center gap-2 px-2 text-sm">
                   <History aria-hidden="true" className="size-4 text-fg-3" strokeWidth={1.75} />
-                  <span className="flex-1 text-fg-2">{AGENT_APPS[id]}</span>
+                  <span className="flex-1 text-fg-2">{agentApp(id)}</span>
                   <span className="text-xs text-fg-3">
                     {history === null ? (
                       <Skeleton className="h-3 w-16" />

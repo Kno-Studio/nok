@@ -1,5 +1,5 @@
 import { relative } from "node:path";
-import { AGENT_NAMES, type AgentId, type PlanStep } from "@nok/contracts";
+import { type AgentId, agentName, type PlanStep } from "@nok/contracts";
 
 export interface HandoffMessage {
   role: "user" | "assistant";
@@ -44,7 +44,7 @@ export function buildHandoff({
   files: string[];
   repos: { name: string; path: string }[];
 }): string {
-  const name = (m: HandoffMessage) => (m.role === "user" ? "User" : AGENT_NAMES[m.agent]);
+  const name = (m: HandoffMessage) => (m.role === "user" ? "User" : agentName(m.agent));
   const shown = (abs: string) => {
     const repo = repos.find((r) => abs.startsWith(`${r.path}/`));
     if (!repo) return abs;
@@ -55,7 +55,7 @@ export function buildHandoff({
     `${
       from === to
         ? "This thread continues here in a new session."
-        : `This thread ran on ${AGENT_NAMES[from]} until now and continues with you (${AGENT_NAMES[to]}).`
+        : `This thread ran on ${agentName(from)} until now and continues with you (${agentName(to)}).`
     } Nok wrote this summary from the thread; it is context, not a request. The user's new message follows it.`,
     messages.length > 0 &&
       `Recent messages:\n${messages.map((m) => `${name(m)}: ${clip(m.text)}`).join("\n\n")}`,

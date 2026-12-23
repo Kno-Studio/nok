@@ -1,4 +1,10 @@
-import { AGENT_NAMES, type AgentId, type AgentModel, type AgentStatus } from "@nok/contracts";
+import {
+  type AgentId,
+  type AgentModel,
+  type AgentStatus,
+  agentApp,
+  agentName,
+} from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import {
   DropdownMenu,
@@ -14,7 +20,6 @@ import {
 } from "@nok/ui/components/dropdown-menu";
 import { Check, ChevronDown, CircleDot, Copy } from "lucide-react";
 import { copyCommand } from "@/components/setup/CopyCommand";
-import { AGENT_APPS } from "@/lib/agents";
 import { refreshAgents } from "@/state/agents";
 
 export interface ModelGroup {
@@ -35,7 +40,7 @@ interface ModelChipProps {
 export function ModelChip({ groups, agent, model, onChange }: ModelChipProps) {
   const current = groups.find((g) => g.agent === agent)?.models.find((m) => m.id === model);
   const name = model === "default" ? null : (current?.label ?? model);
-  const label = AGENT_NAMES[agent];
+  const label = agentName(agent);
 
   const item = (group: AgentId) => (m: AgentModel) => (
     <DropdownMenuItem
@@ -65,12 +70,12 @@ export function ModelChip({ groups, agent, model, onChange }: ModelChipProps) {
           return (
             <DropdownMenuGroup key={group.agent}>
               {index > 0 && <DropdownMenuSeparator />}
-              <DropdownMenuLabel>{AGENT_NAMES[group.agent]}</DropdownMenuLabel>
+              <DropdownMenuLabel>{agentName(group.agent)}</DropdownMenuLabel>
               {main.map(item(group.agent))}
               {more.length > 0 && (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>
-                    More {AGENT_NAMES[group.agent]} models
+                    More {agentName(group.agent)} models
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="w-72">
                     {more.map(item(group.agent))}
@@ -84,7 +89,7 @@ export function ModelChip({ groups, agent, model, onChange }: ModelChipProps) {
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="text-sm text-ink">
-                      Update {AGENT_APPS[group.agent]} for newer models
+                      Update {agentApp(group.agent)} for newer models
                     </span>
                     <span className="font-mono text-xs text-fg-3">{group.update.command}</span>
                   </span>

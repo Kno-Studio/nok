@@ -1,4 +1,4 @@
-import { AGENT_NAMES, type TerminalInfo } from "@nok/contracts";
+import { agentName, type TerminalInfo } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { stopJob } from "@/state/terminals";
 
@@ -6,7 +6,7 @@ import { stopJob } from "@/state/terminals";
 export function JobBar({ terminal }: { terminal: TerminalInfo }) {
   const { job, exited, exitCode, terminalId } = terminal;
   if (!job) return null;
-  const agent = AGENT_NAMES[job.agent];
+  const agent = agentName(job.agent);
   return (
     <div className="flex min-h-row shrink-0 items-center justify-between gap-4 px-4 py-1">
       <span className="min-w-0 text-xs text-fg-3">

@@ -1,9 +1,8 @@
-import type { AgentSkill } from "@nok/contracts";
+import { type AgentSkill, agentApp } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { Checkbox } from "@nok/ui/components/checkbox";
 import { NoticeRow } from "@nok/ui/components/notice-row";
 import { useState } from "react";
-import { AGENT_APPS } from "@/lib/agents";
 import { getSession } from "@/state/session";
 
 interface SkillImportProps {
@@ -53,7 +52,7 @@ export function SkillImport({ skills, onImported }: SkillImportProps) {
               <span className="shrink-0 text-fg-2">{skill.name}</span>
               <span className="min-w-0 flex-1" />
               <span className="shrink-0 text-xs text-fg-3">
-                {skill.imported ? "Copied" : AGENT_APPS[skill.agent]}
+                {skill.imported ? "Copied" : agentApp(skill.agent)}
               </span>
             </label>
           </li>

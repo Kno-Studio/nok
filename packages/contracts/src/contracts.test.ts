@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { AgentEvent, alwaysAllowRule, ClientRequest, ServerMessage } from "./index.ts";
+import {
+  AgentEvent,
+  AgentId,
+  agentName,
+  alwaysAllowRule,
+  ClientRequest,
+  ServerMessage,
+} from "./index.ts";
 
 describe("AgentEvent", () => {
   it("accepts a tool call", () => {
@@ -163,6 +170,13 @@ describe("thread modes and changes", () => {
 });
 
 describe("agents", () => {
+  it("accepts an agent it has no name for", () => {
+    expect(AgentId.parse("antigravity")).toBe("antigravity");
+    expect(agentName("some-agent")).toBe("some-agent");
+    expect(agentName("constructor")).toBe("constructor");
+    for (const id of ["", "Claude", "../x", "7"]) expect(AgentId.safeParse(id).success).toBe(false);
+  });
+
   it("starts a thread on Claude unless told otherwise", () => {
     const req = ClientRequest.parse({
       id: "1",

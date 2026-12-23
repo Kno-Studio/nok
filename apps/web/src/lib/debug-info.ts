@@ -1,5 +1,5 @@
 import type { DesktopBridge } from "@nok/client-runtime";
-import type { AgentStatus, AgentStatuses } from "@nok/contracts";
+import { type AgentStatus, type AgentStatuses, agentApp } from "@nok/contracts";
 
 export interface DebugInput {
   app: DesktopBridge["app"] | null;
@@ -29,7 +29,7 @@ export function formatDebugInfo({ app, browser, daemon, connection, agents }: De
     `Connection: ${connection}`,
   ];
   if (agents) {
-    lines.push(...agentLines("Claude Code", agents.claude), ...agentLines("Codex", agents.codex));
+    lines.push(...Object.entries(agents).flatMap(([id, a]) => agentLines(agentApp(id), a)));
   } else {
     lines.push("Agents: unknown");
   }

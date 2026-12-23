@@ -1,6 +1,6 @@
 # More agents: Antigravity, Grok Build and others
 
-Status on 2026-12-23: **waiting for approval.** Nothing here is built. It moves "other agents through ACP" forward from V4.
+Status on 2026-12-23: **approved**, in the order below and before the rest of [projects and agent-started threads](projects-and-threads.md). Step 1 is built. It moves "other agents through ACP" forward from V4.
 
 ## What you get
 
@@ -66,7 +66,7 @@ Each step is one PR.
 - T3 Code gave up on ACP for Grok Build. If step 3 hits the same limits, it stops there and comes back to you.
 - An agent added by command runs with your account's access, like any program you install.
 
-## Decisions for you
+## Decided on 2026-12-23
 
-1. Is this order right: Antigravity, Grok Build, then OpenCode?
-2. Should this come before the rest of [projects and agent-started threads](projects-and-threads.md)? Recommended: finish that first, since the new agents would then get its thread tools too.
+1. The order is Antigravity, Grok Build, then OpenCode.
+2. This comes before the rest of [projects and agent-started threads](projects-and-threads.md).

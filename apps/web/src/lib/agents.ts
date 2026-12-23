@@ -1,25 +1,26 @@
 import {
-  AGENT_NAMES,
   type AgentId,
   type AgentStatus,
   type AgentStatuses,
+  agentName,
+  BUILT_IN_AGENTS,
   type LimitWindow,
 } from "@nok/contracts";
 
-/** The app a session or skill came from. AGENT_NAMES is the agent itself. */
-export const AGENT_APPS: Record<AgentId, string> = { claude: "Claude Code", codex: "Codex" };
+/** The daemon's list; until it answers, the built-in agents, to show as loading. */
+export const agentIds = (agents: AgentStatuses | null): readonly AgentId[] =>
+  agents ? Object.keys(agents) : BUILT_IN_AGENTS;
 
 export const isReady = (status: AgentStatus | null | undefined) =>
   Boolean(status?.installed && status.signedIn);
 
-/** The other agent, if it's ready to take over a thread. */
+/** Another agent that's ready to take over a thread. */
 export function otherReady(agents: AgentStatuses | null, agent: AgentId): AgentId | null {
-  const other: AgentId = agent === "claude" ? "codex" : "claude";
-  return isReady(agents?.[other]) ? other : null;
+  return agentIds(agents).find((id) => id !== agent && isReady(agents?.[id])) ?? null;
 }
 
 export const planName = (agents: AgentStatuses | null, agent: AgentId) =>
-  agents?.[agent]?.plan ?? AGENT_NAMES[agent];
+  agents?.[agent]?.plan ?? agentName(agent);
 
 /** The windows still running, the most used first. Past its reset, a figure says nothing. */
 export function liveWindows(windows: LimitWindow[] = [], now = Date.now()): LimitWindow[] {

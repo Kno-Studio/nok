@@ -1,9 +1,21 @@
 import { z } from "zod";
 
-export const AgentId = z.enum(["claude", "codex"]);
+/** Open on purpose: the daemon says which agents exist, so a new one needs no change here. */
+export const AgentId = z
+  .string()
+  .max(40)
+  .regex(/^[a-z][a-z0-9-]*$/);
 export type AgentId = z.infer<typeof AgentId>;
-export const AGENT_IDS = AgentId.options;
-export const AGENT_NAMES: Record<AgentId, string> = { claude: "Claude", codex: "Codex" };
+export const DEFAULT_AGENT: AgentId = "claude";
+
+/** `name` is the agent, `app` the product its sessions and updates belong to. */
+const BUILT_IN = new Map<AgentId, { name: string; app: string }>([
+  ["claude", { name: "Claude", app: "Claude Code" }],
+  ["codex", { name: "Codex", app: "Codex" }],
+]);
+export const BUILT_IN_AGENTS: readonly AgentId[] = [...BUILT_IN.keys()];
+export const agentName = (id: AgentId): string => BUILT_IN.get(id)?.name ?? id;
+export const agentApp = (id: AgentId): string => BUILT_IN.get(id)?.app ?? id;
 
 export const AgentModel = z.object({
   id: z.string().min(1),
@@ -28,7 +40,8 @@ export const AgentStatus = z.object({
 });
 export type AgentStatus = z.infer<typeof AgentStatus>;
 
-export const AgentStatuses = z.object({ claude: AgentStatus, codex: AgentStatus });
+/** Every agent the daemon knows, in the order to list them. */
+export const AgentStatuses = z.record(AgentId, AgentStatus);
 export type AgentStatuses = z.infer<typeof AgentStatuses>;
 
 export const AgentSession = z.object({
@@ -42,7 +55,7 @@ export type AgentSession = z.infer<typeof AgentSession>;
 
 export const Resume = z.object({
   // Threads resumed before Codex sessions were listed have no agent stored.
-  agent: AgentId.default("claude"),
+  agent: AgentId.default(DEFAULT_AGENT),
   sessionId: z.string().min(1),
   cwd: z.string(),
   title: z.string(),
