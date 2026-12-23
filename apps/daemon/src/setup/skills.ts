@@ -9,7 +9,6 @@ import {
   rename,
   rm,
 } from "node:fs/promises";
-import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { AgentId, AgentSkill } from "@nok/contracts";
 import { skillsDir } from "../paths.ts";
@@ -17,14 +16,9 @@ import { rpcError } from "../rpc-error.ts";
 
 export interface SkillOptions {
   /** Where each agent keeps the user's skills. */
-  sources?: Record<AgentId, string>;
+  sources: Record<AgentId, string>;
   home?: string;
 }
-
-const defaultSources = (): Record<AgentId, string> => ({
-  claude: join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "skills"),
-  codex: join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "skills"),
-});
 
 const exists = (path: string) =>
   lstat(path).then(
@@ -39,12 +33,9 @@ export function skillDescription(text: string): string | null {
   return match?.[1]?.trim().replace(/^(["'])(.*)\1$/, "$2") || null;
 }
 
-export async function listSkills({
-  sources = defaultSources(),
-  home,
-}: SkillOptions = {}): Promise<AgentSkill[]> {
+export async function listSkills({ sources, home }: SkillOptions): Promise<AgentSkill[]> {
   const skills = await Promise.all(
-    (Object.entries(sources) as [AgentId, string][]).map(async ([agent, dir]) => {
+    Object.entries(sources).map(async ([agent, dir]) => {
       const names = (await readdir(dir).catch(() => [])).filter((n) => !n.startsWith("."));
       const found = await Promise.all(
         names.sort().map(async (name): Promise<AgentSkill[]> => {
@@ -62,10 +53,7 @@ export async function listSkills({
 }
 
 /** Copies the chosen skills. A name that's already there is left alone. */
-export async function importSkills(
-  paths: string[],
-  options: SkillOptions = {},
-): Promise<AgentSkill[]> {
+export async function importSkills(paths: string[], options: SkillOptions): Promise<AgentSkill[]> {
   const known = new Map((await listSkills(options)).map((s) => [s.path, s]));
   const chosen = paths.map((path) => {
     const skill = known.get(path);

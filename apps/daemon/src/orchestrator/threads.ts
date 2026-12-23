@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { join, relative } from "node:path";
 import {
-  AGENT_NAMES,
   type AgentEvent,
   type AgentId,
   type Approval,
   type ApprovalDecision,
+  agentName,
   type Commit,
+  DEFAULT_AGENT,
   type GitIdentity,
   type PermissionMode,
   type RepoChanges,
@@ -255,7 +256,7 @@ export function createThreadManager({
     if (thread.controller) {
       throw rpcError(
         "busy",
-        `${AGENT_NAMES[thread.agent]} is still working. Stop it or wait for it to finish.`,
+        `${agentName(thread.agent)} is still working. Stop it or wait for it to finish.`,
       );
     }
   }
@@ -451,9 +452,7 @@ export function createThreadManager({
     await takeTurn(thread, async () => {
       const space = thread.spaceId ? reposFor(thread.spaceId) : [];
       const repos = sessionRepoFirst(await prepareRepos(thread, space), thread.resumeCwd);
-      const { agent } = thread;
-      const run = adapters[agent] ?? runTurn;
-      if (!run) throw new Error(`${AGENT_NAMES[thread.agent]} isn't available in this daemon.`);
+      const run = runnerFor(thread.agent);
       await watchCommands(thread);
       return run({
         prompt: handoffPrompt(thread, prompt),
@@ -471,7 +470,12 @@ export function createThreadManager({
         startJob:
           startJob &&
           ((job) =>
-            startJob({ ...job, agent, threadId: thread.id, spaceId: thread.spaceId ?? "" })),
+            startJob({
+              ...job,
+              agent: thread.agent,
+              threadId: thread.id,
+              spaceId: thread.spaceId ?? "",
+            })),
         startSubagent: (subagent) => startSubthread(thread, subagent),
         onContinue: (turn) => continueThread(thread, turn),
       });
@@ -612,6 +616,12 @@ export function createThreadManager({
     }
   }
 
+  function runnerFor(agent: AgentId): RunTurn {
+    const run = adapters[agent] ?? runTurn;
+    if (!run) throw rpcError("bad_request", `${agentName(agent)} isn't available here.`);
+    return run;
+  }
+
   function get(threadId: string): Thread {
     const thread = threads.get(threadId);
     if (!thread) throw rpcError("not_found", `No thread ${threadId}.`);
@@ -665,7 +675,7 @@ export function createThreadManager({
           repos: [],
           edited: new Set(),
           changesRun: Promise.resolve(),
-          agent: "claude",
+          agent: DEFAULT_AGENT,
           messages: [],
           points: [],
           sessions: new Set(),
@@ -792,11 +802,12 @@ export function createThreadManager({
       mode: ThreadMode = "local",
       model = "default",
       resume?: Resume,
-      agent: AgentId = "claude",
+      agent: AgentId = DEFAULT_AGENT,
       permission: PermissionMode = "supervised",
       images: string[] = [],
     ): string {
       checkPermission(spaceId, permission);
+      runnerFor(resume?.agent ?? agent);
       const thread: Thread = {
         id: `th_${newId()}`,
         spaceId,
@@ -842,6 +853,7 @@ export function createThreadManager({
     setModel(threadId: string, model: string, agent?: AgentId): void {
       const thread = get(threadId);
       if (agent && agent !== thread.agent) {
+        runnerFor(agent);
         const from = thread.agent;
         switchAgent(thread, agent, from);
         publish({ kind: "thread_agent", threadId, agent, from });

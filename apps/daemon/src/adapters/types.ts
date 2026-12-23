@@ -1,4 +1,11 @@
-import type { AgentEvent, PermissionMode } from "@nok/contracts";
+import type {
+  AgentEvent,
+  AgentId,
+  AgentSession,
+  AgentStatus,
+  PermissionMode,
+} from "@nok/contracts";
+import type { McpHost } from "../mcp/host.ts";
 import type { RepoRef, TurnContext } from "../mcp/types.ts";
 
 export interface ApprovalRequest {
@@ -87,3 +94,21 @@ export interface TurnInput {
 }
 
 export type RunTurn = (input: TurnInput) => AsyncIterable<AgentEvent>;
+
+export interface AgentSetup {
+  command?: string;
+  mcp: { host: McpHost; url: () => string };
+}
+
+/** One coding agent. Everything Nok knows about a provider sits behind this. */
+export interface Agent {
+  id: AgentId;
+  runTurn: RunTurn;
+  status: () => Promise<AgentStatus>;
+  /** Its own past sessions, when it can list them. */
+  sessions?: () => Promise<AgentSession[]>;
+  summary?: () => Promise<{ sessions: number; projects: number }>;
+  /** Where it keeps the user's skills. */
+  skillsDir?: string;
+  close?: () => void;
+}

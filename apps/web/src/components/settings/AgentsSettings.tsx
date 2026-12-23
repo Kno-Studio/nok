@@ -1,11 +1,11 @@
-import { AGENT_IDS, type AgentStatus } from "@nok/contracts";
+import { type AgentStatus, agentApp } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
 import { Skeleton } from "@nok/ui/components/skeleton";
 import { Check, CircleAlert } from "lucide-react";
 import { CheckAgents } from "@/components/setup/CheckAgents";
 import { CopyCommand } from "@/components/setup/CopyCommand";
-import { AGENT_APPS, isReady } from "@/lib/agents";
+import { agentIds, isReady } from "@/lib/agents";
 import { useNok } from "@/state/session";
 import { openSettings } from "@/state/ui";
 
@@ -17,8 +17,8 @@ export function AgentsSettings() {
       hint="Nok runs them with your own subscriptions and never sees your sign-in."
       action={<CheckAgents />}
     >
-      {AGENT_IDS.map((id) => (
-        <AgentSetting key={id} name={AGENT_APPS[id]} status={agents?.[id] ?? null} />
+      {agentIds(agents).map((id) => (
+        <AgentSetting key={id} name={agentApp(id)} status={agents?.[id] ?? null} />
       ))}
     </SettingGroup>
   );

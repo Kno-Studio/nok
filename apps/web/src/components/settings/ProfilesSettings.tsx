@@ -1,4 +1,4 @@
-import { AGENT_IDS, AGENT_NAMES, type AgentId, type Profile } from "@nok/contracts";
+import { type AgentId, agentName, DEFAULT_AGENT, type Profile } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { Input } from "@nok/ui/components/input";
 import { NoticeRow } from "@nok/ui/components/notice-row";
@@ -8,6 +8,7 @@ import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
 import { cn } from "cn";
 import { ChevronRight, Plus, UserRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { agentIds } from "@/lib/agents";
 import { getSession, useNok } from "@/state/session";
 import { ui, useUi } from "@/state/ui";
 
@@ -22,7 +23,7 @@ const toDraft = (p?: Profile): Draft => ({
   name: p?.name ?? "",
   gitName: p?.git?.name ?? "",
   gitEmail: p?.git?.email ?? "",
-  agent: p?.agent ?? "claude",
+  agent: p?.agent ?? DEFAULT_AGENT,
 });
 
 /** Both git fields or neither: half an identity would commit as a mix of two people. */
@@ -35,6 +36,7 @@ function gitOf(d: Draft) {
 }
 
 function ProfileForm({ profile, onDone }: { profile?: Profile; onDone?: () => void }) {
+  const agents = useNok((s) => s.agents);
   const session = getSession();
   const [draft, setDraft] = useState(() => toDraft(profile));
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +114,7 @@ function ProfileForm({ profile, onDone }: { profile?: Profile; onDone?: () => vo
         control={
           <Segmented
             label="Preferred agent"
-            options={AGENT_IDS.map((id) => ({ id, label: AGENT_NAMES[id] }))}
+            options={agentIds(agents).map((id) => ({ id, label: agentName(id) }))}
             value={draft.agent}
             onChange={(agent) => edit({ agent })}
           />
@@ -151,7 +153,7 @@ function ProfileForm({ profile, onDone }: { profile?: Profile; onDone?: () => vo
 
 function ProfileItem({ profile }: { profile: Profile }) {
   const [open, setOpen] = useState(false);
-  const agent = AGENT_NAMES[profile.agent];
+  const agent = agentName(profile.agent);
   return (
     <div className="flex flex-col divide-y divide-line">
       <button

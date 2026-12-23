@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AgentId } from "../agent.ts";
+import { AgentId, DEFAULT_AGENT } from "../agent.ts";
 import { Ok } from "../common.ts";
 import { GitIdentity, Profile, ProfileId, ProfileName } from "../profiles.ts";
 
@@ -12,7 +12,7 @@ export const profileMethods = {
     params: z.object({
       name: ProfileName,
       git: GitIdentity.nullable().default(null),
-      agent: AgentId.default("claude"),
+      agent: AgentId.default(DEFAULT_AGENT),
     }),
     result: Profile,
   },

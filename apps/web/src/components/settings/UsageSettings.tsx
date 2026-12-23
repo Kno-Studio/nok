@@ -1,9 +1,9 @@
 import { changeCount, type ThreadState } from "@nok/client-runtime";
-import { AGENT_IDS, AGENT_NAMES, type AgentId, PERMISSION_NAMES } from "@nok/contracts";
+import { type AgentId, agentName, PERMISSION_NAMES } from "@nok/contracts";
 import { LineCounts } from "@nok/ui/components/line-counts";
 import { Meter } from "@nok/ui/components/meter";
 import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
-import { liveWindows, planName } from "@/lib/agents";
+import { agentIds, liveWindows, planName } from "@/lib/agents";
 import { changeTotals } from "@/lib/change-totals";
 import { clock, day, until } from "@/lib/time";
 import { getSession, useNok } from "@/state/session";
@@ -14,9 +14,10 @@ const total = (t: ThreadState) => t.tokens.input + t.tokens.output;
 
 export function UsageSettings() {
   const open = useNok((s) => (s.activeThreadId ? s.threads.byId[s.activeThreadId] : undefined));
+  const agents = useNok((s) => s.agents);
   return (
     <>
-      {AGENT_IDS.map((agent) => (
+      {agentIds(agents).map((agent) => (
         <PlanUsage key={agent} agent={agent} />
       ))}
       {open && <ThreadDetails thread={open} />}
@@ -34,7 +35,7 @@ function PlanUsage({ agent }: { agent: AgentId }) {
       {windows.length === 0 ? (
         <SettingRow
           label="Nothing reported yet"
-          hint={`${AGENT_NAMES[agent]} says how much is left while it works, so this fills in after a turn.`}
+          hint={`${agentName(agent)} says how much is left while it works, so this fills in after a turn.`}
         />
       ) : (
         windows.map((w) => {
@@ -53,7 +54,7 @@ function PlanUsage({ agent }: { agent: AgentId }) {
               }
               control={<span className="font-mono text-sm text-fg">{Math.round(left)}% left</span>}
             >
-              <Meter label={`${AGENT_NAMES[agent]} ${name}`} left={left} className="h-1.5" />
+              <Meter label={`${agentName(agent)} ${name}`} left={left} className="h-1.5" />
             </SettingRow>
           );
         })
@@ -68,7 +69,7 @@ function ThreadDetails({ thread }: { thread: ThreadState }) {
   );
   const changes = changeTotals(thread.changes ?? []);
   const rows = [
-    ["Agent", AGENT_NAMES[thread.agent]],
+    ["Agent", agentName(thread.agent)],
     ["Model", thread.model === "default" ? "Default" : (model ?? thread.model)],
     ["Permissions", PERMISSION_NAMES[thread.permission]],
     ["Works in", thread.mode === "worktree" ? "Its own worktree" : "Your checkout"],

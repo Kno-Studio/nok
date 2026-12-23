@@ -1,5 +1,5 @@
 import type { AgentId, ThreadPush } from "@nok/contracts";
-import { createAgentRegistry } from "./agents/registry.ts";
+import { builtInAgents, createAgentRegistry } from "./agents/registry.ts";
 import { createBrowserRelay } from "./browser/relay.ts";
 import { createEventStore } from "./db/event-store.ts";
 import { defaultDbPath, openDb } from "./db/open.ts";
@@ -77,10 +77,9 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
   };
   const mcp = createMcpHost();
   let mcpUrl = "";
-  const agents = createAgentRegistry({
-    mcp: { host: mcp, url: () => mcpUrl },
-    commands: options.commands,
-  });
+  const agents = createAgentRegistry(
+    builtInAgents({ mcp: { host: mcp, url: () => mcpUrl }, commands: options.commands }),
+  );
   const terminals = createTerminals({ spawn: spawnNodePty, broadcast: hub.broadcast });
   const browser = createBrowserRelay({ broadcast: hub.broadcast });
   const threads = createThreadManager({
@@ -106,6 +105,7 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
   threads.restore(pushes.snapshot().pushes);
   // Ask early so the first status check doesn't wait on the agents.
   agents.warm();
+  const skillOptions = { sources: agents.skillDirs };
   const recentRepos = () => suggestRepos({ otherSessions: agents.history.sessions });
   const handle = createHandler({
     threads,
@@ -122,12 +122,12 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
         const [repos, known, skills] = await Promise.all([
           recentRepos(),
           spaces.list(),
-          listSkills(),
+          listSkills(skillOptions),
         ]);
         const paths = [...known.flatMap((s) => s.repos), ...repos].map((r) => r.path);
         return { memory: await findMemoryFiles(paths), skills };
       },
-      importSkills: (paths) => importSkills(paths),
+      importSkills: (paths) => importSkills(paths, skillOptions),
     },
     broadcast: hub.broadcast,
   });

@@ -1,5 +1,5 @@
-import { AGENT_IDS, type AgentId, type PermissionMode, type Space } from "@nok/contracts";
-import { isReady } from "@/lib/agents";
+import type { AgentId, PermissionMode, Space } from "@nok/contracts";
+import { agentIds, isReady } from "@/lib/agents";
 import { getSession, useNok } from "@/state/session";
 import { ui } from "@/state/ui";
 import { ModelChip, type ModelGroup } from "./ModelChip";
@@ -25,13 +25,13 @@ export function ComposerOptions({
 }: ComposerOptionsProps) {
   const agents = useNok((s) => s.agents);
   // Agents that can run a turn, plus the current one so its choice still shows.
-  const groups: ModelGroup[] = AGENT_IDS.filter((id) => id === agent || isReady(agents?.[id])).map(
-    (id) => ({
+  const groups: ModelGroup[] = agentIds(agents)
+    .filter((id) => id === agent || isReady(agents?.[id]))
+    .map((id) => ({
       agent: id,
       models: agents?.[id]?.models ?? [],
       update: agents?.[id]?.update ?? null,
-    }),
-  );
+    }));
   const trusted = !!space && space.repos.length > 0 && space.repos.every((r) => r.trusted);
   const setPermission = (mode: PermissionMode) => {
     if (mode === "full_access" && !trusted && space) ui.set({ trusting: space });

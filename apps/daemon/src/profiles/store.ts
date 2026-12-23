@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { type AgentId, DEFAULT_PROFILE_ID, type GitIdentity, type Profile } from "@nok/contracts";
+import {
+  type AgentId,
+  DEFAULT_AGENT,
+  DEFAULT_PROFILE_ID,
+  type GitIdentity,
+  type Profile,
+} from "@nok/contracts";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Db } from "../db/open.ts";
 import { profiles, spaces } from "../db/schema.ts";
@@ -20,7 +26,7 @@ export function createProfileStore(
 ) {
   // Spaces fall back to this profile, so a database without it would hide them.
   db.insert(profiles)
-    .values({ id: DEFAULT_PROFILE_ID, name: "Personal", agent: "claude", createdAt: 0 })
+    .values({ id: DEFAULT_PROFILE_ID, name: "Personal", agent: DEFAULT_AGENT, createdAt: 0 })
     .onConflictDoNothing()
     .run();
 
@@ -28,7 +34,7 @@ export function createProfileStore(
     id: r.id,
     name: r.name,
     git: r.gitName && r.gitEmail ? { name: r.gitName, email: r.gitEmail } : null,
-    agent: r.agent === "codex" ? "codex" : "claude",
+    agent: r.agent,
     memoryPath: profileMemoryPath(r.id, home),
   });
 

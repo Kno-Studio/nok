@@ -1,5 +1,5 @@
 import type { RateLimitView } from "@nok/client-runtime";
-import { AGENT_NAMES, type AgentId } from "@nok/contracts";
+import { type AgentId, agentName } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { NoticeRow } from "@nok/ui/components/notice-row";
 import { clock, until } from "@/lib/time";
@@ -49,7 +49,7 @@ export function LimitNotice({
                 variant={resumeAt ? "ghost" : "default"}
                 onClick={() => onContinueWith(other)}
               >
-                Continue with {AGENT_NAMES[other]}
+                Continue with {agentName(other)}
               </Button>
             )}
             <Button variant="ghost" onClick={onStop}>
@@ -64,7 +64,7 @@ export function LimitNotice({
       </span>{" "}
       {resetsAt
         ? `Resets at ${clock(resetsAt)}, in ${until(resetsAt)}.`
-        : `${AGENT_NAMES[agent]} didn’t say when it resets.`}
+        : `${agentName(agent)} didn’t say when it resets.`}
     </NoticeRow>
   );
 }

@@ -1,15 +1,7 @@
 import type { AgentId, AgentSession, AgentStatus, AgentStatuses, RpcResult } from "@nok/contracts";
-import { detectClaude } from "../adapters/claude/detect.ts";
-import { claudeHistorySummary, listClaudeSessions } from "../adapters/claude/history.ts";
-import { cachedModels, listClaudeModels } from "../adapters/claude/models.ts";
-import { createClaudeAdapter } from "../adapters/claude/run-turn.ts";
-import { createAppServerPool } from "../adapters/codex/app-server.ts";
-import { detectCodex, listCodexModels } from "../adapters/codex/detect.ts";
-import { codexHistorySummary, listCodexSessions } from "../adapters/codex/history.ts";
-import { createCodexAdapter } from "../adapters/codex/run-turn.ts";
-import type { RunTurn } from "../adapters/types.ts";
-import type { McpHost } from "../mcp/host.ts";
-import { createReleaseCheck } from "./updates.ts";
+import { createClaudeAgent } from "../adapters/claude/agent.ts";
+import { createCodexAgent } from "../adapters/codex/agent.ts";
+import type { Agent, AgentSetup, RunTurn } from "../adapters/types.ts";
 
 export interface AgentRegistry {
   adapters: Record<AgentId, RunTurn>;
@@ -20,16 +12,24 @@ export interface AgentRegistry {
     sessions: () => Promise<AgentSession[]>;
     summary: () => Promise<RpcResult<"history.summary">>;
   };
+  /** Where each agent keeps the user's skills. */
+  skillDirs: Record<AgentId, string>;
   /** Asks for the slow parts (model lists, releases) early, so the first check is quick. */
   warm: () => void;
   close: () => void;
 }
 
-export interface RegistryOptions {
-  mcp: { host: McpHost; url: () => string };
+export interface BuiltInOptions {
+  mcp: AgentSetup["mcp"];
   /** A binary outside PATH, or a replay script in development. */
   commands?: Partial<Record<AgentId, string>>;
 }
+
+/** The agents Nok ships with, in the order to list them. */
+export const builtInAgents = ({ mcp, commands = {} }: BuiltInOptions): Agent[] => [
+  createClaudeAgent({ mcp, command: commands.claude }),
+  createCodexAgent({ mcp, command: commands.codex }),
+];
 
 const unknown = (err: unknown): AgentStatus => ({
   installed: false,
@@ -42,63 +42,47 @@ const unknown = (err: unknown): AgentStatus => ({
   plan: null,
 });
 
-const RELEASES: Record<AgentId, string> = {
-  claude: "https://registry.npmjs.org/@anthropic-ai/claude-code/latest",
-  codex: "https://registry.npmjs.org/@openai/codex/latest",
-};
+export function createAgentRegistry(agents: Agent[]): AgentRegistry {
+  const byId = <T>(pick: (agent: Agent) => T | undefined): Record<AgentId, T> =>
+    Object.fromEntries(
+      agents.flatMap((agent) => {
+        const value = pick(agent);
+        return value === undefined ? [] : [[agent.id, value] as const];
+      }),
+    );
 
-export function createAgentRegistry({ mcp, commands = {} }: RegistryOptions): AgentRegistry {
-  const claudeModels = cachedModels(() => listClaudeModels({ command: commands.claude }));
-  const latestClaude = createReleaseCheck({ url: RELEASES.claude });
-  const latestCodex = createReleaseCheck({ url: RELEASES.codex });
-  const pool = createAppServerPool({ command: commands.codex });
-  const codexModels = cachedModels(() => listCodexModels(pool).catch(() => []));
-
-  const status = async (): Promise<AgentStatuses> => {
-    const [claude, codex] = await Promise.all([
-      detectClaude(undefined, commands.claude, claudeModels, latestClaude).catch(unknown),
-      detectCodex({
-        pool,
-        command: commands.codex,
-        listModels: codexModels,
-        latest: latestCodex,
-      }).catch(unknown),
-    ]);
-    return { claude, codex };
-  };
+  const status = async (): Promise<AgentStatuses> =>
+    Object.fromEntries(
+      await Promise.all(agents.map(async (a) => [a.id, await a.status().catch(unknown)] as const)),
+    );
 
   return {
-    adapters: {
-      claude: createClaudeAdapter({ command: commands.claude, mcp }),
-      codex: createCodexAdapter({ pool, mcp }),
-    },
+    adapters: byId((a) => a.runTurn),
     status,
-    // An agent that isn't installed has no history; the other one still lists.
+    // An agent that isn't installed has no history; the others still list.
     history: {
       async sessions() {
-        const lists = await Promise.all([
-          listClaudeSessions().catch(() => []),
-          listCodexSessions(pool).catch(() => []),
-        ]);
+        const lists = await Promise.all(agents.map((a) => a.sessions?.().catch(() => []) ?? []));
         return lists.flat().sort((a, b) => b.updatedAt - a.updatedAt);
       },
       async summary() {
         const none = { sessions: 0, projects: 0 };
-        const [claude, codex] = await Promise.all([
-          claudeHistorySummary().catch(() => none),
-          codexHistorySummary(pool).catch(() => none),
-        ]);
         return {
-          agents: [
-            { agent: "claude", ...claude },
-            { agent: "codex", ...codex },
-          ],
+          agents: await Promise.all(
+            agents.map(async (a) => ({
+              agent: a.id,
+              ...((await a.summary?.().catch(() => none)) ?? none),
+            })),
+          ),
         };
       },
     },
+    skillDirs: byId((a) => a.skillsDir),
     warm() {
       void status();
     },
-    close: () => pool.close(),
+    close() {
+      for (const agent of agents) agent.close?.();
+    },
   };
 }

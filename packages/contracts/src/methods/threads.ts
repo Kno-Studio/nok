@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AgentId, ModelId, Resume } from "../agent.ts";
+import { AgentId, DEFAULT_AGENT, ModelId, Resume } from "../agent.ts";
 import { Images } from "../attachments.ts";
 import { Commit, RepoChanges, ThreadMode } from "../changes.ts";
 import { Ok, Prompt, Seq, SpaceId, ThreadId } from "../common.ts";
@@ -23,7 +23,7 @@ export const threadMethods = {
         spaceId: SpaceId,
         ...Message,
         mode: ThreadMode.default("local"),
-        agent: AgentId.default("claude"),
+        agent: AgentId.default(DEFAULT_AGENT),
         model: ModelId.default("default"),
         resume: Resume.optional(),
         permission: PermissionMode.default("supervised"),

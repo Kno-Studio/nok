@@ -48,6 +48,18 @@ function setup() {
 }
 
 describe("switching agents mid-thread", () => {
+  it("refuses an agent this daemon doesn't have, and leaves the thread as it was", async () => {
+    const { threads, published, idle } = setup();
+    expect(() => threads.start("Hi", "sp_1", "local", "default", undefined, "nobody")).toThrow(
+      /nobody isn't available/,
+    );
+    const threadId = threads.start("Retitle the README", "sp_1");
+    await idle();
+    published.length = 0;
+    expect(() => threads.setModel(threadId, "default", "nobody")).toThrow(/isn't available/);
+    expect(published).toEqual([]);
+  });
+
   it("starts a new Codex session on the next turn, seeded with a handoff", async () => {
     const { threads, published, claude, codex, idle } = setup();
     const threadId = threads.start("Retitle the README", "sp_1");
