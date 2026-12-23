@@ -1,10 +1,11 @@
 import type { ThreadMode } from "@nok/contracts";
+import { Button } from "@nok/ui/components/button";
+import { toast } from "@nok/ui/components/sonner";
+import { Textarea } from "@nok/ui/components/textarea";
 import { GitBranch } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { ConfirmDialog, DISCARD_COPY } from "@/components/ConfirmDialog";
-import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
-import { Textarea } from "@/components/ui/textarea";
+import { getSession } from "@/state/session";
+import { confirmThen, DISCARD_COPY } from "@/state/ui";
 
 interface CommitBarProps {
   mode: ThreadMode;
@@ -12,24 +13,14 @@ interface CommitBarProps {
   committable: number;
   busy: boolean;
   defaultMessage: string;
-  onCommit: (message: string) => Promise<unknown>;
-  onDiscard: () => void;
 }
 
-export function CommitBar({
-  mode,
-  branch,
-  committable,
-  busy,
-  defaultMessage,
-  onCommit,
-  onDiscard,
-}: CommitBarProps) {
+export function CommitBar({ mode, branch, committable, busy, defaultMessage }: CommitBarProps) {
+  const session = getSession();
   const [writing, setWriting] = useState(false);
   const [message, setMessage] = useState(defaultMessage);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -40,10 +31,11 @@ export function CommitBar({
     if (!message.trim() || saving) return;
     setSaving(true);
     setError(null);
-    onCommit(message.trim()).then(
-      () => {
+    session.commit(message.trim()).then(
+      (commits) => {
         setWriting(false);
         setSaving(false);
+        toast(`Committed ${commits.map((c) => c.sha).join(", ")}`);
       },
       (err: Error) => {
         setError(err.message);
@@ -56,7 +48,7 @@ export function CommitBar({
   return (
     <div className="flex flex-col gap-2 px-3 pt-2 pb-3">
       {writing && (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Textarea
             ref={field}
             aria-label="Commit message"
@@ -71,16 +63,20 @@ export function CommitBar({
               }
             }}
           />
-          {error && <p className="text-note text-danger">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
         </div>
       )}
       <div className="flex items-center gap-2">
-        <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-xs text-fg-muted">
-          <GitBranch className="size-3.25 shrink-0" strokeWidth={1.75} />
+        <span className="inline-flex min-w-0 flex-1 items-center gap-1 text-xs text-fg-3">
+          <GitBranch className="size-3.5 shrink-0" strokeWidth={1.75} />
           <span className="truncate font-mono">{branch ?? "detached HEAD"}</span>
         </span>
         {mode === "worktree" && !writing && (
-          <Button variant="ghost" disabled={busy} onClick={() => setConfirming(true)}>
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => confirmThen(DISCARD_COPY, session.discard)}
+          >
             Discard
           </Button>
         )}
@@ -90,7 +86,7 @@ export function CommitBar({
               Cancel
             </Button>
             <Button disabled={!canCommit || !message.trim() || saving} onClick={submit}>
-              Commit <Kbd className="ml-0.5 bg-on-ink/15 text-on-ink">⌘↵</Kbd>
+              Commit <span className="font-mono font-normal opacity-60">⌘↵</span>
             </Button>
           </>
         ) : (
@@ -106,11 +102,6 @@ export function CommitBar({
           </Button>
         )}
       </div>
-      <ConfirmDialog
-        copy={confirming ? DISCARD_COPY : null}
-        onConfirm={onDiscard}
-        onClose={() => setConfirming(false)}
-      />
     </div>
   );
 }

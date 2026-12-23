@@ -1,0 +1,38 @@
+import type { BrowserCommand, BrowserResult } from "@nok/contracts";
+
+/** What the desktop app shows in one Browser tab. */
+export interface BrowserPage {
+  tab: string;
+  url: string;
+  title: string;
+  loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  /** Why the page didn't load. */
+  error: string | null;
+}
+
+/** Part of the window, in the page's own pixels. */
+export interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type BrowserMove = "back" | "forward" | "reload" | "stop";
+
+/** The desktop app's browser. A page is a native view that floats over the app's own. */
+export interface BrowserBridge {
+  /** Puts a tab's page over this area; null takes it off the screen and keeps it open. */
+  place(tab: string, area: Area | null): void;
+  open(tab: string, url: string): Promise<void>;
+  move(tab: string, move: BrowserMove): void;
+  close(tab: string): void;
+  /** A picture of the page as it is now, as a data URL. */
+  still(tab: string): Promise<string | null>;
+  /** Carries out what an agent asked for. */
+  run(tab: string, command: BrowserCommand): Promise<{ result: BrowserResult } | { error: string }>;
+  /** Called on every change of a page. Returns an unsubscribe. */
+  onPage(listener: (page: BrowserPage) => void): () => void;
+}

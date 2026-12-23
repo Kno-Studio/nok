@@ -11,3 +11,8 @@ export function rpcError(code: RpcErrorCode, message: string): RpcError {
 export function isRpcError(err: unknown): err is RpcError {
   return err instanceof Error && "code" in err && typeof err.code === "string";
 }
+
+/** Takes only `never`, so a method with no case above fails typecheck. */
+export function unhandled(req: never): never {
+  throw rpcError("bad_request", `Unknown method ${(req as { method: string }).method}.`);
+}

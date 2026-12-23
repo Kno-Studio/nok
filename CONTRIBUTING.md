@@ -15,8 +15,8 @@ Flow:
 
 1. Branch from an up-to-date `staging`: `git switch staging && git pull && git switch -c feat/web-markdown`.
 2. Commit in small steps using the message format below.
-3. Open a PR into `staging`. Typecheck, tests and lint must pass. Squash-merge, with the PR title as the commit message (so it follows the format too).
-4. Release: open a PR from `staging` into `main` and merge it with a merge commit (no squash), so `main` keeps the individual changes.
+3. Open a PR into `staging`. Typecheck, tests and lint must pass. Merge with a merge commit, never a squash, so every commit stays in the history. Keep each commit to one change, with a message in the format below.
+4. Release: open a PR from `staging` into `main` and merge it with a merge commit too.
 5. Delete work branches once merged. Never push directly to `main` or `staging`, and never force-push them.
 
 ## Commit messages
@@ -47,7 +47,7 @@ Flow:
 | `chore` | Maintenance that fits nowhere else |
 | `revert` | Reverting an earlier commit |
 
-**Scopes:** `daemon`, `web`, `contracts`, `adapter-claude`, `orchestrator`, `mcp`, `memory`, `design`, `deps`, `repo` (root config). Pick the narrowest one that fits. Leave the scope out only for changes that span the whole repo.
+**Scopes:** `daemon`, `web`, `desktop`, `contracts`, `client-runtime`, `ui`, `tokens`, `adapter-claude`, `adapter-codex`, `orchestrator`, `mcp`, `memory`, `design`, `deps`, `repo` (root config). Pick the narrowest one that fits. Leave the scope out only for changes that span the whole repo.
 
 **Summary line:** imperative mood ("add", not "added"), lowercase, no full stop, 72 characters at most.
 

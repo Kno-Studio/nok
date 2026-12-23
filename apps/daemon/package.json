@@ -1,23 +1,31 @@
 {
   "name": "@nok/daemon",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "nok": "./bin/nok.mjs"
+  },
   "scripts": {
-    "dev": "tsx watch src/main.ts",
+    "dev": "NOK_TOKEN=${NOK_TOKEN:-nok-dev} tsx watch src/main.ts",
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "record:claude": "tsx scripts/record-claude.ts",
     "record:approvals": "tsx scripts/record-approvals.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "record:codex": "tsx scripts/record-codex.ts",
+    "codex:types": "tsx scripts/generate-codex-types.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "@nok/contracts": "workspace:*",
     "@vscode/ripgrep": "1.18.0",
+    "@xterm/headless": "6.0.0",
     "better-sqlite3": "13.2.0",
     "drizzle-orm": "0.45.4",
+    "node-pty": "1.1.0",
+    "tar": "8.1.9",
     "ws": "8.23.3",
     "zod": "4.6.7"
   },
@@ -29,5 +37,9 @@
     "tsx": "4.23.16",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
+  },
+  "exports": {
+    "./start": "./src/start.ts",
+    "./log": "./src/log.ts"
   }
 }

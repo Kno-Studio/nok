@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { AgentId } from "./agent.ts";
+import { Images } from "./attachments.ts";
 
-export const Provider = z.enum(["claude"]);
+export const Provider = AgentId;
 export type Provider = z.infer<typeof Provider>;
 
 const SessionStarted = z.object({
@@ -20,6 +22,8 @@ const Message = z.object({
   messageId: z.string(),
   role: z.enum(["user", "assistant"]),
   text: z.string(),
+  /** Images the user sent with it. */
+  images: Images.optional(),
 });
 
 const ToolCall = z.object({
@@ -46,10 +50,18 @@ const ApprovalRequest = z.object({
   input: z.unknown(),
 });
 
+export const LineCount = z.object({
+  additions: z.number().int().nonnegative(),
+  deletions: z.number().int().nonnegative(),
+});
+export type LineCount = z.infer<typeof LineCount>;
+
 const FileEdit = z.object({
   type: z.literal("file_edit"),
   toolCallId: z.string(),
   path: z.string().min(1),
+  /** Only for a shell command's edits; an edit tool's own input shows its lines. */
+  counts: LineCount.nullable().optional(),
 });
 
 const Usage = z.object({
@@ -58,12 +70,19 @@ const Usage = z.object({
   outputTokens: z.number().int().nonnegative(),
 });
 
-const RateLimit = z.object({
-  type: z.literal("rate_limit"),
-  status: z.enum(["allowed", "warning", "limited"]),
+export const LimitWindow = z.object({
   window: z.string().nullable(),
   usedPercent: z.number().min(0).max(100).nullable(),
   resetsAt: z.number().nullable(),
+});
+export type LimitWindow = z.infer<typeof LimitWindow>;
+
+const RateLimit = z.object({
+  type: z.literal("rate_limit"),
+  status: z.enum(["allowed", "warning", "limited"]),
+  ...LimitWindow.shape,
+  /** Every window the agent reported, when it names more than the one above. */
+  windows: z.array(LimitWindow).optional(),
 });
 
 export const PlanStep = z.object({
@@ -86,6 +105,8 @@ const AgentError = z.object({
 const Done = z.object({
   type: z.literal("done"),
   reason: z.enum(["completed", "interrupted", "failed"]),
+  /** Where the agent's session stands after this turn, if a new one can branch off from there. */
+  checkpoint: z.string().optional(),
 });
 
 export const AgentEvent = z.discriminatedUnion("type", [

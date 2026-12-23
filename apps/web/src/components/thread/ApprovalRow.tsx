@@ -1,20 +1,30 @@
-import type { Approval, ApprovalDecision } from "@nok/contracts";
-import { cn } from "cn";
+import { type Approval, type ApprovalDecision, alwaysAllowRule, RULE_PREFIX } from "@nok/contracts";
+import { AskCard } from "@nok/ui/components/ask-card";
+import { Button } from "@nok/ui/components/button";
+import { CommandBlock } from "@nok/ui/components/command-block";
+import { DiffLines } from "@nok/ui/components/diff-lines";
+import { LineCounts } from "@nok/ui/components/line-counts";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
-import { describeAction, type RepoScope, repoOf } from "@/lib/tool-summary";
-import { toolIcons } from "./toolIcons";
+import { countLines } from "@/lib/line-diff";
+import { nokToolName } from "@/lib/nok-tools";
+import {
+  type ActionSummary,
+  describeAction,
+  editLines,
+  type RepoScope,
+  repoOf,
+} from "@/lib/tool-summary";
+import { Keys } from "@/shortcuts/Keys";
+import { toolIcons, toolTints } from "./toolIcons";
 
 interface ApprovalRowProps {
   approval: Approval;
   repos?: RepoScope;
-  onAnswer: (approvalId: string, decision: ApprovalDecision) => void;
+  onAnswer: (approvalId: string, decision: ApprovalDecision, always?: boolean) => void;
 }
 
 /**
- * The agent is paused until you answer. A solid ink bar, the action as code, Allow / Deny.
- * "Always" waits for V1: Claude's prompt tool can't save a rule.
+ * The agent is paused until you answer: the command or diff in full, then Allow or Deny.
  */
 export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
   const action = describeAction(approval.toolName, approval.input, repos);
@@ -22,12 +32,17 @@ export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
   const filePath = typeof input?.file_path === "string" ? input.file_path : "";
   // With one repo the name says nothing new; with several the path already starts with it.
   const repoName = repos?.length === 1 ? repoOf(filePath, repos)?.name : undefined;
-  const Icon = toolIcons[action.kind];
+  const cwd = typeof input?.cwd === "string" ? input.cwd : undefined;
   const [answered, setAnswered] = useState(false);
-  const answer = (decision: ApprovalDecision) => {
+  const answer = (decision: ApprovalDecision, always = false) => {
     setAnswered(true);
-    onAnswer(approval.id, decision);
+    onAnswer(approval.id, decision, always);
   };
+  const command =
+    approval.toolName === "Bash" && typeof input?.command === "string" ? input.command : null;
+  const typed = nokToolName(approval.toolName) === "nok_terminal_write";
+  const rule = command === null ? "" : alwaysAllowRule(command);
+  const family = rule.startsWith(RULE_PREFIX) ? rule.slice(RULE_PREFIX.length) : null;
   const answerRef = useRef(answer);
   answerRef.current = answer;
 
@@ -47,58 +62,57 @@ export function ApprovalRow({ approval, repos, onAnswer }: ApprovalRowProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [answered]);
 
+  const dir = action.target.slice(0, action.target.lastIndexOf("/"));
+  const lines = editLines(approval.toolName, approval.input);
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 border-l-2 border-ink p-0 pl-3.5">
-      <legend className="sr-only">Approval needed</legend>
-      <div className="flex min-h-7.5 flex-wrap items-center gap-2.5">
-        <Icon aria-hidden="true" className="size-3.5 shrink-0 text-ink" strokeWidth={1.75} />
-        <span className="text-sm text-fg-2">{action.verb}</span>
-        <code className="min-w-0 truncate font-mono text-note text-ink">{action.target}</code>
-        {repoName && <span className="text-xs text-fg-subtle">{repoName}</span>}
-        <span className="ml-auto inline-flex items-center gap-0.5">
-          <Button
-            size="xs"
-            disabled={answered}
-            aria-keyshortcuts="Meta+Enter"
-            onClick={() => answer("allow")}
-          >
-            Allow <Kbd className="border-0 bg-transparent px-0 text-on-ink/60">⌘↵</Kbd>
+    <AskCard
+      icon={toolIcons[action.kind]}
+      tint={toolTints[action.kind]}
+      title={typed ? "Type this in the terminal?" : titleOf(action)}
+      description={
+        action.description ?? repoName ?? (typed ? cwd : action.kind === "edit" ? dir : undefined)
+      }
+      aside={lines && approval.toolName !== "Write" && <LineCounts {...countLines(lines)} />}
+      options={
+        // Only a command can be remembered: it's saved as a rule in its repo.
+        command !== null && (
+          <Button variant="quiet" disabled={answered} onClick={() => answer("allow", true)}>
+            {family ? `Always allow “${family}” here` : "Always allow in this repo"}
           </Button>
+        )
+      }
+      actions={
+        <>
           <Button
-            size="xs"
-            variant="ghost"
+            variant="soft"
             disabled={answered}
             aria-keyshortcuts="Meta+Backspace"
             onClick={() => answer("deny")}
           >
-            Deny <Kbd className="border-0 bg-transparent px-0 text-fg-subtle">⌘⌫</Kbd>
+            Deny <Keys id="deny" className="h-4 min-w-0 bg-transparent px-0" />
           </Button>
-        </span>
-      </div>
-      {action.preview && (
-        <pre className="max-h-60 overflow-auto rounded-control bg-panel py-2 font-mono text-xs leading-relaxed">
-          {action.preview.map(([sign, line], i) => (
-            <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: preview lines are positional.
-              key={i}
-              className={cn(
-                "px-3 whitespace-pre-wrap",
-                sign === "+" && "bg-add-bg text-(--nok-add-fg-strong)",
-                sign === "-" && "bg-del-bg text-(--nok-del-fg-strong)",
-                sign === " " && "text-fg-muted",
-              )}
-            >
-              <span aria-hidden="true" className="mr-2 inline-block w-2 select-none text-fg-subtle">
-                {sign === " " ? "" : sign === "-" ? "−" : "+"}
-              </span>
-              <span className="sr-only">
-                {sign === "+" ? "added: " : sign === "-" ? "removed: " : ""}
-              </span>
-              {line}
-            </div>
-          ))}
-        </pre>
+          <Button
+            disabled={answered}
+            aria-keyshortcuts="Meta+Enter"
+            onClick={() => answer("allow")}
+          >
+            Allow <Keys id="allow" className="h-4 min-w-0 bg-transparent px-0 text-on-ink/70" />
+          </Button>
+        </>
+      }
+    >
+      {command !== null || typed ? (
+        <CommandBlock command={action.target} />
+      ) : (
+        action.preview && <DiffLines lines={action.preview} />
       )}
-    </fieldset>
+    </AskCard>
   );
+}
+
+function titleOf({ kind, verb, target }: ActionSummary) {
+  if (kind === "read" && target === "the terminal") return "Let the agent read your terminals?";
+  if (kind === "run") return "Run this command?";
+  if (kind === "edit") return `${verb} ${target.slice(target.lastIndexOf("/") + 1)}?`;
+  return `${verb} ${target}?`;
 }

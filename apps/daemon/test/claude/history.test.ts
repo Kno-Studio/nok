@@ -47,8 +47,20 @@ describe("Claude Code history", () => {
     );
 
     expect(await listClaudeSessions({ projectsDir: dir })).toEqual([
-      { id: "s-new", cwd: "/dev/shop-web/app", title: "Checkout polish", updatedAt: 2_000_000 },
-      { id: "s-old", cwd: "/dev/shop-api", title: "Fix the login bug", updatedAt: 1_000_000 },
+      {
+        agent: "claude",
+        id: "s-new",
+        cwd: "/dev/shop-web/app",
+        title: "Checkout polish",
+        updatedAt: 2_000_000,
+      },
+      {
+        agent: "claude",
+        id: "s-old",
+        cwd: "/dev/shop-api",
+        title: "Fix the login bug",
+        updatedAt: 1_000_000,
+      },
     ]);
     expect(await claudeHistorySummary({ projectsDir: dir })).toEqual({ sessions: 3, projects: 3 });
   });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cachedModels, listClaudeModels, MODELS_ARGS } from "../../src/adapters/claude/models.ts";
+import { listClaudeModels, MODELS_ARGS } from "../../src/adapters/claude/models.ts";
+import { cachedModels } from "../../src/agents/models.ts";
 import { fakeSpawn } from "../helpers/fake-process.ts";
 
 const reply = (models: unknown[]) =>
@@ -61,9 +62,24 @@ describe("cachedModels", () => {
     const answers = [[], [{ id: "sonnet", label: "Sonnet", description: null, more: false }]];
     let asked = 0;
     const get = cachedModels(async () => answers[asked++] ?? []);
-    expect(await get()).toEqual([]);
-    expect(await get()).toHaveLength(1);
-    expect(await get()).toHaveLength(1);
+    expect(await get("1.0.0")).toEqual([]);
+    expect(await get("1.0.0")).toHaveLength(1);
+    expect(await get("1.0.0")).toHaveLength(1);
     expect(asked).toBe(2);
+  });
+
+  it("asks again when the CLI is updated or the list is old, and keeps it if that fails", async () => {
+    const model = (id: string) => [{ id, label: id, description: null, more: false }];
+    const answers = [model("a"), model("b"), [], model("c")];
+    let time = 0;
+    const get = cachedModels(async () => answers.shift() ?? [], {
+      maxAgeMs: 100,
+      now: () => time,
+    });
+    expect(await get("1.0.0")).toEqual(model("a"));
+    expect(await get("1.1.0")).toEqual(model("b"));
+    time = 100;
+    expect(await get("1.1.0")).toEqual(model("b"));
+    expect(await get("1.1.0")).toEqual(model("c"));
   });
 });

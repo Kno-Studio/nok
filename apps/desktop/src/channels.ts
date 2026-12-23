@@ -1,0 +1,18 @@
+export const CHANNELS = {
+  info: "nok:info",
+  reveal: "nok:reveal",
+  pickFolder: "nok:pick-folder",
+  notify: "nok:notify",
+  openExternal: "nok:open-external",
+  openThread: "nok:open-thread",
+  shortcut: "nok:shortcut",
+  fullScreen: "nok:full-screen",
+  fingers: "nok:fingers",
+  browserPlace: "nok:browser-place",
+  browserOpen: "nok:browser-open",
+  browserMove: "nok:browser-move",
+  browserClose: "nok:browser-close",
+  browserStill: "nok:browser-still",
+  browserRun: "nok:browser-run",
+  browserPage: "nok:browser-page",
+} as const;

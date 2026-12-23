@@ -1,8 +1,19 @@
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
+export const profiles = sqliteTable("profiles", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  gitName: text("git_name"),
+  gitEmail: text("git_email"),
+  agent: text("agent").notNull().default("claude"),
+  createdAt: integer("created_at").notNull(),
+});
+
+/** No foreign key: SQLite can't add one to an existing table with a default. */
 export const spaces = sqliteTable("spaces", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
+  profileId: text("profile_id").notNull().default("pr_personal"),
   createdAt: integer("created_at").notNull(),
   removedAt: integer("removed_at"),
 });
@@ -18,6 +29,12 @@ export const spaceRepos = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.spaceId, t.path] })],
 );
+
+/** Repos the user trusts with Full access, by path. */
+export const trustedRepos = sqliteTable("trusted_repos", {
+  path: text("path").primaryKey(),
+  trustedAt: integer("trusted_at").notNull(),
+});
 
 export const threads = sqliteTable("threads", {
   id: text("id").primaryKey(),

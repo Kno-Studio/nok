@@ -2,7 +2,7 @@ import { spawn as nodeSpawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import type { AgentModel } from "@nok/contracts";
 import { z } from "zod";
-import { createLineSplitter } from "./ndjson.ts";
+import { createLineSplitter } from "../../lib/ndjson.ts";
 import type { SpawnClaude } from "./run-turn.ts";
 
 export const DEFAULT_ONLY: AgentModel[] = [
@@ -106,17 +106,4 @@ export function listClaudeModels({
     child.stdin.on("error", () => {});
     child.stdin.write(INITIALIZE);
   });
-}
-
-export function cachedModels(list: () => Promise<AgentModel[]>): () => Promise<AgentModel[]> {
-  let kept: Promise<AgentModel[]> | undefined;
-  return () => {
-    if (!kept) {
-      kept = list().then((models) => {
-        if (models.length === 0) kept = undefined;
-        return models;
-      });
-    }
-    return kept;
-  };
 }

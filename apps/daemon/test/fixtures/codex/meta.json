@@ -1,0 +1,6 @@
+{
+  "cliVersion": "codex-cli 0.179.0",
+  "recordedAt": "2026-12-21",
+  "detect": "recorded with scripts/record-codex.ts",
+  "turns": "written by hand from the generated protocol types, so no paid turn ran; re-record with `record:codex --turns` at the V1 exit test"
+}

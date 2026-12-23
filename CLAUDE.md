@@ -1,46 +1,35 @@
 # Nok
 
-Nok is a local-first desktop coding agent that runs on the user's own Claude Code and Codex subscriptions. It adds multi-repo context, layered memory and skills, and a phone app for remote sessions. Nok has no model loop of its own: it drives the official agent CLIs and feeds them context through MCP.
+Nok is a local-first desktop coding agent that runs on the user's own Claude Code, Codex and Antigravity subscriptions, with multi-repo spaces, profiles and layered memory. It has no model loop of its own: it drives the official agent CLIs and feeds them context through MCP.
 
-Read `docs/architecture.md` before any structural change. It is the source of truth for decisions, scope and phases.
-
-## Current phase: V0 (thin slice)
-Build only this:
-- pnpm + Turborepo monorepo: `apps/daemon`, `apps/web`, `packages/contracts`
-- Daemon: Node WebSocket server, Claude Code adapter (`claude -p --output-format stream-json`)
-- Web UI: thread view, streaming transcript, tool-call cards, Allow/Deny approval bar
-- Git worktree per thread, diff view, commit
-- Workspace = list of repo paths, passed with `--add-dir`
-- `~/.nok/memory/GLOBAL.md` added via `--append-system-prompt`
-- Tiny Nok MCP server: `nok_search` (ripgrep), `nok_repo_map` (file tree)
-
-Not in V0: Electron, Codex, profiles, mobile, design system, cloud. Don't add them.
-
-## Stack
-- TypeScript strict everywhere, Node 22+
-- zod for all contracts (`packages/contracts`); clients and daemon share them
-- React + Vite + shadcn/ui + Tailwind v4 for the web UI
-- SQLite (better-sqlite3) + Drizzle for storage
-- Vitest for tests; a fake provider adapter replays recorded event streams, so tests never call real agents
+V0 and V1 are built. Don't start later phases (memory editor, phone app, relay, cloud, signing, auto-update, ACP agents) unless asked. `docs/architecture.md` has the decisions and phases; `docs/design/README.md` has the UI rules. Where a doc and the code disagree, trust the code and fix the doc.
 
 ## Commands
-- `pnpm install`
-- `pnpm dev`: daemon + web
-- `pnpm test`
-- `pnpm typecheck`
-- `pnpm lint`
+- `pnpm install`: Node 22+
+- `pnpm dev`: everything: the daemon, the web app on http://localhost:5173 and the desktop app, sharing one daemon and your real data in `~/.nok`
+- `pnpm dev:try`: the same on http://localhost:5191 with its own data in `~/.nok-try`; use it for testing, and delete that folder to start over
+- `pnpm typecheck`, `pnpm test`, `pnpm lint` (`pnpm format` fixes formatting)
+- `pnpm nok export <file>` / `pnpm nok import <file>`: back up and restore `~/.nok`
+
+Never run two daemons on the same data folder: they don't see each other's threads and can clash when saving.
+
+## Layout
+- `apps/daemon` (Node: adapters, orchestrator, SQLite with Drizzle), `apps/web` (React, Vite), `apps/desktop` (Electron)
+- `packages/contracts` (zod schemas shared by clients and daemon), `client-runtime` (connection and state), `ui`, `tokens`
 
 ## Rules
 - Apps depend on packages, never the other way round.
 - Provider-specific logic stays inside its adapter; the orchestrator sees only normalised events.
 - Never read, store or log provider credentials. Only spawn the official CLIs.
-- User data lives in `~/.nok/`; repo-level config in `<repo>/.nok/`.
-- Keep files small and focused. Prefer plain functions over classes.
+- User data lives in `~/.nok/` (`NOK_HOME` moves it); repo-level config in `<repo>/.nok/`.
+- TypeScript strict. Small, focused files; plain functions over classes; comments only for a non-obvious why.
+- The app never styles ad hoc: a new look is a token in `packages/tokens` or a component in `packages/ui`. Primitives come from the shadcn CLI (run in `packages/ui`), then get restyled with tokens.
+- Tests never call real agents: a fake adapter replays recorded event streams.
 - Before a large change, propose a plan and wait for approval.
-- After changes: run typecheck and tests, then summarise what changed.
+- After changes: run typecheck, lint and tests, then summarise what changed.
 
 ## Git
 Full conventions in `CONTRIBUTING.md`.
-- Branch from `staging` as `feat/<scope>-<topic>`, `fix/…`, `chore/…` etc. PRs go into `staging`; `staging` merges into `main` for releases. `hotfix/*` branches from `main` and merges into both.
+- Branch from `staging` as `feat/<scope>-<topic>`, `fix/…`, `chore/…`. PRs go into `staging`, merged with a merge commit, never a squash. `staging` merges into `main` for releases.
 - Never commit or push directly to `main` or `staging`; never force-push them.
-- Commit messages: `type(scope): summary`. Types: feat, fix, refactor, perf, test, docs, style, build, ci, chore, revert. Scopes: daemon, web, contracts, adapter-claude, orchestrator, mcp, memory, design, deps, repo.
+- Commit messages: `type(scope): summary`, 72 characters at most.

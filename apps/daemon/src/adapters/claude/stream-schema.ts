@@ -41,6 +41,7 @@ const OtherBlock = z.looseObject({ type: z.string() });
 
 export const AssistantMessage = z.looseObject({
   type: z.literal("assistant"),
+  uuid: z.string().optional(),
   parent_tool_use_id: ParentToolUseId,
   message: z.looseObject({
     id: z.string(),
@@ -93,8 +94,59 @@ export const RateLimitMessage = z.looseObject({
     resetsAt: z.number().optional(),
     rateLimitType: z.string().optional(),
     utilization: z.number().optional(),
+    // Where newer versions put it, by window type.
+    unifiedWindows: z
+      .record(
+        z.string(),
+        z.looseObject({ utilization: z.number().optional(), resetsAt: z.number().optional() }),
+      )
+      .optional(),
   }),
 });
+
+/** Sent whenever the set of running background tasks changes. */
+export const BackgroundTasks = z.looseObject({
+  type: z.literal("system"),
+  subtype: z.literal("background_tasks_changed"),
+  tasks: z.array(z.looseObject({ task_id: z.string(), task_type: z.string().optional() })),
+});
+
+/** The result of a turn Claude started by itself, to report on a background task. */
+export const TaskReport = z.looseObject({
+  type: z.literal("result"),
+  origin: z.looseObject({ kind: z.literal("task-notification") }),
+});
+
+export const ControlResponse = z.looseObject({
+  type: z.literal("control_response"),
+  response: z.looseObject({ subtype: z.string(), request_id: z.string() }),
+});
+
+export const TaskNotification = z.looseObject({
+  type: z.literal("system"),
+  subtype: z.literal("task_notification"),
+  task_id: z.string(),
+  status: z.string().optional(),
+  summary: z.string().optional(),
+});
+
+/** A sub-agent starting work. Background commands send this too, with another task type. */
+export const AgentTaskStarted = z.looseObject({
+  type: z.literal("system"),
+  subtype: z.literal("task_started"),
+  task_type: z.literal("local_agent"),
+  task_id: z.string(),
+  tool_use_id: z.string(),
+  description: z.string().optional(),
+  prompt: z.string().optional(),
+});
+
+/** A message from inside a sub-agent. */
+export const NestedMessage = z.looseObject({ parent_tool_use_id: z.string() });
+
+/** How a sub-agent may give its report: through this tool, not as a reply. */
+export const HANDBACK_TOOL = "SubagentHandback";
+export const HandbackInput = z.looseObject({ message: z.string().trim().min(1) });
 
 export const TodoWriteInput = z.looseObject({
   todos: z.array(
@@ -105,6 +157,8 @@ export const TodoWriteInput = z.looseObject({
   ),
 });
 
+export type AgentTaskStarted = z.infer<typeof AgentTaskStarted>;
+export type TaskNotification = z.infer<typeof TaskNotification>;
 export type AssistantMessage = z.infer<typeof AssistantMessage>;
 export type UserMessage = z.infer<typeof UserMessage>;
 export type ResultMessage = z.infer<typeof ResultMessage>;

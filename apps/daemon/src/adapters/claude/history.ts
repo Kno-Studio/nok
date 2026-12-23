@@ -64,7 +64,13 @@ async function readSession(file: string, updatedAt: number): Promise<AgentSessio
       if (cwd && prompt && title) break;
     }
     if (!cwd || !(title ?? prompt)) return undefined;
-    return { id: basename(file, ".jsonl"), cwd, title: (title ?? prompt) as string, updatedAt };
+    return {
+      agent: "claude",
+      id: basename(file, ".jsonl"),
+      cwd,
+      title: (title ?? prompt) as string,
+      updatedAt,
+    };
   } finally {
     await handle.close();
   }

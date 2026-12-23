@@ -1,0 +1,193 @@
+import { randomUUID } from "node:crypto";
+import { basename } from "node:path";
+import type { AgentId, TerminalInfo, TerminalPush } from "@nok/contracts";
+import type { BackgroundJob, JobHandle } from "../adapters/types.ts";
+import { rpcError } from "../rpc-error.ts";
+import { createRing } from "./ring.ts";
+import { readScreen } from "./screen.ts";
+
+/** The slice of node-pty Nok uses, so tests can swap in a fake. */
+export interface Pty {
+  onData: (listener: (data: string) => void) => unknown;
+  onExit: (listener: (e: { exitCode: number }) => void) => unknown;
+  write: (data: string) => void;
+  resize: (cols: number, rows: number) => void;
+  kill: () => void;
+}
+
+export type SpawnPty = (
+  shell: string,
+  args: string[],
+  options: { cwd: string; cols: number; rows: number; env: Record<string, string> },
+) => Pty;
+
+export interface TerminalOptions {
+  spawn: SpawnPty;
+  broadcast: (msg: TerminalPush) => void;
+  shell?: string;
+  env?: NodeJS.ProcessEnv;
+  bufferSize?: number;
+}
+
+export interface OpenTerminal {
+  spaceId: string;
+  threadId: string | null;
+  cwd: string;
+  cols: number;
+  rows: number;
+  /** Tells every client, when it wasn't one of them that asked for the shell. */
+  announce?: boolean;
+}
+
+export interface OpenJob extends BackgroundJob {
+  spaceId: string;
+  threadId: string;
+  agent: AgentId;
+}
+
+interface Entry {
+  info: TerminalInfo;
+  ring: ReturnType<typeof createRing>;
+  size: { cols: number; rows: number };
+  lastOutput: number;
+  /** Absent for a background job, which the agent runs. */
+  pty?: Pty;
+  stop?: () => void;
+}
+
+const BUFFER = 256 * 1024;
+/** A job writes to a pipe, so its lines only need room. */
+const JOB_SIZE = { cols: 400, rows: 30 };
+
+function cleanEnv(env: NodeJS.ProcessEnv): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(env)) if (v !== undefined) out[k] = v;
+  out.TERM = "xterm-256color";
+  out.COLORTERM = "truecolor";
+  return out;
+}
+
+export function createTerminals({
+  spawn,
+  broadcast,
+  shell = process.env.SHELL || "/bin/zsh",
+  env = process.env,
+  bufferSize = BUFFER,
+}: TerminalOptions) {
+  const terminals = new Map<string, Entry>();
+
+  const find = (terminalId: string) => {
+    const t = terminals.get(terminalId);
+    if (!t) throw rpcError("not_found", "That terminal is closed.");
+    return t;
+  };
+
+  function track(entry: Entry): JobHandle {
+    const { info, ring } = entry;
+    const { terminalId } = info;
+    terminals.set(terminalId, entry);
+    return {
+      output(data) {
+        ring.push(data);
+        entry.lastOutput = Date.now();
+        if (terminals.has(terminalId)) broadcast({ kind: "terminal_output", terminalId, data });
+      },
+      exit(exitCode) {
+        if (info.exited) return;
+        info.exited = true;
+        info.exitCode = exitCode;
+        if (terminals.has(terminalId)) broadcast({ kind: "terminal_exit", terminalId, exitCode });
+      },
+    };
+  }
+
+  return {
+    open({ spaceId, threadId, cwd, cols, rows, announce }: OpenTerminal): TerminalInfo {
+      const terminalId = randomUUID();
+      const pty = spawn(shell, ["-l"], { cwd, cols, rows, env: cleanEnv(env) });
+      const info: TerminalInfo = {
+        terminalId,
+        spaceId,
+        threadId,
+        title: basename(cwd),
+        cwd,
+        exitCode: null,
+        exited: false,
+        job: null,
+      };
+      const handle = track({
+        info,
+        pty,
+        ring: createRing(bufferSize),
+        size: { cols, rows },
+        lastOutput: Date.now(),
+      });
+      pty.onData(handle.output);
+      pty.onExit(({ exitCode }) => handle.exit(exitCode));
+      if (announce) broadcast({ kind: "terminal_opened", terminalId, terminal: { ...info } });
+      return { ...info };
+    },
+    openJob({ spaceId, threadId, agent, command, cwd, stop }: OpenJob): JobHandle {
+      const terminalId = randomUUID();
+      const info: TerminalInfo = {
+        terminalId,
+        spaceId,
+        threadId,
+        title: command,
+        cwd,
+        exitCode: null,
+        exited: false,
+        job: { agent, canStop: stop !== undefined },
+      };
+      const handle = track({
+        info,
+        stop,
+        ring: createRing(bufferSize),
+        size: JOB_SIZE,
+        lastOutput: Date.now(),
+      });
+      broadcast({ kind: "terminal_opened", terminalId, terminal: { ...info } });
+      return handle;
+    },
+    list: (): TerminalInfo[] => [...terminals.values()].map((t) => ({ ...t.info })),
+    attach: (terminalId: string) => find(terminalId).ring.text(),
+    /** What it shows, as plain text. */
+    screen(terminalId: string, lines: number): Promise<string> {
+      const { ring, size, info } = find(terminalId);
+      return readScreen({ data: ring.text(), ...size, piped: info.job !== null }, lines);
+    },
+    /** How long since it last printed something, in milliseconds. */
+    quietFor: (terminalId: string) => Date.now() - find(terminalId).lastOutput,
+    input(terminalId: string, data: string) {
+      const t = find(terminalId);
+      if (!t.info.exited) t.pty?.write(data);
+    },
+    resize(terminalId: string, cols: number, rows: number) {
+      const t = find(terminalId);
+      if (t.info.exited) return;
+      t.size = { cols, rows };
+      t.pty?.resize(cols, rows);
+    },
+    stop(terminalId: string) {
+      const { info, stop } = find(terminalId);
+      if (!stop) throw rpcError("bad_request", "This one can't be stopped from here.");
+      if (!info.exited) stop();
+    },
+    /** Ends what runs in it too, so nothing goes on out of sight. */
+    close(terminalId: string) {
+      const { info, pty, stop } = find(terminalId);
+      terminals.delete(terminalId);
+      if (info.exited) return;
+      if (pty) pty.kill();
+      else stop?.();
+    },
+    closeThread(threadId: string) {
+      for (const [id, { info }] of terminals) if (info.threadId === threadId) this.close(id);
+    },
+    closeAll() {
+      for (const id of [...terminals.keys()]) this.close(id);
+    },
+  };
+}
+
+export type Terminals = ReturnType<typeof createTerminals>;

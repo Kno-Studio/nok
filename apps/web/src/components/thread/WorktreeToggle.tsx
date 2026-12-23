@@ -1,6 +1,6 @@
+import { Toggle } from "@nok/ui/components/toggle";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@nok/ui/components/tooltip";
 import { GitBranch } from "lucide-react";
-import { Toggle } from "@/components/ui/toggle";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const HINT_ON = "Works in a separate checkout on a new nok/ branch";
 const HINT_OFF = "Off: edits your checkout, on its current branch";
@@ -14,11 +14,8 @@ export function WorktreeToggle({ on, onChange }: WorktreeToggleProps) {
   if (!onChange) {
     if (!on) return null;
     return (
-      <span
-        title={HINT_ON}
-        className="inline-flex h-7 items-center gap-1.5 text-note text-fg-muted"
-      >
-        <GitBranch className="size-3.25" strokeWidth={1.75} />
+      <span title={HINT_ON} className="inline-flex h-row items-center gap-1 px-1 text-sm text-fg-3">
+        <GitBranch className="size-3.5" strokeWidth={1.75} />
         Worktree
       </span>
     );

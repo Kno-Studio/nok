@@ -50,16 +50,30 @@ const WINDOWS: Record<string, string> = {
   seven_day_sonnet: "weekly Sonnet",
 };
 
+const windowName = (type: string) => WINDOWS[type] ?? type;
+const percent = (used: number | undefined) =>
+  used === undefined ? null : Math.min(100, Math.max(0, used * 100));
+
 function rateLimit(info: RateLimitLine["rate_limit_info"]): AgentEvent {
   const status =
     info.status === "rejected" ? "limited" : info.status === "allowed" ? "allowed" : "warning";
+  const used = info.utilization ?? info.unifiedWindows?.[info.rateLimitType ?? ""]?.utilization;
   return {
     type: "rate_limit",
     status,
-    window: info.rateLimitType ? (WINDOWS[info.rateLimitType] ?? info.rateLimitType) : null,
-    usedPercent:
-      info.utilization === undefined ? null : Math.min(100, Math.max(0, info.utilization * 100)),
+    window: info.rateLimitType ? windowName(info.rateLimitType) : null,
+    usedPercent: percent(used),
     resetsAt: info.resetsAt ? info.resetsAt * 1000 : null,
+    ...(info.unifiedWindows && {
+      windows: Object.entries(info.unifiedWindows).map(([type, w]) => {
+        const resetsAt = w.resetsAt ?? (type === info.rateLimitType ? info.resetsAt : undefined);
+        return {
+          window: windowName(type),
+          usedPercent: percent(w.utilization),
+          resetsAt: resetsAt ? resetsAt * 1000 : null,
+        };
+      }),
+    }),
   };
 }
 
@@ -76,10 +90,12 @@ export function createClaudeNormalizer() {
   const editing = new Map<string, string>();
   const finalText = new Map<string, string>();
   const planCalls = new Set<string>();
+  let lastReply: string | undefined;
 
   function fromAssistant(msg: AssistantMessage): AgentEvent[] {
     const events: AgentEvent[] = [];
     const parentToolUseId = msg.parent_tool_use_id ?? null;
+    if (parentToolUseId === null) lastReply = msg.uuid;
     for (const block of msg.message.content) {
       if (block.type === "tool_use" && "id" in block && block.name === "TodoWrite") {
         const todos = TodoWriteInput.safeParse(block.input);
@@ -157,9 +173,11 @@ export function createClaudeNormalizer() {
     if (msg.is_error && !interrupted) {
       events.push({ type: "error", message: msg.result ?? `Claude stopped: ${msg.subtype}.` });
     }
+    const reason = interrupted ? "interrupted" : msg.is_error ? "failed" : "completed";
     events.push({
       type: "done",
-      reason: interrupted ? "interrupted" : msg.is_error ? "failed" : "completed",
+      reason,
+      ...(reason === "completed" && lastReply && { checkpoint: lastReply }),
     });
     return events;
   }
@@ -172,7 +190,10 @@ export function createClaudeNormalizer() {
       stats.invalid += 1;
       return [];
     }
+    return pushMessage(data);
+  }
 
+  function pushMessage(data: unknown): AgentEvent[] {
     const init = InitMessage.safeParse(data);
     if (init.success) {
       return [{ type: "session_started", provider: "claude", sessionId: init.data.session_id }];
@@ -206,5 +227,5 @@ export function createClaudeNormalizer() {
     return [];
   }
 
-  return { push, stats };
+  return { push, pushMessage, stats };
 }

@@ -1,6 +1,6 @@
 # V0 finish plan
 
-Status on 2026-12-20, after PR #2 (approvals and the Nok MCP server).
+> **Finished; kept as a record.** V0 is released as `v0.1.0`. Don't take rules or commands from this file.
 
 V0 exit test (from `docs/architecture.md`): **fix a real bug across two repos from Nok.**
 V0 gate: provider terms checked before going further.

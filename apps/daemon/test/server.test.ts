@@ -7,16 +7,27 @@ import { createHandler } from "../src/handlers.ts";
 import { createHub } from "../src/hub.ts";
 import { createPushLog } from "../src/orchestrator/push-log.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
+import { createProfileStore } from "../src/profiles/store.ts";
+import { createTerminals } from "../src/pty/terminals.ts";
 import { type DaemonServer, startServer } from "../src/server.ts";
 import { createSpaceStore } from "../src/spaces/store.ts";
+import { fakeSpawner } from "./helpers/fake-pty.ts";
 
+const TOKEN = "test-token";
 let server: DaemonServer;
 
 beforeEach(async () => {
   const hub = createHub();
   const log = createPushLog();
-  const repo = (path: string) => ({ path, name: path.split("/").pop() ?? path, branch: "main" });
-  const spaces = createSpaceStore(openDb(":memory:"), {
+  const repo = (path: string) => ({
+    path,
+    name: path.split("/").pop() ?? path,
+    branch: "main",
+    git: true,
+  });
+  const db = openDb(":memory:");
+  const profiles = createProfileStore(db, { home: "/home/nok" });
+  const spaces = createSpaceStore(db, {
     inspect: async (path) => repo(path),
     describe: async (path) => repo(path),
   });
@@ -31,28 +42,37 @@ beforeEach(async () => {
   const handle = createHandler({
     threads,
     spaces,
+    profiles,
     log,
-    agentStatus: async () => ({
-      installed: true,
-      version: "1.0.0",
-      signedIn: true,
-      message: null,
-      models: [],
-      plan: null,
-    }),
+    terminals: createTerminals({ spawn: fakeSpawner().spawn, broadcast: hub.broadcast }),
+    agentStatus: async () => {
+      const ready = {
+        installed: true,
+        version: "1.0.0",
+        signedIn: true,
+        message: null,
+        fix: null,
+        update: null,
+        models: [],
+        plan: null,
+        reportsLimits: true,
+      };
+      return { claude: ready, codex: ready };
+    },
     suggestRepos: async () => [repo("/dev/suggested")],
     broadcast: hub.broadcast,
   });
-  server = await startServer({ port: 0, handle, hub });
+  server = await startServer({ port: 0, handle, hub, token: TOKEN, origins: ["nok://app"] });
 });
 
 afterEach(async () => {
   await server.close();
 });
 
-function connect(origin?: string): Promise<WebSocket> {
+function connect(origin?: string, token = TOKEN): Promise<WebSocket> {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${server.port}`, origin ? { origin } : {});
+    const url = `ws://127.0.0.1:${server.port}/?token=${token}`;
+    const ws = new WebSocket(url, origin ? { origin } : {});
     ws.once("open", () => resolve(ws));
     ws.once("error", reject);
   });
@@ -75,7 +95,7 @@ describe("daemon server", () => {
     expect(reply).toMatchObject({
       kind: "result",
       id: "1",
-      result: { protocolVersion: 5 },
+      result: { protocolVersion: 8 },
     });
     ws.close();
   });
@@ -130,6 +150,14 @@ describe("daemon server", () => {
     ws.close();
   });
 
+  it("routes terminal.stop", async () => {
+    const ws = await connect();
+    const params = { terminalId: "gone" };
+    const reply = await request(ws, JSON.stringify({ id: "8", method: "terminal.stop", params }));
+    expect(reply).toMatchObject({ kind: "error", id: "8", error: { code: "not_found" } });
+    ws.close();
+  });
+
   it("answers not_found for an unknown thread", async () => {
     const ws = await connect();
     const reply = await request(
@@ -143,6 +171,16 @@ describe("daemon server", () => {
   it("accepts a local page origin", async () => {
     const ws = await connect("http://localhost:5173");
     ws.close();
+  });
+
+  it("accepts an allowed app origin", async () => {
+    const ws = await connect("nok://app");
+    ws.close();
+  });
+
+  it("refuses a socket without the token", async () => {
+    await expect(connect(undefined, "")).rejects.toThrow();
+    await expect(connect(undefined, "wrong-token")).rejects.toThrow();
   });
 
   it("refuses a remote page origin", async () => {

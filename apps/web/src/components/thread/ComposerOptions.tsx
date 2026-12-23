@@ -1,40 +1,48 @@
-import { ShieldCheck } from "lucide-react";
-import type { ReactNode } from "react";
-import { Kbd } from "@/components/ui/kbd";
-import { ComposerChip } from "./ComposerChip";
+import type { AgentId, PermissionMode, Space } from "@nok/contracts";
+import { agentIds, isReady } from "@/lib/agents";
+import { getSession, useNok } from "@/state/session";
+import { ui } from "@/state/ui";
+import { ModelChip, type ModelGroup } from "./ModelChip";
+import { PermissionChip } from "./PermissionChip";
+import { RepoChip } from "./RepoChip";
+import { WorktreeToggle } from "./WorktreeToggle";
 
 interface ComposerOptionsProps {
-  repoChip?: ReactNode;
-  threadModeChip?: ReactNode;
-  agentChip?: ReactNode;
-  modeLabel: string;
-  sendHint?: boolean;
+  space: Space | null | undefined;
+  model: string;
+  agent: AgentId;
+  permission: PermissionMode;
+  /** Start screen: a toggle. Running thread: a label when on, nothing when off. */
+  worktree: { on: boolean; onChange?: (on: boolean) => void } | null;
 }
 
 export function ComposerOptions({
-  repoChip,
-  threadModeChip,
-  agentChip,
-  modeLabel,
-  sendHint = false,
+  space,
+  model,
+  agent,
+  permission,
+  worktree,
 }: ComposerOptionsProps) {
+  const agents = useNok((s) => s.agents);
+  // Agents that can run a turn, plus the current one so its choice still shows.
+  const groups: ModelGroup[] = agentIds(agents)
+    .filter((id) => id === agent || isReady(agents?.[id]))
+    .map((id) => ({
+      agent: id,
+      models: agents?.[id]?.models ?? [],
+      update: agents?.[id]?.update ?? null,
+    }));
+  const trusted = !!space && space.repos.length > 0 && space.repos.every((r) => r.trusted);
+  const setPermission = (mode: PermissionMode) => {
+    if (mode === "full_access" && !trusted && space) ui.set({ trusting: space });
+    else getSession().setPermission(mode);
+  };
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1.5 pt-2">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        {repoChip}
-        {threadModeChip}
-        {agentChip}
-        <ComposerChip
-          icon={<ShieldCheck strokeWidth={1.75} />}
-          label={modeLabel}
-          hint="Asks before edits and commands. More modes come in V1."
-        />
-      </div>
-      {sendHint && (
-        <span className="inline-flex items-center gap-1.5 text-xs text-fg-subtle">
-          <Kbd>↵</Kbd> to send
-        </span>
-      )}
-    </div>
+    <>
+      {space && <RepoChip space={space} />}
+      <ModelChip groups={groups} agent={agent} model={model} onChange={getSession().setModel} />
+      <PermissionChip mode={permission} asksTrust={!trusted} onChange={setPermission} />
+      {worktree && <WorktreeToggle on={worktree.on} onChange={worktree.onChange} />}
+    </>
   );
 }

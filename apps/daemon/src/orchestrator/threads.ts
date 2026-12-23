@@ -1,30 +1,61 @@
 import { randomUUID } from "node:crypto";
 import { join, relative } from "node:path";
-import type {
-  AgentEvent,
-  Approval,
-  ApprovalDecision,
-  Commit,
-  RepoChanges,
-  Resume,
-  ThreadMode,
-  ThreadPush,
-  ThreadRepo,
-  ThreadStatus,
-  UnsequencedPush,
+import {
+  type AgentEvent,
+  type AgentId,
+  type Approval,
+  type ApprovalDecision,
+  agentName,
+  type Commit,
+  DEFAULT_AGENT,
+  type GitIdentity,
+  type PermissionMode,
+  type RepoChanges,
+  type Resume,
+  type ThreadMode,
+  type ThreadPush,
+  type ThreadRepo,
+  type ThreadStatus,
+  type UnsequencedPush,
 } from "@nok/contracts";
 import type {
   ApprovalRequest,
+  Continuation,
+  JobHandle,
   RunTurn,
+  Subagent,
+  SubagentHandle,
   ApprovalDecision as TurnDecision,
 } from "../adapters/types.ts";
+import { createAttachments } from "../files/attachments.ts";
 import { readChanges } from "../git/changes.ts";
 import { commitAll, commitPaths, discardChanges } from "../git/commit.ts";
 import { currentBranch } from "../git/exec.ts";
 import { addWorktree, branchName } from "../git/worktree.ts";
 import type { RepoRef } from "../mcp/types.ts";
 import { nokHome } from "../paths.ts";
+import type { OpenJob } from "../pty/terminals.ts";
 import { rpcError } from "../rpc-error.ts";
+import type { RegisterTools, ToolScope } from "../tools/scope.ts";
+import { type CommandEdits, createCommandEdits } from "./command-edits.ts";
+import { buildHandoff, remember, withHandoff } from "./handoff.ts";
+import {
+  gitEnv,
+  PLAN_APPROVED,
+  preAnswer,
+  type RuleStore,
+  rememberCommand,
+} from "./permissions.ts";
+import {
+  findPoint,
+  markPoint,
+  moveTo,
+  type Rewindable,
+  resumeFrom,
+  rewind,
+  turnDone,
+} from "./rewind.ts";
+import { runSubthread } from "./subthreads.ts";
 
 type ResolvedBy = "user" | "stopped" | "ended";
 
@@ -33,32 +64,60 @@ interface PendingApproval {
   resolve: (decision: TurnDecision) => void;
 }
 
-interface Thread {
+interface Thread extends Rewindable {
   id: string;
+  /** The thread whose agent started this one. Always a main thread, however deep it started. */
+  parentId?: string;
+  /** The message in the main thread whose turn started it. */
+  startedBy?: string;
+  /** Stops a sub-thread's agent; missing when only stopping its parent does. */
+  stop?: () => void;
   spaceId?: string;
   status: ThreadStatus;
   turnStartedAt: number | null;
-  sessionId?: string;
+  /** How long its last turn took. */
+  workedMs?: number;
   systemPrompt?: string;
   controller?: AbortController;
+  /** Only for local threads: every change in a worktree is the thread's. */
+  commandEdits?: CommandEdits;
   pending: Map<string, PendingApproval>;
+  /** What Nok's own tools asked for once and got. Gone after a restart. */
+  granted?: Set<string>;
   mode: ThreadMode;
+  permission: PermissionMode;
   model: string;
   title: string;
   repos: ThreadRepo[];
   edited: Set<string>;
   /** Serialises change reads so pushes arrive in order. */
   changesRun: Promise<unknown>;
-  resumeCwd?: string;
+  /** Every session it has used, so none is offered as one to pick up. */
+  sessions: Set<string>;
   schedule?: { at: number; prompt: string; timer: ReturnType<typeof setTimeout> };
 }
 
 export interface ThreadManagerOptions {
-  runTurn: RunTurn;
+  /** Runs turns for any agent without its own entry in `adapters`. */
+  runTurn?: RunTurn;
+  adapters?: Partial<Record<AgentId, RunTurn>>;
   publish: (msg: UnsequencedPush) => void;
   reposFor?: (spaceId: string) => RepoRef[];
-  readMemory?: () => string | undefined;
+  /** GLOBAL.md plus the memory of the space's profile. */
+  readMemory?: (spaceId?: string) => string | undefined;
+  gitIdentity?: (spaceId: string) => GitIdentity | null;
+  /** Full access is only for spaces whose repos are all trusted. */
+  canFullAccess?: (spaceId: string) => boolean;
+  rules?: RuleStore;
+  /** Shows a command an agent left running in the background. */
+  startJob?: (job: OpenJob) => JobHandle;
+  /** Closes a deleted thread's terminals and stops what its agent left running. */
+  closeTerminals?: (threadId: string) => void;
+  /** The tools an agent gets for its thread's terminals and browser. */
+  toolsFor?: (scope: ToolScope) => RegisterTools;
   worktreesDir?: string;
+  /** Where an image sent with a message lives; defaults to ~/.nok/attachments. */
+  locateImage?: (id: string) => { path: string; mime: string };
   newId?: () => string;
   now?: () => number;
 }
@@ -75,16 +134,24 @@ const DENY_MESSAGES: Record<ResolvedBy, string> = {
 
 export function createThreadManager({
   runTurn,
+  adapters = {},
   publish,
   readMemory = () => undefined,
+  gitIdentity = () => null,
+  canFullAccess = () => false,
+  rules,
+  startJob,
+  closeTerminals,
+  toolsFor,
   reposFor = () => [],
   worktreesDir = join(nokHome(), "worktrees"),
+  locateImage = createAttachments().locate,
   newId = () => randomUUID().slice(0, 8),
   now = Date.now,
 }: ThreadManagerOptions) {
   const threads = new Map<string, Thread>();
 
-  const setStatus = (thread: Thread, status: ThreadStatus) => {
+  const setStatus = (thread: Thread, status: ThreadStatus, workedMs?: number) => {
     thread.status = status;
     publish({
       kind: "thread_status",
@@ -92,6 +159,7 @@ export function createThreadManager({
       status,
       turnStartedAt: thread.turnStartedAt,
       at: now(),
+      ...(workedMs !== undefined && { workedMs }),
     });
   };
 
@@ -155,9 +223,41 @@ export function createThreadManager({
     return thread.changesRun;
   }
 
+  const rootId = (thread: Thread) => thread.parentId ?? thread.id;
+  const childrenOf = (thread: Thread) =>
+    [...threads.values()].filter((t) => t.parentId === thread.id);
+
+  /** A sub-thread's edits are its parent's too, so the parent can show and commit them. */
+  async function recordEdit(thread: Thread, path: string) {
+    const parent = thread.parentId ? threads.get(thread.parentId) : undefined;
+    for (const t of parent ? [thread, parent] : [thread]) {
+      t.edited.add(path);
+      void refreshChanges(t);
+    }
+    // Or a command running in one would be credited with what another changed.
+    for (const t of threads.values()) {
+      if (t !== thread && rootId(t) === rootId(thread)) await t.commandEdits?.edited(path);
+    }
+  }
+
+  /** Another thread working in the same checkout may have made the change. */
+  const beingEditedElsewhere = (thread: Thread, path: string) =>
+    [...threads.values()].some(
+      (t) => rootId(t) !== rootId(thread) && t.controller && t.edited.has(path),
+    );
+
+  function assertMain(thread: Thread) {
+    if (thread.parentId) {
+      throw rpcError("bad_request", "An agent runs this thread. Write in its main thread instead.");
+    }
+  }
+
   function assertIdle(thread: Thread) {
     if (thread.controller) {
-      throw rpcError("busy", "Claude is still working. Stop it or wait for it to finish.");
+      throw rpcError(
+        "busy",
+        `${agentName(thread.agent)} is still working. Stop it or wait for it to finish.`,
+      );
     }
   }
 
@@ -182,9 +282,24 @@ export function createThreadManager({
     for (const id of [...thread.pending.keys()]) resolveApproval(thread, id, "deny", by);
   };
 
-  function requestApproval(thread: Thread, request: ApprovalRequest): Promise<TurnDecision> {
+  const turnEnded = (thread: Thread) => !thread.controller || thread.controller.signal.aborted;
+
+  async function requestApproval(thread: Thread, request: ApprovalRequest): Promise<TurnDecision> {
+    if (turnEnded(thread)) return { allow: false, message: DENY_MESSAGES.ended };
+    const answer = await preAnswer({
+      permission: thread.permission,
+      request,
+      repos: thread.repos,
+      rules,
+    }).catch(() => null);
+    const decision = answer ?? (await askUser(thread, request));
+    if (decision.allow) await thread.commandEdits?.allowed(request.toolCallId);
+    return decision;
+  }
+
+  function askUser(thread: Thread, request: ApprovalRequest): Promise<TurnDecision> {
     return new Promise((resolve) => {
-      if (!thread.controller || thread.controller.signal.aborted) {
+      if (turnEnded(thread)) {
         resolve({ allow: false, message: DENY_MESSAGES.ended });
         return;
       }
@@ -201,59 +316,272 @@ export function createThreadManager({
     });
   }
 
-  async function runInThread(thread: Thread, prompt: string): Promise<void> {
+  function toolScope(thread: Thread, cwd: string): ToolScope {
+    thread.granted ??= new Set();
+    return {
+      threadId: thread.id,
+      spaceId: thread.spaceId ?? "",
+      cwd,
+      permission: () => thread.permission,
+      ask: (request) => askUser(thread, request),
+      granted: thread.granted,
+    };
+  }
+
+  function beginTurn(thread: Thread, prompt: string, images: string[] = []) {
+    setStatus(thread, "running");
+    const messageId = `msg_${newId()}`;
+    markPoint(thread, messageId);
+    publishEvent(thread, {
+      type: "message",
+      messageId,
+      role: "user",
+      text: prompt,
+      ...(images.length > 0 && { images }),
+    });
+    thread.messages = remember(thread.messages, {
+      role: "user",
+      agent: thread.agent,
+      text: prompt,
+    });
+  }
+
+  async function endTurn(thread: Thread, status: ThreadStatus) {
+    const workedMs = Math.max(0, now() - (thread.turnStartedAt ?? now()));
+    thread.workedMs = workedMs;
+    thread.controller = undefined;
+    thread.commandEdits = undefined;
+    denyAll(thread, "ended");
+    thread.turnStartedAt = null;
+    await refreshChanges(thread);
+    setStatus(thread, status, workedMs);
+  }
+
+  async function applyEvent(thread: Thread, event: AgentEvent) {
+    if (event.type === "message" && event.role === "assistant") {
+      const { text } = event;
+      thread.messages = remember(thread.messages, { role: "assistant", agent: thread.agent, text });
+    }
+    if (event.type === "plan") thread.plan = event.steps;
+    if (event.type === "done") turnDone(thread, event.checkpoint);
+    publishEvent(thread, event);
+    if (event.type === "file_edit") {
+      await recordEdit(thread, event.path);
+      await thread.commandEdits?.edited(event.path);
+    }
+    if (event.type === "tool_call") {
+      thread.commandEdits?.toolStarted(event.toolCallId, event.name);
+    }
+    if (event.type === "tool_result") {
+      const { toolCallId } = event;
+      const changed = (await thread.commandEdits?.toolFinished(toolCallId)) ?? [];
+      for (const { path, counts } of changed) {
+        if (beingEditedElsewhere(thread, path)) continue;
+        publishEvent(thread, { type: "file_edit", toolCallId, path, counts });
+        await recordEdit(thread, path);
+      }
+    }
+  }
+
+  /** Gives an agent started inside `starter` a thread of its own, under the main thread. */
+  function startSubthread(starter: Thread, subagent: Subagent): SubagentHandle {
+    const parent = threads.get(rootId(starter)) ?? starter;
+    const { spaceId, agent, mode, permission, repos } = parent;
+    const model = subagent.model ?? parent.model;
+    const thread: Thread = {
+      id: `th_${newId()}`,
+      parentId: parent.id,
+      startedBy: parent.points.at(-1)?.messageId,
+      stop: subagent.stop,
+      spaceId,
+      status: "idle",
+      turnStartedAt: null,
+      pending: new Map(),
+      mode,
+      permission,
+      model,
+      title: subagent.title,
+      repos,
+      edited: new Set(),
+      changesRun: Promise.resolve(),
+      agent,
+      messages: [],
+      points: [],
+      sessions: new Set(),
+      plan: null,
+    };
+    threads.set(thread.id, thread);
+    const threadId = thread.id;
+    const canStop = subagent.stop !== undefined;
+    const { toolCallId } = subagent;
+    publish({ kind: "thread_parent", threadId, parentId: parent.id, toolCallId, canStop });
+    if (spaceId) publish({ kind: "thread_space", threadId, spaceId });
+    publish({ kind: "thread_workspace", threadId, mode, repos });
+    publish({ kind: "thread_agent", threadId, agent, from: null });
+    publish({ kind: "thread_model", threadId, model });
+    publish({ kind: "thread_permission", threadId, mode: permission });
+
+    return runSubthread(subagent.prompt, {
+      async begin(prompt) {
+        const controller = new AbortController();
+        controller.signal.addEventListener("abort", () => thread.stop?.(), { once: true });
+        thread.controller = controller;
+        thread.turnStartedAt = now();
+        beginTurn(thread, prompt);
+        // After the prompt, which would otherwise name the thread.
+        publish({ kind: "thread_renamed", threadId, title: thread.title });
+        await watchCommands(thread);
+      },
+      event: (event) => applyEvent(thread, event),
+      end: (reason) => endTurn(thread, reason === "failed" ? "failed" : "idle"),
+      requestApproval: (request) => requestApproval(thread, request),
+    });
+  }
+
+  async function runInThread(thread: Thread, prompt: string, images: string[] = []): Promise<void> {
     const controller = new AbortController();
     thread.controller = controller;
     thread.turnStartedAt = now();
-    setStatus(thread, "running");
-    publishEvent(thread, {
-      type: "message",
-      messageId: `msg_${newId()}`,
-      role: "user",
-      text: prompt,
-    });
+    // Trust can be taken back after a thread was given full access.
+    if (thread.permission === "full_access" && !canFullAccess(thread.spaceId ?? "")) {
+      thread.permission = "supervised";
+      publish({ kind: "thread_permission", threadId: thread.id, mode: "supervised" });
+    }
+    beginTurn(thread, prompt, images);
 
+    await takeTurn(thread, async () => {
+      const space = thread.spaceId ? reposFor(thread.spaceId) : [];
+      const repos = sessionRepoFirst(await prepareRepos(thread, space), thread.resumeCwd);
+      const run = runnerFor(thread.agent);
+      await watchCommands(thread);
+      return run({
+        prompt: handoffPrompt(thread, prompt),
+        images: images.map(locateImage),
+        repos: repos.map((r) => ({ name: r.name, path: r.path })),
+        resumeSessionId: thread.sessionId,
+        branchAt: thread.branching ? thread.checkpoint : undefined,
+        model: thread.model,
+        systemPrompt: thread.systemPrompt,
+        permission: thread.permission,
+        env: thread.spaceId ? gitEnv(gitIdentity(thread.spaceId)) : {},
+        signal: controller.signal,
+        requestApproval: (request) => requestApproval(thread, request),
+        registerTools: toolsFor?.(toolScope(thread, repos[0]?.path ?? "")),
+        startJob:
+          startJob &&
+          ((job) =>
+            startJob({
+              ...job,
+              agent: thread.agent,
+              threadId: thread.id,
+              spaceId: thread.spaceId ?? "",
+            })),
+        startSubagent: (subagent) => startSubthread(thread, subagent),
+        onContinue: (turn) => continueThread(thread, turn),
+      });
+    });
+  }
+
+  /** The agent goes on by itself, unless the thread has since moved on. */
+  function continueThread(thread: Thread, turn: Continuation): boolean {
+    const isCurrent = thread.sessionId === turn.sessionId && !thread.branching;
+    if (threads.get(thread.id) !== thread || thread.controller || !isCurrent) return false;
+    const controller = new AbortController();
+    controller.signal.addEventListener("abort", turn.interrupt, { once: true });
+    thread.controller = controller;
+    // It adds to the turn that left the job running, and so does its time.
+    thread.turnStartedAt = now() - (thread.workedMs ?? 0);
+    setStatus(thread, "running");
+    void takeTurn(thread, async () => {
+      await watchCommands(thread);
+      return turn.events;
+    });
+    return true;
+  }
+
+  async function watchCommands(thread: Thread) {
+    thread.commandEdits = createCommandEdits(thread.repos.map((r) => r.path));
+    await thread.commandEdits.begin();
+  }
+
+  /** Follows a turn to its end. */
+  async function takeTurn(thread: Thread, open: () => Promise<AsyncIterable<AgentEvent>>) {
     let reason: "completed" | "interrupted" | "failed" = "failed";
     let limited = false;
     try {
-      const space = thread.spaceId ? reposFor(thread.spaceId) : [];
-      const repos = sessionRepoFirst(await prepareRepos(thread, space), thread.resumeCwd);
-      for await (const event of runTurn({
-        prompt,
-        repos: repos.map((r) => ({ name: r.name, path: r.path })),
-        resumeSessionId: thread.sessionId,
-        model: thread.model,
-        systemPrompt: thread.systemPrompt,
-        signal: controller.signal,
-        requestApproval: (request) => requestApproval(thread, request),
-      })) {
-        if (event.type === "session_started") thread.sessionId = event.sessionId;
+      for await (const event of await open()) {
+        if (event.type === "session_started") sessionStarted(thread, event.sessionId);
         if (event.type === "done") reason = event.reason;
         if (event.type === "rate_limit") limited = event.status === "limited";
         // The limit notice already says why the turn stopped.
         if (limited && event.type === "error") continue;
-        publishEvent(thread, event);
-        if (event.type === "file_edit") {
-          thread.edited.add(event.path);
-          void refreshChanges(thread);
-        }
+        await applyEvent(thread, event);
       }
     } catch (err) {
       publishEvent(thread, {
         type: "error",
         message: err instanceof Error ? err.message : String(err),
       });
+      turnDone(thread);
       publishEvent(thread, { type: "done", reason: "failed" });
     } finally {
-      thread.controller = undefined;
-      denyAll(thread, "ended");
-      thread.turnStartedAt = null;
-      await refreshChanges(thread);
-      setStatus(
+      await endTurn(
         thread,
         limited && reason !== "interrupted" ? "paused" : reason === "failed" ? "failed" : "idle",
       );
     }
+  }
+
+  /** The first turn after a switch carries the handoff; the transcript shows only the prompt. */
+  function handoffPrompt(thread: Thread, prompt: string): string {
+    if (!thread.handoffFrom) return prompt;
+    // Without this turn's own message: it follows the handoff.
+    const messages = thread.messages.slice(0, -1);
+    return withHandoff(
+      buildHandoff({
+        from: thread.handoffFrom,
+        to: thread.agent,
+        messages,
+        plan: thread.plan,
+        files: [...thread.edited],
+        repos: thread.repos.map((r) => ({ name: r.name, path: r.path })),
+      }),
+      prompt,
+    );
+  }
+
+  /**
+   * The old session is parked, and a new one starts on the next turn. Switching back before
+   * that turn picks the parked session up again, with no handoff.
+   */
+  function switchAgent(thread: Thread, agent: AgentId, from: AgentId | null) {
+    thread.agent = agent;
+    if (from === null) return;
+    if (thread.parked?.agent === agent) {
+      moveTo(thread, { ...thread.parked, messages: thread.messages, plan: thread.plan });
+      return;
+    }
+    const { sessionId, resumeCwd, checkpoint, branching, handoffFrom, messages, plan } = thread;
+    const parked = thread.parked ?? {
+      agent: from,
+      sessionId,
+      resumeCwd,
+      checkpoint,
+      branching,
+      handoffFrom,
+    };
+    const seeded = messages.length > 0 ? (parked.handoffFrom ?? parked.agent) : undefined;
+    moveTo(thread, { agent, messages, plan, handoffFrom: seeded });
+    thread.parked = parked;
+  }
+
+  function sessionStarted(thread: Thread, sessionId: string) {
+    thread.sessionId = sessionId;
+    thread.sessions.add(sessionId);
+    thread.checkpoint = undefined;
+    thread.branching = undefined;
+    thread.handoffFrom = undefined;
+    thread.parked = undefined;
   }
 
   function clearSchedule(thread: Thread) {
@@ -279,37 +607,90 @@ export function createThreadManager({
     return i > 0 ? [repos[i] as R, ...repos.slice(0, i), ...repos.slice(i + 1)] : repos;
   }
 
+  function checkPermission(spaceId: string, mode: PermissionMode) {
+    if (mode === "full_access" && !canFullAccess(spaceId)) {
+      throw rpcError(
+        "bad_request",
+        "Full access needs every repo in this space marked as trusted. Trust them in Settings.",
+      );
+    }
+  }
+
+  function runnerFor(agent: AgentId): RunTurn {
+    const run = adapters[agent] ?? runTurn;
+    if (!run) throw rpcError("bad_request", `${agentName(agent)} isn't available here.`);
+    return run;
+  }
+
   function get(threadId: string): Thread {
     const thread = threads.get(threadId);
     if (!thread) throw rpcError("not_found", `No thread ${threadId}.`);
     return thread;
   }
 
+  /** A copy of `from` as it was before the message. It works in the same folders. */
+  function copyThread(from: Thread, id: string, messageId: string, title: string): Thread {
+    const point = findPoint(from, messageId);
+    return {
+      ...resumeFrom(point, from.agent),
+      id,
+      spaceId: from.spaceId,
+      status: "idle",
+      turnStartedAt: null,
+      systemPrompt: from.systemPrompt,
+      pending: new Map(),
+      mode: from.mode,
+      permission: from.permission,
+      model: from.model,
+      title,
+      repos: from.repos,
+      edited: new Set(from.edited),
+      changesRun: Promise.resolve(),
+      points: from.points.slice(0, from.points.indexOf(point)),
+      sessions: new Set(),
+    };
+  }
+
   function replay(history: ThreadPush[]) {
     const open = new Map<string, Set<string>>();
-    // Restored threads share one fresh snapshot; the old one went with the last run.
-    const memory = history.length > 0 ? readMemory() : undefined;
     for (const push of history) {
+      if (push.kind === "thread_forked") {
+        const from = threads.get(push.fromId);
+        if (!from) continue;
+        threads.set(push.threadId, copyThread(from, push.threadId, push.messageId, push.title));
+        open.set(push.threadId, new Set());
+        continue;
+      }
       let thread = threads.get(push.threadId);
       if (!thread) {
         thread = {
           id: push.threadId,
           status: "idle",
           turnStartedAt: null,
-          systemPrompt: memory,
           pending: new Map(),
           mode: "local",
+          permission: "supervised",
           model: "default",
           title: "",
           repos: [],
           edited: new Set(),
           changesRun: Promise.resolve(),
+          agent: DEFAULT_AGENT,
+          messages: [],
+          points: [],
+          sessions: new Set(),
+          plan: null,
         };
         threads.set(thread.id, thread);
         open.set(thread.id, new Set());
       }
       const ids = open.get(thread.id) as Set<string>;
-      if (push.kind === "thread_space") {
+      if (push.kind === "thread_parent") {
+        thread.parentId = push.parentId;
+        thread.startedBy = threads.get(push.parentId)?.points.at(-1)?.messageId;
+      } else if (push.kind === "thread_rewound") {
+        rewind(thread, push.messageId);
+      } else if (push.kind === "thread_space") {
         thread.spaceId = push.spaceId;
       } else if (push.kind === "thread_status") {
         thread.status = push.status;
@@ -330,20 +711,40 @@ export function createThreadManager({
         open.delete(thread.id);
       } else if (push.kind === "thread_model") {
         thread.model = push.model;
+      } else if (push.kind === "thread_permission") {
+        thread.permission = push.mode;
+      } else if (push.kind === "thread_agent") {
+        switchAgent(thread, push.agent, push.from);
       } else if (push.kind === "thread_workspace") {
         thread.mode = push.mode;
         thread.repos = push.repos;
       } else if (push.kind === "event" && push.event.type === "session_started") {
-        thread.sessionId = push.event.sessionId;
+        sessionStarted(thread, push.event.sessionId);
+      } else if (push.kind === "event" && push.event.type === "plan") {
+        thread.plan = push.event.steps;
+      } else if (push.kind === "event" && push.event.type === "done") {
+        turnDone(thread, push.event.checkpoint);
       } else if (push.kind === "event" && push.event.type === "file_edit") {
         thread.edited.add(push.event.path);
-      } else if (push.kind === "event" && push.event.type === "message" && !thread.title) {
-        thread.title = firstLine(push.event.text);
+        if (thread.parentId) threads.get(thread.parentId)?.edited.add(push.event.path);
+      } else if (push.kind === "event" && push.event.type === "message") {
+        const { role, text, messageId } = push.event;
+        if (role === "user") markPoint(thread, messageId);
+        if (!thread.title) thread.title = firstLine(text);
+        thread.messages = remember(thread.messages, { role, agent: thread.agent, text });
       } else if (push.kind === "approval_requested") {
         ids.add(push.approval.id);
       } else if (push.kind === "approval_resolved") {
         ids.delete(push.approvalId);
       }
+    }
+    // A fresh memory snapshot per space: the old one went with the last run.
+    const memory = new Map<string | undefined, string | undefined>();
+    for (const threadId of open.keys()) {
+      const thread = threads.get(threadId);
+      if (!thread) continue;
+      if (!memory.has(thread.spaceId)) memory.set(thread.spaceId, readMemory(thread.spaceId));
+      thread.systemPrompt = memory.get(thread.spaceId);
     }
     return open;
   }
@@ -370,11 +771,23 @@ export function createThreadManager({
             by: "ended",
           });
         }
+        turnDone(thread);
         publishEvent(thread, { type: "error", message: RESTARTED_MESSAGE });
         publishEvent(thread, { type: "done", reason: "failed" });
         thread.turnStartedAt = null;
         setStatus(thread, "failed");
       }
+    },
+    /** Where the thread works: its space and repos (worktree paths when it has them). */
+    workspace(threadId: string): {
+      spaceId: string | null;
+      repos: { name: string; path: string }[];
+    } {
+      const thread = get(threadId);
+      return {
+        spaceId: thread.spaceId ?? null,
+        repos: thread.repos.map((r) => ({ name: r.name, path: r.path })),
+      };
     },
     adopt(spaceId: string): void {
       for (const thread of threads.values()) {
@@ -389,42 +802,110 @@ export function createThreadManager({
       mode: ThreadMode = "local",
       model = "default",
       resume?: Resume,
+      agent: AgentId = DEFAULT_AGENT,
+      permission: PermissionMode = "supervised",
+      images: string[] = [],
     ): string {
+      checkPermission(spaceId, permission);
+      runnerFor(resume?.agent ?? agent);
       const thread: Thread = {
         id: `th_${newId()}`,
         spaceId,
         status: "idle",
         turnStartedAt: null,
-        systemPrompt: readMemory(),
+        systemPrompt: readMemory(spaceId),
         pending: new Map(),
+        permission,
         // A resumed session continues in the folder it ran in, so it can't move to a worktree.
         mode: resume ? "local" : mode,
         model,
-        title: resume?.title ?? firstLine(prompt),
+        title: resume?.title ?? (firstLine(prompt) || "Image"),
         sessionId: resume?.sessionId,
         resumeCwd: resume?.cwd,
         repos: [],
         edited: new Set(),
         changesRun: Promise.resolve(),
+        // Only the agent that wrote a session can resume it.
+        agent: resume?.agent ?? agent,
+        messages: [],
+        points: [],
+        sessions: new Set(),
+        plan: null,
       };
       threads.set(thread.id, thread);
       publish({ kind: "thread_space", threadId: thread.id, spaceId });
       if (resume) publish({ kind: "thread_resumed", threadId: thread.id, ...resume });
       publish({ kind: "thread_workspace", threadId: thread.id, mode: thread.mode, repos: [] });
+      publish({ kind: "thread_agent", threadId: thread.id, agent: thread.agent, from: null });
       publish({ kind: "thread_model", threadId: thread.id, model });
-      void runInThread(thread, prompt);
+      publish({ kind: "thread_permission", threadId: thread.id, mode: permission });
+      void runInThread(thread, prompt, images);
       return thread.id;
     },
-    setModel(threadId: string, model: string): void {
+    hasSession: (sessionId: string): boolean =>
+      [...threads.values()].some(
+        (t) =>
+          t.sessionId === sessionId ||
+          t.parked?.sessionId === sessionId ||
+          t.sessions.has(sessionId),
+      ),
+    /** A new agent takes over on the next turn; the running turn, if any, finishes first. */
+    setModel(threadId: string, model: string, agent?: AgentId): void {
       const thread = get(threadId);
+      if (agent && agent !== thread.agent) {
+        runnerFor(agent);
+        const from = thread.agent;
+        switchAgent(thread, agent, from);
+        publish({ kind: "thread_agent", threadId, agent, from });
+      }
       if (thread.model === model) return;
       thread.model = model;
       publish({ kind: "thread_model", threadId, model });
     },
-    send(threadId: string, prompt: string): void {
+    send(threadId: string, prompt: string, images: string[] = []): void {
       const thread = get(threadId);
+      assertMain(thread);
       assertIdle(thread);
-      void runInThread(thread, prompt);
+      void runInThread(thread, prompt, images);
+    },
+    /** Drops the message and all that came after it, sub-threads included. Files stay. */
+    rewind(threadId: string, messageId: string): void {
+      const thread = get(threadId);
+      assertMain(thread);
+      const { plan } = findPoint(thread, messageId);
+      const kept = new Set<string | undefined>();
+      for (const point of thread.points) {
+        if (point.messageId === messageId) break;
+        kept.add(point.messageId);
+      }
+      const dropped = childrenOf(thread).filter((t) => !kept.has(t.startedBy));
+      for (const t of [thread, ...dropped]) assertIdle(t);
+      clearSchedule(thread);
+      for (const { id } of dropped) {
+        threads.delete(id);
+        publish({ kind: "thread_deleted", threadId: id });
+      }
+      rewind(thread, messageId);
+      publish({ kind: "thread_rewound", threadId, messageId, plan });
+      setStatus(thread, "idle");
+    },
+    /** The original thread, even one still working, isn't touched. */
+    fork(threadId: string, messageId: string): string {
+      const from = get(threadId);
+      assertMain(from);
+      const title = `Fork: ${from.title.replace(/^Fork: /, "")}`;
+      const thread = copyThread(from, `th_${newId()}`, messageId, title);
+      threads.set(thread.id, thread);
+      publish({
+        kind: "thread_forked",
+        threadId: thread.id,
+        fromId: threadId,
+        messageId,
+        title,
+        plan: thread.plan,
+        at: now(),
+      });
+      return thread.id;
     },
     async changes(threadId: string): Promise<RepoChanges[]> {
       return readThreadChanges(get(threadId));
@@ -437,13 +918,15 @@ export function createThreadManager({
         const where = thread.repos.find((r) => r.name === repo.name);
         const files = repo.files.filter((f) => f.byThread);
         if (!where || files.length === 0) continue;
+        const identity = thread.spaceId ? gitIdentity(thread.spaceId) : null;
         const sha =
           thread.mode === "worktree"
-            ? await commitAll(where.path, message)
+            ? await commitAll(where.path, message, identity)
             : await commitPaths(
                 where.path,
                 message,
                 files.map((f) => f.path),
+                identity,
               );
         commits.push({ repo: repo.name, sha });
       }
@@ -470,6 +953,7 @@ export function createThreadManager({
     },
     schedule(threadId: string, prompt: string, at: number): void {
       const thread = get(threadId);
+      assertMain(thread);
       assertIdle(thread);
       if (thread.schedule) clearTimeout(thread.schedule.timer);
       arm(thread, at, prompt);
@@ -487,20 +971,57 @@ export function createThreadManager({
     },
     delete(threadId: string): void {
       const thread = get(threadId);
-      assertIdle(thread);
+      const children = childrenOf(thread);
+      for (const t of [thread, ...children]) assertIdle(t);
       if (thread.schedule) clearTimeout(thread.schedule.timer);
-      threads.delete(threadId);
-      publish({ kind: "thread_deleted", threadId });
+      for (const { id } of [...children, thread]) {
+        threads.delete(id);
+        closeTerminals?.(id);
+        publish({ kind: "thread_deleted", threadId: id });
+      }
     },
     interrupt(threadId: string): void {
       const thread = get(threadId);
-      denyAll(thread, "stopped");
-      thread.controller?.abort();
+      if (thread.parentId && !thread.stop) {
+        throw rpcError("bad_request", "This one stops with its main thread. Stop that instead.");
+      }
+      for (const t of [thread, ...childrenOf(thread)]) {
+        denyAll(t, "stopped");
+        t.controller?.abort();
+      }
     },
-    approve(threadId: string, approvalId: string, decision: ApprovalDecision): void {
-      if (!resolveApproval(get(threadId), approvalId, decision, "user")) {
+    approve(
+      threadId: string,
+      approvalId: string,
+      decision: ApprovalDecision,
+      always = false,
+    ): void {
+      const thread = get(threadId);
+      const approval = thread.pending.get(approvalId)?.approval;
+      if (!approval || !resolveApproval(thread, approvalId, decision, "user")) {
         throw rpcError("not_found", "That approval was already answered or has expired.");
       }
+      if (always && decision === "allow") {
+        rememberCommand(rules, thread.repos, approval.toolName, approval.input);
+      }
+    },
+    /** Applies from the thread's next turn. */
+    setPermission(threadId: string, mode: PermissionMode): void {
+      const thread = get(threadId);
+      checkPermission(thread.spaceId ?? "", mode);
+      if (thread.permission === mode) return;
+      thread.permission = mode;
+      publish({ kind: "thread_permission", threadId, mode });
+    },
+    approvePlan(threadId: string, mode: "supervised" | "auto_edit"): void {
+      const thread = get(threadId);
+      assertIdle(thread);
+      if (thread.permission !== "plan") {
+        throw rpcError("bad_request", "This thread isn't in Plan mode.");
+      }
+      thread.permission = mode;
+      publish({ kind: "thread_permission", threadId, mode });
+      void runInThread(thread, PLAN_APPROVED);
     },
   };
 }

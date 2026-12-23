@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { AgentEvent, ClientRequest, ServerMessage } from "./index.ts";
+import {
+  AgentEvent,
+  AgentId,
+  agentName,
+  alwaysAllowRule,
+  ClientRequest,
+  ServerMessage,
+} from "./index.ts";
 
 describe("AgentEvent", () => {
   it("accepts a tool call", () => {
@@ -159,5 +166,84 @@ describe("thread modes and changes", () => {
       }).success;
     expect(commit("fix: a")).toBe(true);
     expect(commit("  ")).toBe(false);
+  });
+});
+
+describe("agents", () => {
+  it("accepts an agent it has no name for", () => {
+    expect(AgentId.parse("antigravity")).toBe("antigravity");
+    expect(agentName("some-agent")).toBe("some-agent");
+    expect(agentName("constructor")).toBe("constructor");
+    for (const id of ["", "Claude", "../x", "7"]) expect(AgentId.safeParse(id).success).toBe(false);
+  });
+
+  it("starts a thread on Claude unless told otherwise", () => {
+    const req = ClientRequest.parse({
+      id: "1",
+      method: "thread.start",
+      params: { spaceId: "sp_1", prompt: "hi" },
+    });
+    expect(req.method === "thread.start" && req.params.agent).toBe("claude");
+  });
+
+  it("switches agent through thread.model", () => {
+    const req = ClientRequest.parse({
+      id: "1",
+      method: "thread.model",
+      params: { threadId: "th_1", model: "gpt-6-luna", agent: "codex" },
+    });
+    expect(req.method === "thread.model" && req.params.agent).toBe("codex");
+  });
+
+  it("accepts a thread_agent push", () => {
+    const msg = ServerMessage.parse({
+      kind: "thread_agent",
+      seq: 3,
+      threadId: "th_1",
+      agent: "codex",
+      from: "claude",
+    });
+    expect(msg.kind).toBe("thread_agent");
+  });
+});
+
+describe("messages with images", () => {
+  const send = (params: unknown) =>
+    ClientRequest.safeParse({ id: "1", method: "thread.send", params }).success;
+  const image = `${"a".repeat(32)}.png`;
+
+  it("takes text, images or both, but not neither", () => {
+    expect(send({ threadId: "t", prompt: "hi" })).toBe(true);
+    expect(send({ threadId: "t", prompt: "", images: [image] })).toBe(true);
+    expect(send({ threadId: "t", prompt: "  " })).toBe(false);
+  });
+
+  it("takes only ids Nok made", () => {
+    expect(send({ threadId: "t", prompt: "x", images: ["../../etc/passwd"] })).toBe(false);
+    expect(send({ threadId: "t", prompt: "x", images: Array(9).fill(image) })).toBe(false);
+  });
+});
+
+describe("alwaysAllowRule", () => {
+  it("covers a command's family when what follows it can't change what it is", () => {
+    expect(alwaysAllowRule("pnpm test src/a.test.ts")).toBe("prefix:pnpm test");
+    expect(alwaysAllowRule("npm run build -- --watch")).toBe("prefix:npm run build");
+    expect(alwaysAllowRule("git status --short")).toBe("prefix:git status");
+  });
+
+  it("covers only the command itself otherwise", () => {
+    for (const command of [
+      "pnpm test && rm -rf dist",
+      "pnpm install left-pad",
+      "pnpm exec tsc",
+      "pnpm -r test",
+      "npm run",
+      "git push origin main",
+      "git diff --output=notes.txt",
+      "node build.mjs",
+      "rm -rf dist",
+    ]) {
+      expect(alwaysAllowRule(command), command).toBe(command);
+    }
   });
 });

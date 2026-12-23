@@ -1,61 +1,104 @@
-import type { AgentModel } from "@nok/contracts";
-import { Check, ChevronDown, CircleDot } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import {
+  type AgentId,
+  type AgentModel,
+  type AgentStatus,
+  agentApp,
+  agentName,
+} from "@nok/contracts";
+import { Button } from "@nok/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@nok/ui/components/dropdown-menu";
+import { Check, ChevronDown, CircleDot, Copy } from "lucide-react";
+import { copyCommand } from "@/components/setup/CopyCommand";
+import { refreshAgents } from "@/state/agents";
 
-interface ModelChipProps {
-  agent: string;
+export interface ModelGroup {
+  agent: AgentId;
   models: AgentModel[];
-  model: string;
-  onChange: (model: string) => void;
+  /** A newer CLI, which newer models may need. */
+  update: AgentStatus["update"];
 }
 
-export function ModelChip({ agent, models, model, onChange }: ModelChipProps) {
-  const current = models.find((m) => m.id === model);
-  const name = model === "default" ? null : (current?.label ?? model);
-  const main = models.filter((m) => !m.more);
-  const more = models.filter((m) => m.more);
+interface ModelChipProps {
+  groups: ModelGroup[];
+  agent: AgentId;
+  model: string;
+  onChange: (model: string, agent: AgentId) => void;
+}
 
-  const item = (m: AgentModel) => (
-    <DropdownMenuItem key={m.id} className="h-auto py-1.5" onClick={() => onChange(m.id)}>
+/** One menu for every agent's models; picking another agent's model hands the thread over. */
+export function ModelChip({ groups, agent, model, onChange }: ModelChipProps) {
+  const current = groups.find((g) => g.agent === agent)?.models.find((m) => m.id === model);
+  const name = model === "default" ? null : (current?.label ?? model);
+  const label = agentName(agent);
+
+  const item = (group: AgentId) => (m: AgentModel) => (
+    <DropdownMenuItem
+      key={`${group}-${m.id}`}
+      className={m.description ? "py-1.5" : undefined}
+      onClick={() => onChange(m.id, group)}
+    >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm text-ink">{m.label}</span>
-        {m.description && <span className="text-note text-fg-muted">{m.description}</span>}
+        {m.description && <span className="text-sm text-fg-3">{m.description}</span>}
       </span>
-      {m.id === model && <Check aria-label="Selected" strokeWidth={2} />}
+      {group === agent && m.id === model && <Check aria-label="Selected" strokeWidth={2} />}
     </DropdownMenuItem>
   );
 
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={(open) => open && refreshAgents()}>
       <DropdownMenuTrigger render={<Button variant="quiet" size="chip" />}>
-        <span className="flex [&_svg]:size-3.25">
-          <CircleDot strokeWidth={1.75} />
-        </span>
-        {name ? `${agent} · ${name}` : agent}
-        <ChevronDown aria-hidden="true" className="size-2.75 opacity-70" strokeWidth={2} />
+        <CircleDot className="size-3.5" strokeWidth={1.75} />
+        {name ? `${label} · ${name}` : label}
+        <ChevronDown aria-hidden="true" className="size-3 text-fg-4" strokeWidth={2} />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={6} className="w-72">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{agent} model</DropdownMenuLabel>
-          {main.map(item)}
-        </DropdownMenuGroup>
-        {more.length > 0 && (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>More models</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-72">{more.map(item)}</DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )}
+        {groups.map((group, index) => {
+          const main = group.models.filter((m) => !m.more);
+          const more = group.models.filter((m) => m.more);
+          return (
+            <DropdownMenuGroup key={group.agent}>
+              {index > 0 && <DropdownMenuSeparator />}
+              <DropdownMenuLabel>{agentName(group.agent)}</DropdownMenuLabel>
+              {main.map(item(group.agent))}
+              {more.length > 0 && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    More {agentName(group.agent)} models
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-72">
+                    {more.map(item(group.agent))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+              {group.update && (
+                <DropdownMenuItem
+                  className="py-1.5"
+                  onClick={() => group.update && void copyCommand(group.update.command)}
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-sm text-ink">
+                      Update {agentApp(group.agent)} for newer models
+                    </span>
+                    <span className="font-mono text-xs text-fg-3">{group.update.command}</span>
+                  </span>
+                  <Copy aria-hidden="true" strokeWidth={1.75} />
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuGroup>
+          );
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
   );

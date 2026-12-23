@@ -1,0 +1,396 @@
+import type { AgentEvent, Approval, ThreadPush, UnsequencedPush } from "@nok/contracts";
+import { describe, expect, it } from "vitest";
+import {
+  applyPush,
+  changeCount,
+  emptyThreads,
+  fromSnapshot,
+  markRead,
+  pendingApproval,
+  setChanges,
+  type ThreadsState,
+} from "./thread-store.ts";
+
+function sequencer() {
+  let seq = 0;
+  return (push: UnsequencedPush): ThreadPush => ({ ...push, seq: ++seq }) as ThreadPush;
+}
+
+function run(events: AgentEvent[], active: string | null = "t1"): ThreadsState {
+  const stamp = sequencer();
+  return events.reduce(
+    (s, event) => applyPush(s, stamp({ kind: "event", threadId: "t1", event }), active),
+    emptyThreads,
+  );
+}
+
+const approval: Approval = {
+  id: "ap_1",
+  toolName: "Edit",
+  input: { file_path: "a.ts" },
+  toolCallId: "c1",
+  requestedAt: 1,
+};
+
+describe("thread store", () => {
+  it("records the thread's space", () => {
+    const stamp = sequencer();
+    const state = applyPush(
+      emptyThreads,
+      stamp({ kind: "thread_space", threadId: "t1", spaceId: "sp_1" }),
+      "t1",
+    );
+    expect(state.byId.t1?.spaceId).toBe("sp_1");
+    expect(run([{ type: "done", reason: "completed" }]).byId.t1?.spaceId).toBeNull();
+  });
+
+  it("tracks the thread's model", () => {
+    const stamp = sequencer();
+    let state = applyPush(
+      emptyThreads,
+      stamp({ kind: "thread_space", threadId: "t1", spaceId: "s" }),
+    );
+    expect(state.byId.t1?.model).toBe("default");
+    state = applyPush(state, stamp({ kind: "thread_model", threadId: "t1", model: "haiku" }));
+    expect(state.byId.t1?.model).toBe("haiku");
+  });
+
+  it("tracks the thread's mode, repos, changes and last commit", () => {
+    const stamp = sequencer();
+    const pushes = [
+      stamp({
+        kind: "thread_workspace",
+        threadId: "t1",
+        mode: "worktree",
+        repos: [{ name: "api", repoPath: "/r/api", path: "/w/api", branch: "nok/x-1" }],
+      }),
+      stamp({
+        kind: "thread_changes",
+        threadId: "t1",
+        repos: [
+          {
+            name: "api",
+            branch: "nok/x-1",
+            files: [
+              {
+                path: "a.ts",
+                status: "modified",
+                additions: 1,
+                deletions: 0,
+                patch: "",
+                byThread: true,
+              },
+            ],
+          },
+        ],
+      }),
+      stamp({
+        kind: "thread_committed",
+        threadId: "t1",
+        commits: [{ repo: "api", sha: "a1b2c3d" }],
+      }),
+    ];
+    const state = pushes.reduce((acc, p) => applyPush(acc, p, "t1"), emptyThreads);
+    const thread = state.byId.t1;
+    expect(thread?.mode).toBe("worktree");
+    expect(thread?.repos[0]?.path).toBe("/w/api");
+    expect(thread && changeCount(thread)).toBe(1);
+    expect(thread?.lastCommit).toEqual([{ repo: "api", sha: "a1b2c3d" }]);
+    expect(setChanges(state, "t1", []).byId.t1?.changes).toEqual([]);
+  });
+
+  it("titles the thread from the first user message", () => {
+    const state = run([
+      { type: "message", messageId: "u1", role: "user", text: "Fix login\nmore detail" },
+    ]);
+    expect(state.byId.t1?.title).toBe("Fix login");
+    expect(state.order).toEqual(["t1"]);
+  });
+
+  it("streams deltas into one assistant item and settles on the final message", () => {
+    const state = run([
+      { type: "message_delta", messageId: "a1", text: "Hel" },
+      { type: "message_delta", messageId: "a1", text: "lo" },
+      { type: "message", messageId: "a1", role: "assistant", text: "Hello." },
+    ]);
+    expect(state.byId.t1?.items).toEqual([
+      { kind: "assistant", id: "a1", text: "Hello.", streaming: false },
+    ]);
+  });
+
+  it("groups consecutive tool calls and attaches results", () => {
+    const state = run([
+      { type: "tool_call", toolCallId: "c1", name: "Read", input: {}, parentToolUseId: null },
+      { type: "tool_call", toolCallId: "c2", name: "Edit", input: {}, parentToolUseId: null },
+      { type: "tool_result", toolCallId: "c2", output: "no", isError: true, denied: true },
+      { type: "message_delta", messageId: "a1", text: "Done" },
+      { type: "tool_call", toolCallId: "c3", name: "Bash", input: {}, parentToolUseId: null },
+    ]);
+    const items = state.byId.t1?.items ?? [];
+    expect(items.map((i) => i.kind)).toEqual(["tools", "assistant", "tools"]);
+    const first = items[0];
+    expect(first?.kind === "tools" && first.calls[1]?.result?.denied).toBe(true);
+  });
+
+  it("attaches changed files to the latest call with that id", () => {
+    const call: AgentEvent = {
+      type: "tool_call",
+      toolCallId: "c1",
+      name: "Bash",
+      input: {},
+      parentToolUseId: null,
+    };
+    const counts = { additions: 1, deletions: 0 };
+    const items = run([
+      call,
+      { type: "message", messageId: "u2", role: "user", text: "again" },
+      call,
+      { type: "file_edit", toolCallId: "c1", path: "/r/a.ts", counts },
+    ]).byId.t1?.items;
+    expect(items?.[0]).not.toHaveProperty("calls.0.edits");
+    expect(items?.[2]).toHaveProperty("calls.0.edits", [{ path: "/r/a.ts", counts }]);
+  });
+
+  it("keeps how long each turn took with the message that started it", () => {
+    const stamp = sequencer();
+    const say = (id: string): UnsequencedPush => ({
+      kind: "event",
+      threadId: "t1",
+      event: { type: "message", messageId: id, role: "user", text: id },
+    });
+    const end = (workedMs: number): UnsequencedPush => ({
+      kind: "thread_status",
+      threadId: "t1",
+      status: "idle",
+      turnStartedAt: null,
+      workedMs,
+    });
+    const state = [say("u1"), end(4_000), say("u2"), end(9_000)].reduce(
+      (s, push) => applyPush(s, stamp(push), "t1"),
+      emptyThreads,
+    );
+    expect(state.byId.t1?.items).toMatchObject([{ workedMs: 4_000 }, { workedMs: 9_000 }]);
+  });
+
+  it("marks tool calls that never reported back as stopped when the turn ends", () => {
+    const state = run([
+      { type: "tool_call", toolCallId: "c1", name: "Bash", input: {}, parentToolUseId: null },
+      { type: "done", reason: "interrupted" },
+    ]);
+    const tools = state.byId.t1?.items[0];
+    expect(tools?.kind === "tools" && tools.calls[0]?.result?.stopped).toBe(true);
+  });
+
+  it("marks a finished background thread unread, and clears it when opened", () => {
+    const stamp = sequencer();
+    const state = applyPush(
+      emptyThreads,
+      stamp({ kind: "thread_status", threadId: "t1", status: "idle", turnStartedAt: null }),
+      "other",
+    );
+    expect(state.byId.t1?.unread).toBe(true);
+    expect(markRead(state, "t1").byId.t1?.unread).toBe(false);
+  });
+
+  it("keeps turns apart even if a provider reuses message ids", () => {
+    const state = run([
+      { type: "message", messageId: "u1", role: "user", text: "one" },
+      { type: "message", messageId: "a1", role: "assistant", text: "First." },
+      { type: "message", messageId: "u2", role: "user", text: "two" },
+      { type: "message_delta", messageId: "a1", text: "Second" },
+    ]);
+    expect(state.byId.t1?.items.map((i) => (i.kind === "assistant" ? i.text : i.kind))).toEqual([
+      "user",
+      "First.",
+      "user",
+      "Second",
+    ]);
+  });
+
+  it("skips pushes it has already applied", () => {
+    const push: ThreadPush = {
+      kind: "event",
+      seq: 5,
+      threadId: "t1",
+      event: { type: "message_delta", messageId: "a1", text: "Hi" },
+    };
+    const once = applyPush(emptyThreads, push);
+    expect(applyPush(once, push)).toBe(once);
+    expect(applyPush(once, { ...push, seq: 4 })).toBe(once);
+  });
+});
+
+describe("approvals", () => {
+  it("shows a pending approval until it is answered", () => {
+    const stamp = sequencer();
+    let state = applyPush(
+      emptyThreads,
+      stamp({ kind: "approval_requested", threadId: "t1", approval }),
+      "t1",
+    );
+    state = applyPush(
+      state,
+      stamp({ kind: "thread_status", threadId: "t1", status: "waiting", turnStartedAt: 1 }),
+      "t1",
+    );
+    const thread = state.byId.t1;
+    expect(thread?.status).toBe("waiting");
+    expect(thread && pendingApproval(thread)).toEqual(approval);
+    expect(thread?.unread).toBe(false);
+
+    state = applyPush(
+      state,
+      stamp({
+        kind: "approval_resolved",
+        threadId: "t1",
+        approvalId: "ap_1",
+        decision: "allow",
+        by: "user",
+      }),
+      "t1",
+    );
+    expect(state.byId.t1 && pendingApproval(state.byId.t1)).toBeUndefined();
+  });
+});
+
+describe("snapshots", () => {
+  it("rebuilds threads from the daemon's log, with nothing unread", () => {
+    const stamp = sequencer();
+    const pushes = [
+      stamp({ kind: "thread_status", threadId: "t1", status: "running", turnStartedAt: 1 }),
+      stamp({
+        kind: "event",
+        threadId: "t1",
+        event: { type: "message", messageId: "u1", role: "user", text: "Go" },
+      }),
+      stamp({ kind: "approval_requested", threadId: "t1", approval }),
+      stamp({ kind: "thread_status", threadId: "t1", status: "waiting", turnStartedAt: 1 }),
+      stamp({ kind: "thread_status", threadId: "t2", status: "idle", turnStartedAt: null }),
+    ];
+    const state = fromSnapshot(pushes, 5);
+    expect(state.seq).toBe(5);
+    expect(state.order).toEqual(["t2", "t1"]);
+    expect(state.byId.t1?.title).toBe("Go");
+    expect(state.byId.t1 && pendingApproval(state.byId.t1)?.id).toBe("ap_1");
+    expect(state.byId.t2?.unread).toBe(false);
+    // A live push the snapshot already covered is ignored; a newer one applies.
+    const covered = pushes[4] as ThreadPush;
+    expect(applyPush(state, covered)).toBe(state);
+  });
+});
+
+describe("thread_agent", () => {
+  it("records the agent, and a notice only for a switch", () => {
+    let state = applyPush(emptyThreads, {
+      kind: "thread_agent",
+      seq: 1,
+      threadId: "t1",
+      agent: "claude",
+      from: null,
+    });
+    expect(state.byId.t1?.items).toEqual([]);
+    state = applyPush(state, {
+      kind: "thread_agent",
+      seq: 2,
+      threadId: "t1",
+      agent: "codex",
+      from: "claude",
+    });
+    expect(state.byId.t1?.agent).toBe("codex");
+    expect(state.byId.t1?.items.at(-1)).toMatchObject({
+      kind: "switched",
+      agent: "codex",
+      from: "claude",
+    });
+  });
+
+  it("keeps each agent's plan usage apart", () => {
+    const next = sequencer();
+    const limit = { status: "limited" as const, window: "5-hour", usedPercent: 100, resetsAt: 9 };
+    const claude = applyPush(
+      emptyThreads,
+      next({ kind: "event", threadId: "t1", event: { type: "rate_limit", ...limit } }),
+    );
+    const codex = applyPush(
+      claude,
+      next({ kind: "thread_agent", threadId: "t1", agent: "codex", from: "claude" }),
+    );
+    const { status: _, ...window } = limit;
+    expect(codex.usage).toEqual({ claude: [window] });
+  });
+
+  it("keeps a limit window until the agent reports it again", () => {
+    const next = sequencer();
+    const report = (window: string, usedPercent: number) =>
+      next({
+        kind: "event",
+        threadId: "t1",
+        event: { type: "rate_limit", status: "allowed", window, usedPercent, resetsAt: 9 },
+      });
+    const state = [report("5-hour", 10), report("weekly", 40), report("5-hour", 20)].reduce(
+      (s, push) => applyPush(s, push),
+      emptyThreads,
+    );
+    expect(state.usage.claude?.map((w) => [w.window, w.usedPercent])).toEqual([
+      ["weekly", 40],
+      ["5-hour", 20],
+    ]);
+  });
+
+  it("adds up a thread's tokens", () => {
+    const next = sequencer();
+    const used = (inputTokens: number, outputTokens: number) =>
+      next({ kind: "event", threadId: "t1", event: { type: "usage", inputTokens, outputTokens } });
+    const state = applyPush(applyPush(emptyThreads, used(100, 5)), used(200, 10));
+    expect(state.byId.t1?.tokens).toEqual({ input: 300, output: 15 });
+  });
+});
+
+describe("rewinding and forking", () => {
+  const stamp = sequencer();
+  const event = (e: AgentEvent) => stamp({ kind: "event", threadId: "t1", event: e });
+  const said = (messageId: string, role: "user" | "assistant") =>
+    event({ type: "message", messageId, role, text: messageId });
+  const running = (turnStartedAt: number) =>
+    stamp({ kind: "thread_status", threadId: "t1", status: "running", turnStartedAt });
+  const plan = [{ text: "Read", status: "completed" as const }];
+  const before = [
+    running(10),
+    said("u1", "user"),
+    said("a1", "assistant"),
+    running(20),
+    said("u2", "user"),
+    event({ type: "plan", toolCallId: "p", steps: [{ text: "Later", status: "pending" }] }),
+    said("a2", "assistant"),
+  ].reduce((s, push) => applyPush(s, push, "t1"), emptyThreads);
+  const ids = (state: ThreadsState, id: string) => state.byId[id]?.items.map((it) => it.id);
+
+  it("notes when each message was sent", () => {
+    const sent = before.byId.t1?.items.flatMap((it) => (it.kind === "user" ? [it.at] : []));
+    expect(sent).toEqual([10, 20]);
+  });
+
+  it("drops the message and everything after it", () => {
+    const push = stamp({ kind: "thread_rewound", threadId: "t1", messageId: "u2", plan });
+    const state = applyPush(before, push, "t1");
+    expect(ids(state, "t1")).toEqual(["u1", "a1"]);
+    expect(state.byId.t1?.plan).toEqual(plan);
+  });
+
+  it("starts the fork with what came before, and leaves the original", () => {
+    const push = stamp({
+      kind: "thread_forked",
+      threadId: "t2",
+      fromId: "t1",
+      messageId: "u2",
+      title: "Fork: u1",
+      plan: null,
+      at: 30,
+    });
+    const state = applyPush(before, push, "t1");
+    expect(ids(state, "t2")).toEqual(["u1", "a1"]);
+    expect(state.byId.t2).toMatchObject({ title: "Fork: u1", status: "idle", plan: null });
+    expect(ids(state, "t1")).toEqual(ids(before, "t1"));
+    expect(state.order).toEqual(["t2", "t1"]);
+  });
+});

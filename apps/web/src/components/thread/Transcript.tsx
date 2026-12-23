@@ -1,35 +1,79 @@
+import type { ThreadState, TranscriptItem } from "@nok/client-runtime";
 import type { ApprovalDecision, PlanStep } from "@nok/contracts";
+import { Button } from "@nok/ui/components/button";
 import { ArrowDown } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import type { TranscriptItem } from "@/lib/thread-store";
-import { age } from "@/lib/time";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RepoScope } from "@/lib/tool-summary";
-import { ApprovalRow } from "./ApprovalRow";
-import { Markdown } from "./Markdown";
-import { Notice } from "./Notice";
-import { PlanBlock } from "./PlanBlock";
-import { ToolRow } from "./ToolRow";
+import { editsByTurn } from "@/lib/turn-edits";
+import { proposedPlan, splitSubthreads, workByTurn } from "@/lib/turn-work";
+import { turnsOf } from "@/lib/turns";
+import { EditedFiles } from "./EditedFiles";
+import { SubthreadRows } from "./SubthreadRows";
+import { ThreadDial } from "./ThreadDial";
+import { TranscriptRow } from "./TranscriptRow";
+import { TurnWorkRow } from "./TurnWorkRow";
+import type { MessageActions } from "./UserMessage";
 
 interface TranscriptProps {
   items: TranscriptItem[];
+  /** Threads this one's agents started, shown in the turn that did. */
+  subthreads: ThreadState[];
   plan?: PlanStep[] | null;
   repos?: RepoScope;
-  onAnswer: (approvalId: string, decision: ApprovalDecision) => void;
+  /** Height of the composer floating over the bottom, which the end of the thread clears. */
+  dockHeight: number;
+  running: boolean;
+  /** When the current turn started; null when none is running. */
+  startedAt: number | null;
+  /** Missing where the messages aren't the user's. */
+  actions?: MessageActions;
+  onAnswer: (approvalId: string, decision: ApprovalDecision, always?: boolean) => void;
 }
 
-export function Transcript({ items, plan = null, repos, onAnswer }: TranscriptProps) {
+/** The thread column: fixed max width, left-aligned so it never jumps when panes open. */
+export const COLUMN = "w-full max-w-3xl";
+
+export function Transcript({
+  items,
+  subthreads,
+  plan = null,
+  repos,
+  dockHeight,
+  running,
+  startedAt,
+  actions,
+  onAnswer,
+}: TranscriptProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
+  const seen = useRef(items);
   const [behind, setBehind] = useState(false);
+  const turns = useMemo(() => turnsOf(items), [items]);
+  const work = useMemo(() => workByTurn(items), [items]);
+  const lastMessage = items.findLastIndex((it) => it.kind === "user");
+  const edits = useMemo(() => editsByTurn(items, running), [items, running]);
 
   // Follow new output while the reader is at the bottom; leave them alone if they scrolled up.
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-run whenever items change.
   useLayoutEffect(() => {
     const el = scroller.current;
+    // What you just sent is always worth seeing.
+    if (seen.current !== items && items.at(-1)?.kind === "user") pinned.current = true;
     if (el && pinned.current) el.scrollTop = el.scrollHeight;
-    else if (!pinned.current) setBehind(true);
-  }, [items, plan]);
+    else if (!pinned.current && seen.current !== items) setBehind(true);
+    seen.current = items;
+  }, [items, plan, running, dockHeight]);
+
+  // Resizing the window or a pane rewraps the text; stay at the bottom through it.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const jump = () => {
     const el = scroller.current;
@@ -48,83 +92,55 @@ export function Transcript({ items, plan = null, repos, onAnswer }: TranscriptPr
           pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
           if (pinned.current) setBehind(false);
         }}
-        className="flex min-h-0 flex-1 justify-center overflow-y-auto px-10 pt-5 pb-4"
+        style={{ paddingBottom: dockHeight, scrollPaddingBottom: dockHeight }}
+        className="min-h-0 flex-1 scroll-pt-8 overflow-y-auto px-8 pt-8"
       >
-        <div className="flex w-full max-w-3xl flex-col gap-5.5" aria-live="polite">
+        <div className={`${COLUMN} mx-auto flex flex-col gap-4`} aria-live="polite">
           {items.map((item, index) => {
             // Position + id: unique even if a provider reuses ids across turns. Items only append
-            // (approvals leave from the end), so keys stay stable.
+            // and leave from the end, so keys stay stable.
             const key = `${index}-${item.id}`;
-            switch (item.kind) {
-              case "user":
-                return (
-                  <div
-                    key={key}
-                    className="max-w-[80%] self-end rounded-panel bg-bubble px-3.5 py-2.5 text-base whitespace-pre-wrap"
-                  >
-                    {item.text}
-                  </div>
-                );
-              case "assistant":
-                return (
-                  <div
-                    key={key}
-                    className="flex flex-col gap-3 text-base leading-relaxed text-fg-strong"
-                  >
-                    <Markdown text={item.text} />
-                    {item.streaming && (
-                      <span
-                        aria-hidden="true"
-                        className="-mt-3 inline-block h-4 w-1.5 animate-nok-pulse bg-ink"
-                      />
-                    )}
-                  </div>
-                );
-              case "tools":
-                return (
-                  <div key={key} className="flex flex-col border-l-2 border-panel-line py-1 pl-3.5">
-                    {item.calls.map((call) => (
-                      <ToolRow key={call.id} call={call} repos={repos} />
-                    ))}
-                  </div>
-                );
-              case "approval":
-                return (
-                  <ApprovalRow
-                    key={key}
-                    approval={item.approval}
-                    repos={repos}
-                    onAnswer={onAnswer}
-                  />
-                );
-              case "error":
-                return (
-                  <Notice key={key} tone="danger">
-                    {item.message}
-                  </Notice>
-                );
-              case "resumed":
-                return (
-                  <Notice key={key}>
-                    Resumed from Claude Code · {age(item.updatedAt)} ago. Earlier messages stay in
-                    Claude Code.
-                  </Notice>
-                );
-              case "plan":
-                return plan ? <PlanBlock key={key} steps={plan} /> : null;
-              default:
-                return null;
-            }
+            const files = edits.get(index);
+            const all = work.get(index);
+            const { work: turn, started } = splitSubthreads(all, subthreads);
+            // A turn's steps are in its work row, so only a proposed plan shows where it came.
+            const shown =
+              item.kind === "tools" && work.size > 0
+                ? { ...item, calls: item.calls.filter(proposedPlan) }
+                : item;
+            return (
+              <Fragment key={key}>
+                <TranscriptRow
+                  item={shown}
+                  plan={plan}
+                  repos={repos}
+                  actions={actions}
+                  running={running}
+                  latest={index === lastMessage}
+                  onAnswer={onAnswer}
+                />
+                {turn && <TurnWorkRow work={turn} startedAt={startedAt} repos={repos} />}
+                {started.length > 0 && <SubthreadRows threads={started} />}
+                {files && <EditedFiles files={files} repos={repos} />}
+              </Fragment>
+            );
           })}
         </div>
       </div>
+      {turns.length > 1 && (
+        <ThreadDial
+          turns={turns}
+          scroller={scroller}
+          className="absolute inset-y-0 left-1 z-10 my-auto"
+        />
+      )}
       {behind && (
         <Button
-          size="sm"
           onClick={jump}
-          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full"
+          style={{ bottom: dockHeight }}
+          className="absolute left-1/2 -translate-x-1/2 rounded-full shadow-float"
         >
-          <ArrowDown strokeWidth={1.75} />
+          <ArrowDown className="size-3.5" strokeWidth={1.75} />
           Jump to latest
         </Button>
       )}

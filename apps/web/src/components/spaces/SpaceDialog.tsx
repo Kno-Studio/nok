@@ -1,16 +1,18 @@
-import type { RepoInfo, Space } from "@nok/contracts";
-import { Plus, X } from "lucide-react";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { Notice } from "@/components/thread/Notice";
-import { Button } from "@/components/ui/button";
+import type { Profile, RepoInfo, Space } from "@nok/contracts";
+import { Button } from "@nok/ui/components/button";
 import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+} from "@nok/ui/components/dialog";
+import { Input } from "@nok/ui/components/input";
+import { NoticeRow } from "@nok/ui/components/notice-row";
+import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
+import { Toggle } from "@nok/ui/components/toggle";
+import { Plus, X } from "lucide-react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { RepoLine } from "./RepoLine";
 
 export interface SpaceDialogProps {
@@ -19,7 +21,11 @@ export interface SpaceDialogProps {
   space?: Space;
   inspectRepo: (path: string) => Promise<RepoInfo>;
   suggestRepos: () => Promise<RepoInfo[]>;
-  onSave: (name: string, repoPaths: string[]) => Promise<unknown>;
+  /** Shown as a choice only when there's more than one. */
+  profiles?: Profile[];
+  /** Where a new space goes. */
+  defaultProfileId?: string;
+  onSave: (name: string, repoPaths: string[], profileId?: string) => Promise<unknown>;
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -30,6 +36,8 @@ export function SpaceDialog({
   space,
   inspectRepo,
   suggestRepos,
+  profiles = [],
+  defaultProfileId,
   onSave,
 }: SpaceDialogProps) {
   const nameId = useId();
@@ -43,6 +51,7 @@ export function SpaceDialog({
   const [suggestions, setSuggestions] = useState<RepoInfo[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [profileId, setProfileId] = useState<string | undefined>(undefined);
 
   // The callback changes identity on every daemon update; only opening should reset the form.
   const suggest = useRef(suggestRepos);
@@ -57,9 +66,10 @@ export function SpaceDialog({
     setPath("");
     setPathError(null);
     setSaveError(null);
+    setProfileId(space?.profileId ?? defaultProfileId);
     setSuggestions(null);
     suggest.current().then(setSuggestions, () => setSuggestions([]));
-  }, [open, space]);
+  }, [open, space, defaultProfileId]);
 
   const add = (repo: RepoInfo) => {
     if (repos.some((r) => r.path === repo.path)) return;
@@ -97,6 +107,7 @@ export function SpaceDialog({
     onSave(
       name.trim(),
       repos.map((r) => r.path),
+      profileId,
     )
       .then(
         () => onOpenChange(false),
@@ -111,10 +122,10 @@ export function SpaceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false}>
         <form onSubmit={save} className="flex flex-col gap-5">
-          <DialogTitle>{space ? "Edit space" : "New space"}</DialogTitle>
+          <DialogTitle>{space ? `Edit ${space.name}` : "New space"}</DialogTitle>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={nameId} className="text-xs font-medium text-fg-2">
+            <label htmlFor={nameId} className="text-xs font-semibold text-fg-2">
               Name
             </label>
             <Input
@@ -129,10 +140,27 @@ export function SpaceDialog({
             />
           </div>
 
-          <section aria-label="Repos in this space" className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-fg-2">Repos</span>
+          {profiles.length > 1 && (
+            <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+              <legend className="pb-1.5 text-xs font-semibold text-fg-2">Profile</legend>
+              <div className="flex flex-wrap gap-1">
+                {profiles.map((p) => (
+                  <Toggle
+                    key={p.id}
+                    pressed={profileId === p.id}
+                    onPressedChange={() => setProfileId(p.id)}
+                  >
+                    {p.name}
+                  </Toggle>
+                ))}
+              </div>
+            </fieldset>
+          )}
+
+          <section aria-label="Folders in this space" className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-fg-2">Folders</span>
             {repos.length === 0 ? (
-              <p className="text-note text-fg-muted">
+              <p className="text-sm text-fg-3">
                 Add at least one. The first is where the agent works; the others it can read and
                 edit too.
               </p>
@@ -159,12 +187,12 @@ export function SpaceDialog({
             )}
             <div className="flex gap-2 pt-1">
               <label htmlFor={pathId} className="sr-only">
-                Repo path
+                Folder path
               </label>
               <Input
                 id={pathId}
                 value={path}
-                placeholder="Paste a repo path, e.g. ~/dev/api"
+                placeholder="Paste a path, e.g. ~/dev/api"
                 aria-invalid={pathError ? true : undefined}
                 className="font-mono text-xs"
                 onChange={(e) => {
@@ -188,14 +216,16 @@ export function SpaceDialog({
                 {checking ? "Checking…" : "Add"}
               </Button>
             </div>
-            {pathError && <p className="text-note text-danger">{pathError}</p>}
+            {pathError && <p className="text-sm text-danger">{pathError}</p>}
           </section>
 
           {(suggestions === null || unused.length > 0) && (
             <section aria-label="Suggested repos" className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-fg-2">Recent in Claude Code</span>
+              <span className="text-xs font-semibold text-fg-2">Recent with your agents</span>
               {suggestions === null ? (
-                <p className="text-note text-fg-subtle">Looking for repos…</p>
+                <Loading label="Looking for repos" className="-mx-2">
+                  <SkeletonRows rows={3} />
+                </Loading>
               ) : (
                 <div className="-mx-2 flex max-h-48 flex-col overflow-y-auto">
                   {unused.map((repo) => (
@@ -208,7 +238,7 @@ export function SpaceDialog({
                     >
                       <RepoLine
                         repo={repo}
-                        action={<Plus aria-hidden="true" className="size-3.5 text-fg-muted" />}
+                        action={<Plus aria-hidden="true" className="size-3.5 text-fg-3" />}
                       />
                     </button>
                   ))}
@@ -217,7 +247,7 @@ export function SpaceDialog({
             </section>
           )}
 
-          {saveError && <Notice tone="danger">{saveError}</Notice>}
+          {saveError && <NoticeRow tone="danger">{saveError}</NoticeRow>}
 
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="ghost" />}>Cancel</DialogClose>

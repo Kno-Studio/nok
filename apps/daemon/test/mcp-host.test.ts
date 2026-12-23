@@ -12,7 +12,13 @@ let url: string;
 
 beforeEach(async () => {
   mcp = createMcpHost();
-  server = await startServer({ port: 0, hub: createHub(), mcp, handle: async () => ({}) as never });
+  server = await startServer({
+    port: 0,
+    hub: createHub(),
+    mcp,
+    handle: async () => ({}) as never,
+    token: "t",
+  });
   url = `http://127.0.0.1:${server.port}/mcp`;
 });
 

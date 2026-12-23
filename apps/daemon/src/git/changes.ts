@@ -35,7 +35,7 @@ function parseNameStatus(out: string): Map<string, FileStatus> {
   return map;
 }
 
-function parseNumstat(out: string): Map<string, [number | null, number | null]> {
+export function parseNumstat(out: string): Map<string, [number | null, number | null]> {
   const parts = out.split("\0");
   const map = new Map<string, [number | null, number | null]>();
   for (let i = 0; i < parts.length - 1; ) {

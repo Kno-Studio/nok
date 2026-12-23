@@ -37,7 +37,9 @@ describe("thread manager", () => {
     expect(published.map((m) => (m.kind === "event" ? m.event.type : m.kind))).toEqual([
       "thread_space",
       "thread_workspace",
+      "thread_agent",
       "thread_model",
+      "thread_permission",
       "thread_status",
       "message",
       "session_started",
@@ -47,10 +49,29 @@ describe("thread manager", () => {
     ]);
     expect(published[0]).toMatchObject({ threadId, spaceId: "sp_1" });
     expect(published[1]).toMatchObject({ threadId, mode: "local", repos: [] });
-    expect(published[2]).toMatchObject({ threadId, model: "default" });
-    expect(published[3]).toMatchObject({ threadId, status: "running" });
-    expect(published[4]).toMatchObject({ event: { role: "user", text: "fix it" } });
+    expect(published[2]).toMatchObject({ threadId, agent: "claude", from: null });
+    expect(published[3]).toMatchObject({ threadId, model: "default" });
+    expect(published[4]).toMatchObject({ threadId, mode: "supervised" });
+    expect(published[5]).toMatchObject({ threadId, status: "running" });
+    expect(published[6]).toMatchObject({ event: { role: "user", text: "fix it" } });
     expect(published.at(-1)).toMatchObject({ status: "idle", turnStartedAt: null });
+  });
+
+  it("sends images with the prompt and shows them on the user's message", async () => {
+    const adapter = createFakeAdapter(turn);
+    const published: ServerMessage[] = [];
+    const threads = createThreadManager({
+      runTurn: adapter,
+      publish: (m) => published.push(m),
+      locateImage: (id) => ({ path: `/att/${id}`, mime: "image/png" }),
+    });
+    const id = `${"c".repeat(32)}.png`;
+    threads.start("", "sp_1", "local", "default", undefined, "claude", "supervised", [id]);
+    await vi.waitFor(() => expect(adapter.inputs).toHaveLength(1));
+    expect(adapter.inputs[0]?.images).toEqual([{ path: `/att/${id}`, mime: "image/png" }]);
+    expect(published.find((m) => m.kind === "event")).toMatchObject({
+      event: { role: "user", text: "", images: [id] },
+    });
   });
 
   it("resumes the provider session on the next turn", async () => {
@@ -103,6 +124,7 @@ describe("thread manager", () => {
       newId: () => "r1",
     });
     const resume = {
+      agent: "claude" as const,
       sessionId: "old-1",
       cwd: "/dev/shop-web/app",
       title: "Checkout",

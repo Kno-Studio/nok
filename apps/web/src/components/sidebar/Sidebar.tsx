@@ -1,91 +1,154 @@
-import type { Space } from "@nok/contracts";
-import { Plus, Wrench } from "lucide-react";
-import type { ReactNode } from "react";
+import {
+  activeProfileId,
+  activeSpace,
+  desktopBridge,
+  spacesOf,
+  type ThreadState,
+} from "@nok/client-runtime";
+import { Button } from "@nok/ui/components/button";
+import { PageDots } from "@nok/ui/components/page-dots";
+import { SwipePages } from "@nok/ui/components/swipe-pages";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@nok/ui/components/tooltip";
+import { cn } from "cn";
+import { Search, Settings } from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { NokMark } from "@/components/NokMark";
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { SidebarRow } from "./SidebarRow";
-import { SpaceRow } from "./SpaceRow";
+import { useFolderDrop } from "@/hooks/useFolderDrop";
+import { Keys } from "@/shortcuts/Keys";
+import type { ShortcutId } from "@/shortcuts/registry";
+import { useAppearance } from "@/state/appearance";
+import { getSession, useNok } from "@/state/session";
+import { openSettings, showThread, ui } from "@/state/ui";
+import { ProfilePage } from "./ProfilePage";
+import { ProfileSwitcher } from "./ProfileSwitcher";
+import { SidebarSkeleton } from "./SidebarSkeleton";
+import { WorkingThreads } from "./WorkingThreads";
 
-interface SidebarProps {
-  spaces: Space[] | null;
-  activeSpaceId: string | undefined;
-  onSelectSpace: (spaceId: string) => void;
-  onNewSpace: () => void;
-  onRenameSpace: (space: Space, name: string) => void;
-  onEditRepos: (space: Space) => void;
-  onRemoveSpace: (space: Space) => void;
-  onNewThread: () => void;
-  onSetup: () => void;
-  threads?: ReactNode;
+function FooterAction({
+  label,
+  keys,
+  onClick,
+  children,
+}: {
+  label: string;
+  keys: ShortcutId;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button variant="quiet" size="icon-sm" aria-label={label} onClick={onClick}>
+            {children}
+          </Button>
+        }
+      />
+      <TooltipContent side="top">
+        {label} <Keys id={keys} />
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
-export function Sidebar({
-  spaces,
-  activeSpaceId,
-  onSelectSpace,
-  onNewSpace,
-  onRenameSpace,
-  onEditRepos,
-  onRemoveSpace,
-  onNewThread,
-  onSetup,
-  threads,
-}: SidebarProps) {
+const wantsAttention = (t: ThreadState) => t.status === "waiting" || t.unread;
+
+/** A page per profile, swiped with two fingers; the name and the dots follow the swipe. */
+export function Sidebar() {
+  const profiles = useNok((s) => s.profiles);
+  const current = useNok(activeProfileId);
+  const spaces = useNok((s) => s.spaces);
+  const threads = useNok((s) => s.threads);
+  const activeSpaceId = useNok((s) => activeSpace(s)?.id ?? null);
+  const activeThreadId = useNok((s) => s.activeThreadId);
+  const [near, setNear] = useState(current);
+  useEffect(() => setNear(current), [current]);
+
+  const drop = useFolderDrop();
+  const flipped = useAppearance((a) => a.sidebarSide === "right");
+  const treeLines = useAppearance((a) => a.treeLines);
+  const swipeProfiles = useAppearance((a) => a.swipeProfiles);
+
+  const threadsBySpace = useMemo(() => {
+    const map = new Map<string, ThreadState[]>();
+    for (const id of threads.order) {
+      const thread = threads.byId[id];
+      if (!thread?.spaceId || thread.parent) continue;
+      map.set(thread.spaceId, [...(map.get(thread.spaceId) ?? []), thread]);
+    }
+    return map;
+  }, [threads]);
+
+  const select = (profileId: string) => {
+    if (profileId === current) return;
+    getSession().selectProfile(profileId);
+    showThread();
+  };
+
   return (
-    <aside className="relative isolate flex h-full min-w-0 flex-col px-3 pt-2.5 pb-3.5">
-      <div className="flex h-8 items-center justify-between pr-1 pl-2.5">
-        <div className="flex items-center gap-2">
-          <NokMark />
-          <span className="text-base font-semibold tracking-brand">nok</span>
-        </div>
-        {spaces && spaces.length > 0 && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="New thread"
-                  onClick={onNewThread}
-                >
-                  <Plus className="size-3.75" strokeWidth={1.75} />
-                </Button>
-              }
-            />
-            <TooltipContent side="right">New thread</TooltipContent>
-          </Tooltip>
+    <aside
+      aria-label="Sidebar"
+      data-tree-lines={treeLines ? "on" : "off"}
+      className={cn(
+        "flex h-full min-w-0 flex-col bg-raised transition-colors",
+        drop.over && "bg-selected",
+      )}
+      {...drop.props}
+    >
+      <div
+        className={cn(
+          "app-drag flex h-header shrink-0 items-center gap-1",
+          flipped ? "pr-toggle pl-4" : "pr-2 pl-toggle-inset",
         )}
+      >
+        <NokMark size={14} />
+        <ProfileSwitcher shown={near} />
       </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex items-baseline justify-between px-2.5 pt-5.5 pb-2">
-          <span className="text-xs font-semibold text-ink">Spaces</span>
-        </div>
-        <nav aria-label="Spaces" className="flex flex-col gap-px">
-          {spaces?.map((space) => (
-            <SpaceRow
-              key={space.id}
-              space={space}
-              active={space.id === activeSpaceId}
-              onSelect={() => onSelectSpace(space.id)}
-              onRename={(name) => onRenameSpace(space, name)}
-              onEditRepos={() => onEditRepos(space)}
-              onRemove={() => onRemoveSpace(space)}
-            />
-          ))}
-          <SidebarRow icon={<Plus />} label="New space" tone="muted" onClick={onNewSpace} />
-        </nav>
-        {spaces && spaces.length > 0 && (
-          <div className="flex flex-col gap-1.5 px-2.5 pt-6">
-            <span className="text-meta text-fg-subtle">Threads</span>
-            {threads ?? <p className="text-note text-fg-muted">No threads in this space yet.</p>}
-          </div>
+      {profiles && spaces ? (
+        <SwipePages
+          className="min-h-0 flex-1"
+          current={current}
+          swipeable={swipeProfiles}
+          onFingers={desktopBridge()?.onFingers}
+          onNear={setNear}
+          onSettle={select}
+          pages={profiles.map((profile) => ({
+            id: profile.id,
+            content: (
+              <ProfilePage
+                spaces={spacesOf(spaces, profile.id)}
+                threadsBySpace={threadsBySpace}
+                activeSpaceId={activeSpaceId}
+                activeThreadId={activeThreadId}
+              />
+            ),
+          }))}
+        />
+      ) : (
+        <SidebarSkeleton />
+      )}
+      <WorkingThreads />
+      <div className="flex shrink-0 items-center justify-between p-2">
+        <FooterAction label="Settings" keys="settings" onClick={() => openSettings()}>
+          <Settings className="size-4" strokeWidth={1.75} />
+        </FooterAction>
+        {profiles && profiles.length > 1 && (
+          <PageDots
+            label="Profiles"
+            current={near}
+            onSelect={select}
+            pages={profiles.map((profile) => ({
+              id: profile.id,
+              label: profile.name,
+              attention: spacesOf(spaces, profile.id).some((space) =>
+                threadsBySpace.get(space.id)?.some(wantsAttention),
+              ),
+            }))}
+          />
         )}
-      </div>
-
-      <div className="flex flex-col gap-px pt-2">
-        <SidebarRow icon={<Wrench />} label="Setup" tone="nav" onClick={onSetup} />
+        <FooterAction label="Search" keys="palette" onClick={() => ui.set({ paletteOpen: true })}>
+          <Search className="size-4" strokeWidth={1.75} />
+        </FooterAction>
       </div>
     </aside>
   );

@@ -18,7 +18,11 @@ describe("Claude normaliser on a recorded turn", () => {
 
   it("starts with the session and ends with done", () => {
     expect(events[0]).toMatchObject({ type: "session_started", provider: "claude" });
-    expect(events.at(-1)).toEqual({ type: "done", reason: "completed" });
+    expect(events.at(-1)).toEqual({
+      type: "done",
+      reason: "completed",
+      checkpoint: expect.any(String),
+    });
   });
 
   it("emits every tool call, in order, at the top level", () => {
@@ -189,6 +193,29 @@ describe("Claude normaliser: limits and plans", () => {
       n.push(line({ type: "rate_limit_event", rate_limit_info: { status: "allowed" } })),
     ).toEqual([
       { type: "rate_limit", status: "allowed", window: null, usedPercent: null, resetsAt: null },
+    ]);
+  });
+
+  it("reads usage from the limit's own window, where newer versions put it", () => {
+    const events = createClaudeNormalizer().push(
+      line({
+        type: "rate_limit_event",
+        rate_limit_info: {
+          status: "allowed",
+          rateLimitType: "five_hour",
+          unifiedWindows: { five_hour: { utilization: 0.08 }, seven_day: { utilization: 0.33 } },
+        },
+      }),
+    );
+    expect(events).toMatchObject([
+      {
+        type: "rate_limit",
+        usedPercent: 8,
+        windows: [
+          { window: "5-hour", usedPercent: 8, resetsAt: null },
+          { window: "weekly", usedPercent: 33, resetsAt: null },
+        ],
+      },
     ]);
   });
 

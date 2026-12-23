@@ -7,11 +7,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { UnsequencedPush } from "@nok/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  type ClaudeProcess,
-  createClaudeAdapter,
-  type SpawnClaude,
-} from "../../src/adapters/claude/run-turn.ts";
+import { createClaudeAdapter, type SpawnClaude } from "../../src/adapters/claude/run-turn.ts";
+import type { ClaudeProcess } from "../../src/adapters/claude/session.ts";
 import { createHub } from "../../src/hub.ts";
 import { createMcpHost, type McpHost } from "../../src/mcp/host.ts";
 import { createThreadManager } from "../../src/orchestrator/threads.ts";
@@ -78,7 +75,13 @@ let configDir: string;
 
 beforeEach(async () => {
   mcp = createMcpHost();
-  server = await startServer({ port: 0, hub: createHub(), mcp, handle: async () => ({}) as never });
+  server = await startServer({
+    port: 0,
+    hub: createHub(),
+    mcp,
+    handle: async () => ({}) as never,
+    token: "t",
+  });
   configDir = mkdtempSync(join(tmpdir(), "nok-run-"));
 });
 afterEach(() => server.close());

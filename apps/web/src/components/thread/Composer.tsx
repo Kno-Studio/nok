@@ -1,7 +1,13 @@
 import type { RepoFile } from "@nok/contracts";
+import { Button } from "@nok/ui/components/button";
+import { ImagePreview } from "@nok/ui/components/image-preview";
+import { ImageThumb } from "@nok/ui/components/image-thumb";
+import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { cn } from "cn";
 import { ArrowUp, FileText, Paperclip, Square } from "lucide-react";
 import {
+  type ClipboardEvent,
+  type DragEvent,
   type FormEvent,
   type KeyboardEvent,
   type MouseEvent,
@@ -10,40 +16,51 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
+import { useComposerImages } from "@/hooks/useComposerImages";
+import { useDraft } from "@/hooks/useDraft";
 import { matchFiles, mention, mentionAt } from "@/lib/file-match";
+import { IMAGE_ACCEPT, imageFiles } from "@/lib/images";
 
 interface ComposerProps {
+  /** Whose unsent text this is: a thread or a space. */
+  draft: string;
   placeholder?: string;
   label?: string;
-  variant?: "start" | "reply";
+  size?: "start" | "reply";
   running?: boolean;
   onStop?: () => void;
-  onSubmit?: (text: string) => void;
+  onSubmit?: (text: string, images: string[]) => void;
   files?: () => Promise<RepoFile[]>;
   multiRepo?: boolean;
-  above?: ReactNode;
+  /** Chips for repos, model, mode and worktree; they sit under the block. */
+  options?: ReactNode;
 }
 
+/** A see-through block: text on top, attach and send below, chips underneath. */
 export function Composer({
+  draft,
   placeholder = "Describe a task, paste an error, or @ a file",
   label = "Task",
-  variant = "start",
+  size = "start",
   running = false,
   onStop,
   onSubmit,
   files,
   multiRepo = false,
-  above,
+  options,
 }: ComposerProps) {
   const id = useId();
   const input = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(draft);
   const [picker, setPicker] = useState<{ start: number; query: string } | null>(null);
   const [all, setAll] = useState<RepoFile[] | null>(null);
   const [selected, setSelected] = useState(0);
-  const canSend = !running && onSubmit !== undefined && text.trim().length > 0;
+  const images = useComposerImages(draft);
+  const imagePicker = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
+  const hasContent = text.trim().length > 0 || images.images.length > 0;
+  const canSend = !running && onSubmit !== undefined && hasContent && !images.uploading;
   const matches = picker && all ? matchFiles(all, picker.query) : [];
 
   const track = (value: string, caret: number) => {
@@ -57,31 +74,40 @@ export function Composer({
     if (!picker) return;
     const caret = input.current?.selectionStart ?? text.length;
     const inserted = `${mention(file, multiRepo)} `;
-    const next = text.slice(0, picker.start) + inserted + text.slice(caret);
-    setText(next);
+    setText(text.slice(0, picker.start) + inserted + text.slice(caret));
     setPicker(null);
     const at = picker.start + inserted.length;
     requestAnimationFrame(() => input.current?.setSelectionRange(at, at));
   };
 
-  const attach = () => {
-    const el = input.current;
-    if (!el) return;
-    const caret = el.selectionStart ?? text.length;
-    const gap = caret > 0 && !/\s/.test(text[caret - 1] ?? "") ? " " : "";
-    const next = `${text.slice(0, caret)}${gap}@${text.slice(caret)}`;
-    setText(next);
-    el.focus();
-    const at = caret + gap.length + 1;
-    requestAnimationFrame(() => el.setSelectionRange(at, at));
-    track(next, at);
-  };
-
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
     if (!canSend || !onSubmit) return;
-    onSubmit(text.trim());
+    onSubmit(text.trim(), images.ids);
     setText("");
+    images.clear();
+  };
+
+  // Text pastes as usual; only a paste that holds images is taken over.
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = imageFiles(e.clipboardData.files);
+    if (files.length === 0) return;
+    e.preventDefault();
+    images.add(files);
+  };
+
+  const carriesFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
+  const onDragOver = (e: DragEvent<HTMLFormElement>) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    setDragging(true);
+  };
+  const onDrop = (e: DragEvent<HTMLFormElement>) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    setDragging(false);
+    images.add(imageFiles(e.dataTransfer.files));
+    input.current?.focus();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -108,23 +134,33 @@ export function Composer({
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
   };
 
-  // Clicks on the card's empty space land in the text, not on nothing.
+  // Clicks on the block's empty space land in the text, not on nothing.
   const focusInput = (e: MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) input.current?.focus();
   };
 
   return (
-    <form onSubmit={submit} className="relative">
+    <form
+      onSubmit={submit}
+      onDragOver={onDragOver}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={onDrop}
+      className="relative"
+    >
       {picker && (
         <div
           role="listbox"
           aria-label="Files"
-          className="absolute inset-x-0 bottom-full z-20 mb-2 flex flex-col rounded-row bg-surface p-1 shadow-float"
+          className="absolute inset-x-0 bottom-full z-20 mb-2 flex flex-col rounded-row glass p-1 shadow-float"
         >
           {all === null ? (
-            <span className="px-2.5 py-1.5 text-note text-fg-muted">Loading files…</span>
+            <Loading label="Loading files">
+              <SkeletonRows rows={4} icon />
+            </Loading>
           ) : matches.length === 0 ? (
-            <span className="px-2.5 py-1.5 text-note text-fg-muted">No matching files</span>
+            <span className="px-2 py-1 text-sm text-fg-3">No matching files</span>
           ) : (
             matches.map((file, i) => (
               <button
@@ -137,29 +173,44 @@ export function Composer({
                   pick(file);
                 }}
                 className={cn(
-                  "flex h-7.5 items-center gap-2 rounded-control px-2.5 text-left text-sm",
+                  "flex h-row items-center gap-2 rounded-control px-2 text-left text-sm",
                   i === selected && "bg-hover",
                 )}
               >
-                <FileText className="size-3.5 shrink-0 text-fg-muted" strokeWidth={1.75} />
-                <span className="truncate text-ink">{file.path}</span>
+                <FileText className="size-4 shrink-0 text-fg-3" strokeWidth={1.75} />
+                <span className="truncate text-fg">{file.path}</span>
                 {multiRepo && (
-                  <span className="ml-auto shrink-0 text-note text-fg-subtle">{file.repo}</span>
+                  <span className="ml-auto shrink-0 text-xs text-fg-3">{file.repo}</span>
                 )}
               </button>
             ))
           )}
         </div>
       )}
-      {above}
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: a pointer convenience; the textarea is reachable by keyboard. */}
       <div
         onClick={focusInput}
         className={cn(
-          "flex cursor-text flex-col rounded-composer border border-line bg-surface shadow-composer transition-colors duration-150 focus-within:border-line-strong",
-          variant === "start" ? "gap-1 p-2" : "gap-0.5 p-1.75",
+          "flex cursor-text flex-col gap-1 rounded-panel border border-line glass p-2 transition-shadow focus-within:ring-1 focus-within:ring-line-strong",
+          dragging && "ring-2 ring-ink",
         )}
       >
+        {images.images.length > 0 && (
+          <ul aria-label="Images" className="flex flex-wrap gap-2 px-1 pt-1">
+            {images.images.map((image) => (
+              <li key={image.key}>
+                <ImageThumb
+                  size="sm"
+                  src={image.url}
+                  alt={image.name}
+                  busy={!image.id}
+                  onOpen={() => setPreview(image)}
+                  onRemove={() => images.remove(image.key)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
         <label htmlFor={id} className="sr-only">
           {label}
         </label>
@@ -176,49 +227,67 @@ export function Composer({
           }}
           onBlur={() => setPicker(null)}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
           placeholder={placeholder}
           className={cn(
-            "field-sizing-content max-h-72 w-full resize-none bg-transparent px-2 text-ink outline-none placeholder:text-fg-placeholder",
-            variant === "start" ? "min-h-15 pt-1.5 text-input" : "min-h-8 pt-1 text-reply",
+            "field-sizing-content max-h-72 w-full resize-none bg-transparent px-2 pt-1 text-base text-fg outline-none placeholder:text-fg-4",
+            size === "start" ? "min-h-16" : "min-h-8",
           )}
         />
-        {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: same pointer convenience as the card. */}
-        <div onClick={focusInput} className="flex items-center gap-1">
-          {files && (
-            <Button
-              variant="ghost"
-              size="icon"
-              type="button"
-              aria-label="Mention a file"
-              onClick={attach}
-              className="text-fg-subtle"
-            >
-              <Paperclip className="size-4" strokeWidth={1.75} />
-            </Button>
-          )}
-          <span className="ml-auto" />
-          {!running && text.trim() && (
-            <span className="mr-1.5 hidden items-center gap-1 text-xs text-fg-subtle sm:inline-flex">
-              <Kbd>⇧</Kbd>
-              <Kbd>↵</Kbd> new line
-            </span>
-          )}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: same pointer convenience as the block. */}
+        <div onClick={focusInput} className="flex items-center justify-between">
+          <Button
+            variant="ghost"
+            size="icon"
+            type="button"
+            aria-label="Add images"
+            title="Add images, or paste or drop them here"
+            onClick={() => imagePicker.current?.click()}
+            className="text-fg-3"
+          >
+            <Paperclip className="size-4" strokeWidth={1.75} />
+          </Button>
+          <input
+            ref={imagePicker}
+            type="file"
+            accept={IMAGE_ACCEPT}
+            multiple
+            hidden
+            onChange={(e) => {
+              images.add([...(e.target.files ?? [])]);
+              e.target.value = "";
+              input.current?.focus();
+            }}
+          />
           {running ? (
-            <Button type="button" size="send" aria-label="Stop" onClick={onStop}>
+            <Button
+              type="button"
+              size="send"
+              aria-label="Stop"
+              onClick={onStop}
+              className="ml-auto"
+            >
               <Square className="size-3.5 fill-current" strokeWidth={2} />
             </Button>
           ) : (
             <Button
               type="submit"
               size="send"
-              aria-label={variant === "start" ? "Start thread" : "Send"}
+              aria-label={size === "start" ? "Start thread" : "Send"}
               disabled={!canSend}
+              className="ml-auto"
             >
               <ArrowUp className="size-4" strokeWidth={2} />
             </Button>
           )}
         </div>
       </div>
+      <ImagePreview
+        src={preview?.url ?? null}
+        alt={preview?.name ?? ""}
+        onClose={() => setPreview(null)}
+      />
+      {options && <div className="flex flex-wrap items-center gap-1 px-1 pt-1">{options}</div>}
     </form>
   );
 }
