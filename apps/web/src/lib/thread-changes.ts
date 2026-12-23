@@ -27,6 +27,8 @@ export function threadChanges(before: ThreadsState | null, now: ThreadsState): T
           : thread.status === "idle" && was.status === "running"
             ? "finished"
             : null;
+    // A sub-thread's result matters to its main thread, which says when it's done.
+    if (kind === "finished" && thread.parent) continue;
     if (kind) changes.push({ threadId: id, title: thread.title, kind });
   }
   return changes;

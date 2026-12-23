@@ -73,7 +73,11 @@ describe("Codex normalizer", () => {
       usedPercent: 12,
       resetsAt: 1_800_000_000_000,
     });
-    expect(events.at(-1)).toEqual({ type: "done", reason: "completed" });
+    expect(events.at(-1)).toEqual({
+      type: "done",
+      reason: "completed",
+      checkpoint: expect.any(String),
+    });
   });
 
   it("ignores other threads but keeps account-wide rate limits", () => {

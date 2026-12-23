@@ -68,7 +68,7 @@ describe("storage", () => {
     const run = daemon(db);
     const id = run.threads.start("fix it", "sp_1");
     await run.until(() => run.status(id)?.status === "idle");
-    const stored = createEventStore(db).load();
+    const stored = createEventStore(db).load().pushes;
     expect(stored.some((p) => p.kind === "event" && p.event.type === "message_delta")).toBe(false);
     expect(stored.some((p) => p.kind === "event" && p.event.type === "message")).toBe(true);
   });
@@ -115,7 +115,7 @@ describe("storage", () => {
   it("creates the database file and its folder", () => {
     const path = join(mkdtempSync(join(tmpdir(), "nok-db-")), "nested", "nok.db");
     const db = openDb(path);
-    expect(createEventStore(db).load()).toEqual([]);
+    expect(createEventStore(db).load().pushes).toEqual([]);
   });
 });
 
@@ -145,7 +145,7 @@ describe("threads in spaces", () => {
       publish: () => {},
       reposFor: (spaceId) => (spaceId === "sp_1" ? repos : []),
     });
-    restarted.restore(createEventStore(db).load());
+    restarted.restore(createEventStore(db).load().pushes);
     restarted.send(id, "more");
     await new Promise((r) => setTimeout(r, 5));
     expect(again.inputs[0]?.repos).toEqual(repos);
@@ -180,5 +180,17 @@ describe("threads in spaces", () => {
     await new Promise((r) => setTimeout(r, 5));
     expect(pushes.at(-1)).toMatchObject({ kind: "thread_status", status: "failed" });
     expect(pushes.some((p) => p.kind === "event" && p.event.type === "error")).toBe(true);
+  });
+
+  it("skips an event another version saved, without reusing its number", () => {
+    const db = openDb(":memory:");
+    const store = createEventStore(db);
+    const event = (type: string) =>
+      ({ kind: "event", threadId: "th_1", event: { type, message: "x" } }) as never as ThreadPush;
+    store.append({ ...event("error"), seq: 1 });
+    store.append({ ...event("from_the_future"), seq: 2 });
+    const log = createPushLog(createEventStore(db));
+    expect(log.snapshot().pushes.map((p) => p.seq)).toEqual([1]);
+    expect(log.append(event("error")).seq).toBe(3);
   });
 });

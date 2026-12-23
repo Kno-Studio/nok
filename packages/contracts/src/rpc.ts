@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { agentMethods } from "./methods/agents.ts";
+import { BrowserPush, browserMethods } from "./methods/browser.ts";
 import { fileMethods } from "./methods/files.ts";
 import { profileMethods } from "./methods/profiles.ts";
 import { ruleMethods } from "./methods/rules.ts";
@@ -19,6 +20,7 @@ export const rpcMethods = {
   ...threadMethods,
   ...spaceMethods,
   ...terminalMethods,
+  ...browserMethods,
   ...fileMethods,
   ...profileMethods,
   ...ruleMethods,
@@ -60,6 +62,7 @@ export const ServerMessage = z.discriminatedUnion("kind", [
   }),
   ...ThreadPush.options,
   ...TerminalPush.options,
+  BrowserPush,
   z.object({ kind: z.literal("spaces_changed"), spaces: z.array(Space) }),
   z.object({ kind: z.literal("profiles_changed"), profiles: z.array(Profile) }),
 ]);

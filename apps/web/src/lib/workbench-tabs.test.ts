@@ -4,6 +4,8 @@ import {
   closeTab,
   DEFAULT_TABS,
   keepFile,
+  movedPage,
+  openBrowser,
   openFile,
   openTab,
   replaceTerminal,
@@ -69,5 +71,21 @@ describe("terminals", () => {
       job: false,
     });
     expect(replaceTerminal(set, "old", "new")).toMatchObject({ active: "terminal:new" });
+  });
+});
+
+describe("the Browser tab", () => {
+  it("is one per thread, and remembers its page", () => {
+    const opened = openBrowser(DEFAULT_TABS, "http://localhost:3000/");
+    const moved = movedPage(opened, "http://localhost:3000/cart", "Cart");
+    const again = openBrowser(moved, null);
+    expect(again.tabs.filter((t) => t.kind === "browser")).toEqual([
+      { kind: "browser", url: "http://localhost:3000/cart", title: "Cart" },
+    ]);
+    expect(again.active).toBe("browser");
+  });
+
+  it("can open behind the tab on screen", () => {
+    expect(openBrowser(DEFAULT_TABS, "http://localhost:3000/", true).active).toBe("changes");
   });
 });

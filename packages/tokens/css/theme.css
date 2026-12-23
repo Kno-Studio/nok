@@ -9,9 +9,11 @@
   --color-group: var(--nok-group);
   --color-group-hover: var(--nok-group-hover);
   --color-group-selected: var(--nok-group-selected);
+  --color-block: var(--nok-block);
   --color-inset: var(--nok-inset);
   --color-line: var(--nok-line);
   --color-line-strong: var(--nok-line-strong);
+  --color-edge: var(--nok-edge);
   --color-fg: var(--nok-fg);
   --color-fg-2: var(--nok-fg-2);
   --color-fg-3: var(--nok-fg-3);
@@ -22,13 +24,13 @@
   --color-add-bg: var(--nok-add-bg);
   --color-del-fg: var(--nok-del-fg);
   --color-del-bg: var(--nok-del-bg);
+  --color-danger: var(--nok-danger);
   --color-tint-edit: var(--nok-tint-edit);
   --color-tint-run: var(--nok-tint-run);
   --color-tint-look: var(--nok-tint-look);
   --color-scrim: var(--nok-scrim);
   --color-glass: var(--nok-glass);
   --color-glass-hover: var(--nok-glass-hover);
-  --color-danger: var(--nok-danger);
   --color-background: var(--nok-canvas);
   --color-foreground: var(--nok-fg);
   --color-card: var(--nok-raised);
@@ -83,6 +85,22 @@
   --default-transition-duration: 160ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
   --animate-pulse: nok-pulse 1.4s ease-in-out infinite;
+  --animate-shimmer: nok-shimmer 1.6s linear infinite;
+  --background-image-shimmer: linear-gradient(
+    100deg,
+    var(--nok-hover) 40%,
+    var(--nok-selected) 50%,
+    var(--nok-hover) 60%
+  );
+
+  @keyframes nok-shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
 
   @keyframes nok-pulse {
     0%,

@@ -6,7 +6,7 @@ const cache = new Map<string, Promise<string>>();
 /** Shows a just-sent image from memory instead of asking the daemon for it again. */
 export const rememberImage = (id: string, url: string) => cache.set(id, Promise.resolve(url));
 
-function load(id: string): Promise<string> {
+export function loadImage(id: string): Promise<string> {
   let url = cache.get(id);
   if (!url) {
     url = getSession()
@@ -26,7 +26,7 @@ export function useImage(id: string): { src: string | null; missing: boolean } {
   });
   useEffect(() => {
     let live = true;
-    load(id).then(
+    loadImage(id).then(
       (src) => live && setState({ src, missing: false }),
       () => live && setState({ src: null, missing: true }),
     );

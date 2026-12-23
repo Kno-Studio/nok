@@ -27,7 +27,7 @@ const components: Components = {
   h4: ({ children }) => <h4 className="text-base font-semibold">{children}</h4>,
   strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
   blockquote: ({ children }) => (
-    <blockquote className="flex flex-col gap-2 rounded-row bg-raised px-3 py-2 text-fg-2">
+    <blockquote className="flex flex-col gap-2 rounded-row bg-block px-3 py-2 text-fg-2">
       {children}
     </blockquote>
   ),
@@ -39,7 +39,7 @@ const components: Components = {
     </code>
   ),
   pre: ({ children }) => (
-    <pre className="overflow-x-auto rounded-row bg-raised px-3 py-2 font-mono text-xs">
+    <pre className="overflow-x-auto rounded-row bg-block px-3 py-2 font-mono text-xs">
       {children}
     </pre>
   ),

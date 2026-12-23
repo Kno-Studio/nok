@@ -18,12 +18,13 @@ export function UsageMeter({ agent }: { agent: AgentId }) {
         render={
           <Button
             variant="quiet"
-            className="app-no-drag ml-auto gap-2"
+            className="app-no-drag ml-auto shrink-0 gap-2"
             onClick={() => openSettings("usage")}
           />
         }
       >
-        {plan}
+        {/* A narrow title bar gives the thread's title the room. */}
+        <span className={left === null ? undefined : "hidden @xl/header:inline"}>{plan}</span>
         {left !== null && (
           <>
             <Meter label={`${plan} usage`} left={left} className="w-14" />

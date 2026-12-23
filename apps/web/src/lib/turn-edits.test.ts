@@ -2,7 +2,7 @@ import type { TranscriptItem } from "@nok/client-runtime";
 import { describe, expect, it } from "vitest";
 import { editsByTurn } from "./turn-edits";
 
-const user = (id: string): TranscriptItem => ({ kind: "user", id, text: id, images: [] });
+const user = (id: string): TranscriptItem => ({ kind: "user", id, text: id, images: [], at: null });
 const edit = (id: string, path: string, after: string): TranscriptItem => ({
   kind: "tools",
   id,

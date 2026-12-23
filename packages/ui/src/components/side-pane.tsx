@@ -73,6 +73,13 @@ function SidePane({
         className={cn("absolute inset-y-0", side === "left" ? "right-0" : "left-0")}
       >
         {used && children}
+        <span
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-y-0 z-10 w-px bg-edge",
+            side === "left" ? "right-0" : "left-0",
+          )}
+        />
         {/* biome-ignore lint/a11y/useSemanticElements: a focusable splitter, which <hr> isn't. */}
         <div
           role="separator"

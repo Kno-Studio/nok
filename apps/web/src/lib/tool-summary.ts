@@ -1,5 +1,6 @@
 import type { LineCount } from "@nok/contracts";
 import { countLines, type DiffLine, lineDiff } from "./line-diff";
+import { describeNokTool } from "./nok-tools";
 
 export type ToolKind = "read" | "edit" | "run" | "search" | "web" | "agent" | "plan" | "other";
 
@@ -112,6 +113,10 @@ export function summarizeTool(
       kind = "plan";
       [verb, target] = ["Updated", "the plan"];
       break;
+    default: {
+      const own = describeNokTool(name, input);
+      if (own) [kind, verb, target] = [own.kind, own.done, clip(own.target)];
+    }
   }
 
   const done = { kind, verb, target, counts, meta };
@@ -247,6 +252,8 @@ export function describeAction(name: string, input: unknown, repos?: RepoScope):
         preview: null,
       };
     default:
-      return { kind: "other", verb: "Use", target: name, preview: null };
+      return (
+        describeNokTool(name, input) ?? { kind: "other", verb: "Use", target: name, preview: null }
+      );
   }
 }

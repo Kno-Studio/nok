@@ -7,6 +7,7 @@ const user = (id: string, workedMs?: number): TranscriptItem => ({
   id,
   text: id,
   images: [],
+  at: null,
   workedMs,
 });
 const call = (id: string, name = "Bash", input: unknown = {}): ToolCallView => ({

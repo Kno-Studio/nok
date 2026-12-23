@@ -34,7 +34,7 @@ describe("Claude background jobs", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({ cwd: "/repo", output: "tick 1\ntick 2\n" });
     expect(jobs[0]?.command).toMatch(/^for i in 1 2/);
-    expect(jobs[0]?.stop).toBeUndefined();
+    expect(jobs[0]?.stop).toBeDefined();
   });
 
   it("still completes when Claude exits before reporting back", async () => {
@@ -49,12 +49,12 @@ describe("Claude background jobs", () => {
 
   it("ignores a foreground command that prints the same line", () => {
     const { jobs, startJob } = jobLog();
-    const tracker = createClaudeJobs({ cwd: "/repo", startJob });
+    const tracker = createClaudeJobs({ cwd: "/repo", startJob, stopTask: () => {} });
     const foreground = recorded().replace(
       '"run_in_background": true',
       '"run_in_background": false',
     );
-    for (const line of foreground.split("\n")) tracker.push(line);
+    for (const line of foreground.split("\n").filter(Boolean)) tracker.push(JSON.parse(line));
     expect(jobs).toEqual([]);
   });
 

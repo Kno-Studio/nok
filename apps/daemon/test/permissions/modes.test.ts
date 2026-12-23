@@ -1,3 +1,4 @@
+import type { PermissionMode } from "@nok/contracts";
 import { describe, expect, it } from "vitest";
 import { buildClaudeArgs } from "../../src/adapters/claude/args.ts";
 import { PLAN_INSTRUCTIONS } from "../../src/adapters/codex/modes.ts";
@@ -14,12 +15,13 @@ describe("Claude permission modes", () => {
     expect(modeFlag(buildClaudeArgs())).toBe("default");
     expect(modeFlag(buildClaudeArgs({ permission: "plan" }))).toBe("plan");
     expect(modeFlag(buildClaudeArgs({ permission: "auto_edit" }))).toBe("acceptEdits");
+    expect(modeFlag(buildClaudeArgs({ permission: "auto" }))).toBe("auto");
     expect(modeFlag(buildClaudeArgs({ permission: "full_access" }))).toBe("bypassPermissions");
   });
 });
 
 describe("Codex permission modes", () => {
-  const turn = (permission: "plan" | "supervised" | "auto_edit" | "full_access") =>
+  const turn = (permission: PermissionMode) =>
     turnParams({ threadId: "t", prompt: "go", repos, permission });
 
   it("sends the approval policy and sandbox on every turn", () => {
@@ -30,7 +32,13 @@ describe("Codex permission modes", () => {
     });
     expect(turn("auto_edit")).toMatchObject({
       approvalPolicy: "on-request",
+      approvalsReviewer: "user",
       sandboxPolicy: { type: "workspaceWrite" },
+    });
+    expect(turn("auto")).toMatchObject({
+      approvalPolicy: "on-request",
+      approvalsReviewer: "auto_review",
+      sandboxPolicy: { type: "workspaceWrite", networkAccess: false },
     });
     expect(turn("full_access")).toMatchObject({
       approvalPolicy: "never",

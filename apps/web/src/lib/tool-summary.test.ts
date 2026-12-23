@@ -40,8 +40,8 @@ describe("summarizeTool", () => {
   });
 
   it("falls back to the tool name for unknown tools", () => {
-    expect(summarizeTool("mcp__nok__nok_search", {}, ok("x"))).toMatchObject({
-      target: "mcp__nok__nok_search",
+    expect(summarizeTool("mcp__other__lookup", {}, ok("x"))).toMatchObject({
+      target: "mcp__other__lookup",
     });
   });
 });
@@ -161,5 +161,23 @@ describe("line counts", () => {
     expect(editedFiles("Edit", edit, undefined)).toEqual([]);
     expect(editedFiles("Edit", edit, { output: "", isError: true, denied: true })).toEqual([]);
     expect(editedFiles("Read", edit, ok("x"))).toEqual([]);
+  });
+});
+
+describe("Nok's own tools", () => {
+  it("reads as an action, whichever agent called it", () => {
+    const input = { url: "http://localhost:3000/" };
+    expect(summarizeTool("mcp__nok__nok_browser_open", input, ok("…"), R)).toMatchObject({
+      kind: "web",
+      verb: "Opened",
+      target: "localhost:3000",
+    });
+    expect(describeAction("nok_browser_open", input)).toMatchObject({
+      verb: "Open",
+      target: "localhost:3000",
+    });
+    expect(
+      summarizeTool("mcp__nok__nok_terminal_write", { key: "ctrl-c" }, undefined),
+    ).toMatchObject({ kind: "run", verb: "Type", target: "ctrl-c" });
   });
 });

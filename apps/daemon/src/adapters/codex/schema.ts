@@ -45,6 +45,14 @@ export const Item = z.discriminatedUnion("type", [
     error: z.looseObject({ message: z.string() }).nullish(),
   }),
   z.looseObject({ type: z.literal("webSearch"), id: z.string(), query: z.string().nullish() }),
+  z.looseObject({
+    type: z.literal("subAgentActivity"),
+    id: z.string(),
+    kind: z.string(),
+    agentThreadId: z.string(),
+    agentPath: z.string(),
+    model: z.string().nullish(),
+  }),
 ]);
 export type Item = z.infer<typeof Item>;
 

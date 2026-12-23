@@ -1,3 +1,4 @@
+export * from "./browser-bridge.ts";
 export * from "./daemon-client.ts";
 export * from "./desktop-bridge.ts";
 export * from "./session.ts";

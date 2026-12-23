@@ -65,6 +65,9 @@ if (!addon) throw new Error("No better-sqlite3 addon. Run scripts/native.mjs fir
 mkdirSync(join(dist, "native"));
 cpSync(addon, join(dist, "native/better_sqlite3.node"));
 
+const fingers = join(root, ".native/fingers.node");
+if (existsSync(fingers)) cpSync(fingers, join(dist, "native/fingers.node"));
+
 const pty = join(root, ".native/node_modules/node-pty");
 const ptyOut = join(dist, "node_modules/node-pty");
 const ptyBuilt = existsSync(join(pty, "build/Release/pty.node"));

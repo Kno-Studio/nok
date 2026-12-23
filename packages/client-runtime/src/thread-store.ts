@@ -35,7 +35,14 @@ export interface ToolCallView {
 
 export type TranscriptItem =
   /** `workedMs` is how long the turn it started took, once that has ended. */
-  | { kind: "user"; id: string; text: string; images: string[]; workedMs?: number }
+  | {
+      kind: "user";
+      id: string;
+      text: string;
+      images: string[];
+      at: number | null;
+      workedMs?: number;
+    }
   | { kind: "assistant"; id: string; text: string; streaming: boolean }
   | { kind: "tools"; id: string; calls: ToolCallView[] }
   | { kind: "approval"; id: string; approval: Approval }
@@ -47,6 +54,8 @@ export type TranscriptItem =
 export interface ThreadState {
   id: string;
   spaceId: string | null;
+  /** Set when an agent started it: the thread it belongs to and the call that started it. */
+  parent: { id: string; toolCallId: string; canStop: boolean } | null;
   title: string;
   status: ThreadStatus;
   turnStartedAt: number | null;
@@ -81,6 +90,7 @@ function newThread(id: string): ThreadState {
   return {
     id,
     spaceId: null,
+    parent: null,
     title: "New thread",
     status: "running",
     turnStartedAt: null,
@@ -131,7 +141,13 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
           title: title ?? thread.title,
           items: [
             ...items,
-            { kind: "user", id: event.messageId, text: event.text, images: event.images ?? [] },
+            {
+              kind: "user",
+              id: event.messageId,
+              text: event.text,
+              images: event.images ?? [],
+              at: thread.turnStartedAt,
+            },
           ],
         };
       }
@@ -274,6 +290,34 @@ function withWorked(items: TranscriptItem[], workedMs: number): TranscriptItem[]
   return items.map((it, i) => (i === at && it.kind === "user" ? { ...it, workedMs } : it));
 }
 
+/** Everything from before one of the user's messages. */
+function itemsBefore(items: TranscriptItem[], messageId: string): TranscriptItem[] {
+  const at = items.findIndex((it) => it.kind === "user" && it.id === messageId);
+  return at === -1 ? items : items.slice(0, at);
+}
+
+function forkOf(
+  from: ThreadState | undefined,
+  msg: Extract<ThreadPush, { kind: "thread_forked" }>,
+): ThreadState {
+  const source = from ?? newThread(msg.threadId);
+  return {
+    ...source,
+    id: msg.threadId,
+    title: msg.title,
+    status: "idle",
+    turnStartedAt: null,
+    unread: false,
+    items: itemsBefore(source.items, msg.messageId),
+    plan: msg.plan,
+    limit: null,
+    lastCommit: null,
+    tokens: { input: 0, output: 0 },
+    scheduled: null,
+    statusAt: msg.at,
+  };
+}
+
 function applyToThread(
   thread: ThreadState,
   msg: ThreadPush,
@@ -282,6 +326,11 @@ function applyToThread(
   switch (msg.kind) {
     case "event":
       return applyEvent(thread, msg.event);
+    case "thread_parent":
+      return {
+        ...thread,
+        parent: { id: msg.parentId, toolCallId: msg.toolCallId, canStop: msg.canStop },
+      };
     case "thread_space":
       return { ...thread, spaceId: msg.spaceId };
     case "thread_workspace":
@@ -321,6 +370,9 @@ function applyToThread(
         ...thread,
         scheduled: msg.at && msg.prompt ? { at: msg.at, prompt: msg.prompt } : null,
       };
+    case "thread_rewound":
+      return { ...thread, items: itemsBefore(thread.items, msg.messageId), plan: msg.plan };
+    case "thread_forked":
     case "thread_deleted":
       return thread;
     case "thread_changes":
@@ -335,6 +387,7 @@ function applyToThread(
         statusAt: msg.at ?? thread.statusAt,
         items: msg.workedMs === undefined ? thread.items : withWorked(thread.items, msg.workedMs),
         unread:
+          thread.parent === null &&
           (msg.status === "idle" || msg.status === "failed" || msg.status === "paused") &&
           msg.threadId !== activeThreadId,
       };
@@ -371,7 +424,10 @@ export function applyPush(
     return { ...state, byId, order: state.order.filter((id) => id !== msg.threadId), seq: msg.seq };
   }
   const existing = state.byId[msg.threadId];
-  const next = applyToThread(existing ?? newThread(msg.threadId), msg, activeThreadId);
+  const next =
+    msg.kind === "thread_forked"
+      ? forkOf(state.byId[msg.fromId], msg)
+      : applyToThread(existing ?? newThread(msg.threadId), msg, activeThreadId);
   const usage =
     msg.kind === "event" && msg.event.type === "rate_limit" && next.limit
       ? {
@@ -395,6 +451,16 @@ export function fromSnapshot(pushes: ThreadPush[], seq: number): ThreadsState {
   // Passing each push's own thread as "active" keeps applyPush from marking it unread.
   const state = pushes.reduce((acc, push) => applyPush(acc, push, push.threadId), emptyThreads);
   return { ...state, seq };
+}
+
+/** The threads its agents started, oldest first. */
+export function subthreadsOf(state: ThreadsState, threadId: string): ThreadState[] {
+  return state.order
+    .flatMap((id) => {
+      const thread = state.byId[id];
+      return thread?.parent?.id === threadId ? [thread] : [];
+    })
+    .reverse();
 }
 
 export function pendingApproval(thread: ThreadState): Approval | undefined {

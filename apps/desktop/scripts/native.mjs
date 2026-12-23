@@ -1,6 +1,8 @@
 // Rebuilds native modules for Electron's ABI in a private copy (.native/), so the daemon's
 // own copies keep working under plain Node for tests. Both are Node-API with prebuilds today,
 // so the rebuild mostly confirms them; a module without a prebuild gets compiled here.
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   cpSync,
@@ -24,7 +26,13 @@ const require = createRequire(join(root, "package.json"));
 const daemonRequire = createRequire(join(root, "../daemon/package.json"));
 const electronVersion = require("electron/package.json").version;
 const stampPath = join(out, "stamp.json");
-const stamp = JSON.stringify({ electronVersion, modules: NATIVE_MODULES, arch: process.arch });
+const fingers = join(root, "src/native/fingers.m");
+const stamp = JSON.stringify({
+  electronVersion,
+  modules: NATIVE_MODULES,
+  arch: process.arch,
+  fingers: createHash("sha256").update(readFileSync(fingers)).digest("hex"),
+});
 
 if (existsSync(stampPath) && readFileSync(stampPath, "utf8") === stamp) {
   console.log("Native modules already built for Electron", electronVersion);
@@ -66,5 +74,13 @@ for (const dir of ["build/Release", `prebuilds/${process.platform}-${process.arc
   if (existsSync(path) && readdirSync(path).includes("spawn-helper")) {
     chmodSync(join(path, "spawn-helper"), 0o755);
   }
+}
+if (process.platform === "darwin") {
+  const headers = require("node-api-headers").include_dir;
+  const flags = ["-O2", "-fobjc-arc", "-bundle", "-undefined", "dynamic_lookup"];
+  const args = [...flags, "-framework", "AppKit", `-I${headers}`, "-o", join(out, "fingers.node")];
+  const built = spawnSync("clang", [...args, fingers], { stdio: "inherit" });
+  // The app works without it: swipes then guess when fingers lift.
+  if (built.status !== 0) console.warn("No fingers addon; it needs Xcode's command line tools.");
 }
 writeFileSync(stampPath, stamp);

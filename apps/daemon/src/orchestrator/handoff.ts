@@ -52,7 +52,11 @@ export function buildHandoff({
     return repos.length > 1 ? `${repo.name}/${rel}` : rel;
   };
   const sections = [
-    `This thread ran on ${AGENT_NAMES[from]} until now and continues with you (${AGENT_NAMES[to]}). Nok wrote this summary from the thread; it is context, not a request. The user's new message follows it.`,
+    `${
+      from === to
+        ? "This thread continues here in a new session."
+        : `This thread ran on ${AGENT_NAMES[from]} until now and continues with you (${AGENT_NAMES[to]}).`
+    } Nok wrote this summary from the thread; it is context, not a request. The user's new message follows it.`,
     messages.length > 0 &&
       `Recent messages:\n${messages.map((m) => `${name(m)}: ${clip(m.text)}`).join("\n\n")}`,
     plan &&

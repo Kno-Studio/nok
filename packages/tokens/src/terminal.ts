@@ -1,5 +1,6 @@
 import { type Oklch, oklch, toHex } from "./color.ts";
-import { palettes, type ThemeName } from "./palette.ts";
+import type { ThemeName } from "./palette.ts";
+import { type PaletteName, palettes } from "./themes.ts";
 
 const HUES = { red: 25, green: 150, yellow: 85, blue: 255, magenta: 320, cyan: 200 } as const;
 type Hue = keyof typeof HUES;
@@ -8,13 +9,13 @@ type Hue = keyof typeof HUES;
  * Programs in the terminal still print colour; keep it, but muted so it sits in a monochrome
  * app. Red and green reuse the diff colours.
  */
-export function terminalAnsi(theme: ThemeName) {
-  const p = palettes[theme];
+export function terminalAnsi(theme: ThemeName, palette: PaletteName = "nok") {
+  const p = palettes[palette][theme];
   const dark = theme === "dark";
-  const tint = (hue: Hue, bright: boolean): Oklch =>
+  const colour = (hue: Hue, bright: boolean): Oklch =>
     oklch(dark ? (bright ? 0.82 : 0.74) : bright ? 0.48 : 0.42, 0.1, HUES[hue]);
   const pick = (hue: Hue, bright: boolean) =>
-    hue === "red" ? p["del-fg"] : hue === "green" ? p["add-fg"] : tint(hue, bright);
+    hue === "red" ? p["del-fg"] : hue === "green" ? p["add-fg"] : colour(hue, bright);
   const colors = {} as Record<string, Oklch>;
   for (const hue of Object.keys(HUES) as Hue[]) {
     colors[hue] = pick(hue, false);
@@ -36,6 +37,8 @@ export function terminalAnsi(theme: ThemeName) {
 }
 
 /** An xterm.js theme object for the given app theme, as hex strings. */
-export function terminalTheme(theme: ThemeName): Record<string, string> {
-  return Object.fromEntries(Object.entries(terminalAnsi(theme)).map(([k, v]) => [k, toHex(v)]));
+export function terminalTheme(theme: ThemeName, palette?: PaletteName): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(terminalAnsi(theme, palette)).map(([k, v]) => [k, toHex(v)]),
+  );
 }

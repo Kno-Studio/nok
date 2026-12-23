@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { ImageOff, LoaderCircle, X } from "lucide-react";
+import { Skeleton } from "./skeleton";
 
 interface ImageThumbProps {
   /** Null while the image is still loading. */
@@ -43,8 +44,10 @@ export function ImageThumb({
         <span className="absolute inset-0 flex items-center justify-center text-fg-3">
           <ImageOff aria-label="Image unavailable" className="size-4" strokeWidth={1.75} />
         </span>
+      ) : !src ? (
+        <Skeleton className="absolute inset-0 rounded-none" />
       ) : (
-        (busy || !src) && (
+        busy && (
           <span className="absolute inset-0 flex items-center justify-center bg-scrim">
             <LoaderCircle aria-label="Loading" className="size-4 animate-spin text-on-ink" />
           </span>

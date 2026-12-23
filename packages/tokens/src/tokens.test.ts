@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contrast, oklch, toHex } from "./color.ts";
 import { renderThemeCss, renderTokensCss } from "./css.ts";
-import { palettes, type ThemeName } from "./palette.ts";
+import type { ThemeName } from "./palette.ts";
 import { type } from "./scale.ts";
 import { terminalAnsi, terminalTheme } from "./terminal.ts";
+import { paletteNames, palettes } from "./themes.ts";
 
 const read = (name: string) => readFileSync(new URL(`../css/${name}`, import.meta.url), "utf8");
 const themes: ThemeName[] = ["light", "dark"];
@@ -19,12 +20,14 @@ describe("generated css", () => {
 describe("names", () => {
   it("never reuse a text size for a colour, since both become text-* utilities", () => {
     const sizes = Object.keys(type);
-    for (const color of Object.keys(palettes.light)) expect(sizes).not.toContain(color);
+    for (const color of Object.keys(palettes.nok.light)) expect(sizes).not.toContain(color);
   });
 });
 
-describe.each(themes)("%s contrast", (theme) => {
-  const p = palettes[theme];
+const looks = themes.flatMap((theme) => paletteNames.map((name) => [name, theme] as const));
+
+describe.each(looks)("%s, %s", (name, theme) => {
+  const p = palettes[name][theme];
   const surfaces = [p.canvas, p.raised, p.hover, p.selected, p["group-selected"]];
 
   it("keeps every text grey at WCAG AA (4.5:1) on every surface", () => {
@@ -74,16 +77,18 @@ describe("toHex and terminalTheme", () => {
     expect(toHex(oklch(1, 0, 0))).toBe("#ffffff");
   });
 
-  it("gives xterm hex colours that match the palette", () => {
-    for (const theme of themes) {
-      const t = terminalTheme(theme);
-      expect(t.background).toBe(toHex(palettes[theme].raised));
-      for (const v of Object.values(t)) expect(v).toMatch(/^#[0-9a-f]{6}$/);
-      expect(Object.keys(t)).toContain("brightMagenta");
-      const ansi = terminalAnsi(theme);
-      for (const name of ["black", "white", "brightBlack", "brightWhite"] as const) {
-        expect(contrast(ansi[name], ansi.background)).toBeGreaterThanOrEqual(3);
-      }
+  it.each(looks)("gives xterm readable hex colours in %s, %s", (name, theme) => {
+    const t = terminalTheme(theme, name);
+    expect(t.background).toBe(toHex(palettes[name][theme].raised));
+    for (const v of Object.values(t)) expect(v).toMatch(/^#[0-9a-f]{6}$/);
+    const {
+      background,
+      selectionBackground: _,
+      cursorAccent: __,
+      ...inks
+    } = terminalAnsi(theme, name);
+    for (const ink of Object.values(inks)) {
+      expect(contrast(ink, background)).toBeGreaterThanOrEqual(3);
     }
   });
 });

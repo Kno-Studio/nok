@@ -110,4 +110,15 @@ describe("background jobs", () => {
     handle.exit(0);
     expect(pushes).toHaveLength(1);
   });
+
+  it("ends the thread's shells and jobs when the thread goes", () => {
+    const { terminals } = setup();
+    const stopped: string[] = [];
+    for (const threadId of ["t1", "t2"]) {
+      terminals.openJob({ ...job, threadId, command: "a", stop: () => stopped.push(threadId) });
+    }
+    terminals.closeThread("t1");
+    expect(stopped).toEqual(["t1"]);
+    expect(terminals.list().map((t) => t.threadId)).toEqual(["t2"]);
+  });
 });

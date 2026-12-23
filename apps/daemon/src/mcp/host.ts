@@ -10,7 +10,6 @@ import type { TurnContext } from "./types.ts";
 
 export const MCP_PATH = "/mcp";
 export const MCP_SERVER_NAME = "nok";
-export const NOK_READ_TOOLS = ["nok_search", "nok_repo_map"] as const;
 
 export interface TurnRegistration {
   token: string;
@@ -23,8 +22,13 @@ export interface McpHost {
   handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 }
 
+const INSTRUCTIONS = `${PRODUCT_NAME} is the app this conversation runs in. The user sees its terminals and its browser beside the chat. To check a web app, start its dev server in the background with your own shell tool, then open it with nok_browser_open.`;
+
 function buildServer(ctx: TurnContext): McpServer {
-  const server = new McpServer({ name: MCP_SERVER_NAME, version: DAEMON_VERSION });
+  const server = new McpServer(
+    { name: MCP_SERVER_NAME, version: DAEMON_VERSION },
+    { instructions: INSTRUCTIONS },
+  );
 
   server.registerTool(
     "nok_search",

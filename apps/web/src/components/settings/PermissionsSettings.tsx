@@ -2,6 +2,7 @@ import type { AllowRule, RepoRules, Space } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { NoticeRow } from "@nok/ui/components/notice-row";
 import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
+import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { Switch } from "@nok/ui/components/switch";
 import { FolderGit2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -35,6 +36,11 @@ function SpaceRules({ space }: { space: Space }) {
         <div className="px-4 py-3">
           <NoticeRow tone="danger">{error}</NoticeRow>
         </div>
+      )}
+      {!repos && !error && (
+        <Loading label="Loading folders" className="px-2 py-3">
+          <SkeletonRows rows={space.repos.length} icon meta />
+        </Loading>
       )}
       {repos?.map((repo) => (
         <SettingRow

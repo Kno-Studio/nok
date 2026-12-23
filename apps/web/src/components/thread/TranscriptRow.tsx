@@ -6,31 +6,34 @@ import { age } from "@/lib/time";
 import type { RepoScope } from "@/lib/tool-summary";
 import { ApprovalRow } from "./ApprovalRow";
 import { Markdown } from "./Markdown";
-import { MessageImages } from "./MessageImages";
 import { PlanBlock } from "./PlanBlock";
 import { ToolCall } from "./ToolCall";
+import { type MessageActions, UserMessage } from "./UserMessage";
 
 interface TranscriptRowProps {
   item: TranscriptItem;
   plan: PlanStep[] | null;
   repos?: RepoScope;
+  actions?: MessageActions;
+  running: boolean;
+  /** The last message the user sent. */
+  latest: boolean;
   onAnswer: (approvalId: string, decision: ApprovalDecision, always?: boolean) => void;
 }
 
 /** One entry of a thread. */
-export function TranscriptRow({ item, plan, repos, onAnswer }: TranscriptRowProps) {
+export function TranscriptRow({
+  item,
+  plan,
+  repos,
+  actions,
+  running,
+  latest,
+  onAnswer,
+}: TranscriptRowProps) {
   switch (item.kind) {
     case "user":
-      return (
-        <div data-turn className="flex max-w-[85%] flex-col items-end gap-2 self-end">
-          <MessageImages ids={item.images} />
-          {item.text && (
-            <div className="rounded-row bg-raised px-3 py-2 text-base whitespace-pre-wrap text-fg">
-              {item.text}
-            </div>
-          )}
-        </div>
-      );
+      return <UserMessage item={item} actions={actions} running={running} latest={latest} />;
     case "assistant":
       return (
         <div className="flex flex-col gap-3 text-base text-fg">

@@ -15,6 +15,7 @@ export function bundlePaths(distDir: string) {
     web: join(distDir, "web"),
     migrations: join(distDir, "drizzle"),
     sqlite: join(unpacked, "native", "better_sqlite3.node"),
+    fingers: join(unpacked, "native", "fingers.node"),
     ripgrep: join(unpacked, "bin", process.platform === "win32" ? "rg.exe" : "rg"),
   };
 }

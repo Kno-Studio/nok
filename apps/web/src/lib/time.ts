@@ -10,6 +10,14 @@ export function age(at: number, now = Date.now()): string {
   return `${Math.floor(d / DAY)}d`;
 }
 
+export function timeAgo(at: number, now = Date.now()): string {
+  const since = age(at, now);
+  return since === "now" ? "Just now" : `${since} ago`;
+}
+
+export const fullTime = (at: number) =>
+  new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
 export function clock(at: number): string {
   return new Date(at)
     .toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })

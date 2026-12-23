@@ -1,7 +1,7 @@
 import type { RepoFile, Space } from "@nok/contracts";
 import { EmptyState } from "@nok/ui/components/empty-state";
 import { Input } from "@nok/ui/components/input";
-import { Skeleton } from "@nok/ui/components/skeleton";
+import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { FileText } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { matchFiles } from "@/lib/file-match";
@@ -71,10 +71,9 @@ export function FilesPane({ space, threadId, version }: FilesPaneProps) {
         {error ? (
           <EmptyState title="Couldn’t list files">{error}</EmptyState>
         ) : files === null ? (
-          <div className="flex flex-col gap-2 px-2 pt-1">
-            <Skeleton className="h-3 w-1/2" />
-            <Skeleton className="h-3 w-2/3" />
-          </div>
+          <Loading label="Loading files">
+            <SkeletonRows rows={10} icon className="h-6" />
+          </Loading>
         ) : matches ? (
           matches.length === 0 ? (
             <EmptyState title="No matching files" />

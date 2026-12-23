@@ -21,7 +21,7 @@ export function EditedFiles({ files, repos }: { files: EditedFile[]; repos?: Rep
   return (
     <section
       aria-label="Files changed"
-      className="flex flex-col gap-1 rounded-panel bg-raised p-1 text-sm"
+      className="flex flex-col gap-1 rounded-panel bg-block p-1 text-sm"
     >
       <div className="flex h-row items-center gap-2 pr-1 pl-2">
         <FileDiff aria-hidden="true" className="size-4 text-tint-edit" strokeWidth={1.75} />

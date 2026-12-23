@@ -105,6 +105,8 @@ const AgentError = z.object({
 const Done = z.object({
   type: z.literal("done"),
   reason: z.enum(["completed", "interrupted", "failed"]),
+  /** Where the agent's session stands after this turn, if a new one can branch off from there. */
+  checkpoint: z.string().optional(),
 });
 
 export const AgentEvent = z.discriminatedUnion("type", [

@@ -3,7 +3,7 @@ import { CircleAlert, Info } from "lucide-react";
 import type * as React from "react";
 
 const tones = {
-  info: "rounded-panel bg-raised px-3 py-2 text-sm text-fg-2",
+  info: "rounded-panel bg-block px-3 py-2 text-sm text-fg-2",
   danger: "rounded-panel bg-del-bg px-3 py-2 text-sm text-danger",
   /** Something that happened, for the record: a centred line of small text. */
   quiet: "py-1 text-center text-xs text-fg-3",

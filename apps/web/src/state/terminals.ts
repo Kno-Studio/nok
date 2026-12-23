@@ -1,4 +1,5 @@
 import type { TerminalInfo } from "@nok/contracts";
+import { toast } from "@nok/ui/components/sonner";
 import { useEffect } from "react";
 import { createStore, useStore } from "@/lib/store";
 import { getSession, useNok } from "./session";
@@ -46,3 +47,8 @@ export function useTerminalFeed() {
     [],
   );
 }
+
+export const stopJob = (terminalId: string) =>
+  getSession()
+    .request("terminal.stop", { terminalId })
+    .catch((err: Error) => toast(err.message));

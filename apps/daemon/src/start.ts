@@ -1,5 +1,6 @@
 import type { AgentId, ThreadPush } from "@nok/contracts";
 import { createAgentRegistry } from "./agents/registry.ts";
+import { createBrowserRelay } from "./browser/relay.ts";
 import { createEventStore } from "./db/event-store.ts";
 import { defaultDbPath, openDb } from "./db/open.ts";
 import { createHandler } from "./handlers.ts";
@@ -20,6 +21,8 @@ import { importSkills, listSkills } from "./setup/skills.ts";
 import { labelRepos } from "./spaces/labels.ts";
 import { createSpaceStore } from "./spaces/store.ts";
 import { suggestRepos } from "./spaces/suggest.ts";
+import { browserTools } from "./tools/browser.ts";
+import { terminalTools } from "./tools/terminal.ts";
 
 export interface DaemonOptions {
   /** 0 picks a free port. */
@@ -79,6 +82,7 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
     commands: options.commands,
   });
   const terminals = createTerminals({ spawn: spawnNodePty, broadcast: hub.broadcast });
+  const browser = createBrowserRelay({ broadcast: hub.broadcast });
   const threads = createThreadManager({
     adapters: agents.adapters,
     publish: (push) => {
@@ -92,6 +96,11 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
     canFullAccess: (spaceId) => spaces.isTrusted(spaceId),
     rules: createRuleStore({ isTrusted: (path) => spaces.isRepoTrusted(path) }),
     startJob: terminals.openJob,
+    closeTerminals: (threadId) => terminals.closeThread(threadId),
+    toolsFor: (scope) => (server) => {
+      terminalTools(terminals, scope)(server);
+      browserTools(browser, scope)(server);
+    },
     worktreesDir: options.worktreesDir,
   });
   threads.restore(pushes.snapshot().pushes);
@@ -104,6 +113,7 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
     profiles,
     log: pushes,
     terminals,
+    browser,
     agentStatus: agents.status,
     suggestRepos: recentRepos,
     history: agents.history,

@@ -1,4 +1,4 @@
-import { AGENT_NAMES, type AgentId, type AgentModel } from "@nok/contracts";
+import { AGENT_NAMES, type AgentId, type AgentModel, type AgentStatus } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import {
   DropdownMenu,
@@ -12,11 +12,16 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@nok/ui/components/dropdown-menu";
-import { Check, ChevronDown, CircleDot } from "lucide-react";
+import { Check, ChevronDown, CircleDot, Copy } from "lucide-react";
+import { copyCommand } from "@/components/setup/CopyCommand";
+import { AGENT_APPS } from "@/lib/agents";
+import { refreshAgents } from "@/state/agents";
 
 export interface ModelGroup {
   agent: AgentId;
   models: AgentModel[];
+  /** A newer CLI, which newer models may need. */
+  update: AgentStatus["update"];
 }
 
 interface ModelChipProps {
@@ -47,7 +52,7 @@ export function ModelChip({ groups, agent, model, onChange }: ModelChipProps) {
   );
 
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={(open) => open && refreshAgents()}>
       <DropdownMenuTrigger render={<Button variant="quiet" size="chip" />}>
         <CircleDot className="size-3.5" strokeWidth={1.75} />
         {name ? `${label} · ${name}` : label}
@@ -71,6 +76,20 @@ export function ModelChip({ groups, agent, model, onChange }: ModelChipProps) {
                     {more.map(item(group.agent))}
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
+              )}
+              {group.update && (
+                <DropdownMenuItem
+                  className="py-1.5"
+                  onClick={() => group.update && void copyCommand(group.update.command)}
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-sm text-ink">
+                      Update {AGENT_APPS[group.agent]} for newer models
+                    </span>
+                    <span className="font-mono text-xs text-fg-3">{group.update.command}</span>
+                  </span>
+                  <Copy aria-hidden="true" strokeWidth={1.75} />
+                </DropdownMenuItem>
               )}
             </DropdownMenuGroup>
           );

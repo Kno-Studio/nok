@@ -78,10 +78,17 @@ function mcpOutput(item: Extract<Item, { type: "mcpToolCall" }>): string {
   if (item.error) return item.error.message;
   return (item.result?.content ?? [])
     .map((part) => {
-      const text = (part as { text?: unknown })?.text;
+      const { type, text } = (part ?? {}) as { type?: unknown; text?: unknown };
+      if (type === "image") return "[image]";
       return typeof text === "string" ? text : JSON.stringify(part);
     })
     .join("\n");
+}
+
+/** "/root/check_auth" → "Check auth". */
+export function subagentTitle(agentPath: string): string {
+  const name = (agentPath.split("/").at(-1) ?? "").replace(/[_-]+/g, " ").trim();
+  return name ? name.charAt(0).toUpperCase() + name.slice(1) : "Sub-agent";
 }
 
 function started(item: Item, cwd: string): AgentEvent[] {
@@ -97,6 +104,10 @@ function started(item: Item, cwd: string): AgentEvent[] {
       return call(`mcp__${item.server}__${item.tool}`, item.arguments ?? {});
     case "webSearch":
       return call("WebSearch", { query: item.query ?? "" });
+    case "subAgentActivity":
+      return item.kind === "started"
+        ? call("Agent", { description: subagentTitle(item.agentPath) })
+        : [];
     default:
       return [];
   }
@@ -138,6 +149,8 @@ function completed(item: Item, cwd: string): AgentEvent[] {
       return [result(mcpOutput(item), item.status === "failed" || Boolean(item.error))];
     case "webSearch":
       return [result("", false)];
+    case "subAgentActivity":
+      return item.kind === "started" ? [result("", false)] : [];
   }
 }
 
@@ -219,7 +232,11 @@ export function createCodexNormalizer({ threadId, cwd }: { threadId: string; cwd
         return [
           ...background,
           ...(reason === "failed" && error ? errorEvents(error) : []),
-          { type: "done", reason },
+          {
+            type: "done",
+            reason,
+            ...(reason === "completed" && { checkpoint: done.data.turn.id }),
+          },
         ];
       }
       default:

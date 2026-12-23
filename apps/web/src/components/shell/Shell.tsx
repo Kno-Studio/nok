@@ -4,12 +4,14 @@ import { SetupScreen } from "@/components/setup/SetupScreen";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { Workbench } from "@/components/workbench/Workbench";
 import { useAttention } from "@/hooks/useAttention";
+import { useFreshAgents } from "@/hooks/useFreshAgents";
 import { useRevealChanges } from "@/hooks/useRevealChanges";
 import { useSystemNotifications } from "@/hooks/useSystemNotifications";
 import { useTheme } from "@/hooks/useTheme";
 import { useThreadToasts } from "@/hooks/useThreadToasts";
 import { digitIndex } from "@/shortcuts/registry";
 import { useShortcuts } from "@/shortcuts/useShortcuts";
+import { useBrowserFeed } from "@/state/browser";
 import { openFolder } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
 import { useTerminalFeed } from "@/state/terminals";
@@ -32,10 +34,12 @@ export function Shell() {
   );
   useTheme();
   useAttention(waiting);
+  useFreshAgents();
   useThreadToasts();
   useSystemNotifications();
   useRevealChanges(thread);
   useTerminalFeed();
+  useBrowserFeed();
 
   const running = thread?.status === "running" || thread?.status === "waiting";
   useShortcuts({

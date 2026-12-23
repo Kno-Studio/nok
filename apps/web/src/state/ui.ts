@@ -5,7 +5,7 @@ import { createStore, readJson, useStore, writeJson } from "@/lib/store";
 export type Theme = "system" | "light" | "dark";
 export type View = "thread" | "setup";
 export type SettingsSection =
-  "general" | "profiles" | "permissions" | "agents" | "usage" | "shortcuts";
+  "general" | "appearance" | "profiles" | "permissions" | "agents" | "usage" | "shortcuts";
 
 export interface ConfirmCopy {
   title: string;
@@ -158,6 +158,13 @@ export const DISCARD_COPY: ConfirmCopy = {
   description:
     "Uncommitted changes in the thread’s worktree are thrown away. Commits stay, and your own checkout isn’t touched.",
   action: "Discard changes",
+};
+
+export const REWIND_COPY: ConfirmCopy = {
+  title: "Rewind to before this message?",
+  description:
+    "It goes back in the message box. Everything after it leaves the thread, and files stay as they are.",
+  action: "Rewind",
 };
 
 export const DELETE_COPY: ConfirmCopy = {

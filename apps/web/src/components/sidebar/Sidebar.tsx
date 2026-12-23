@@ -1,19 +1,27 @@
-import { activeProfileId, activeSpace, spacesOf, type ThreadState } from "@nok/client-runtime";
+import {
+  activeProfileId,
+  activeSpace,
+  desktopBridge,
+  spacesOf,
+  type ThreadState,
+} from "@nok/client-runtime";
 import { Button } from "@nok/ui/components/button";
 import { PageDots } from "@nok/ui/components/page-dots";
-import { Skeleton } from "@nok/ui/components/skeleton";
 import { SwipePages } from "@nok/ui/components/swipe-pages";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@nok/ui/components/tooltip";
 import { cn } from "cn";
 import { Search, Settings } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { NokMark } from "@/components/NokMark";
 import { useFolderDrop } from "@/hooks/useFolderDrop";
 import { Keys } from "@/shortcuts/Keys";
 import type { ShortcutId } from "@/shortcuts/registry";
+import { useAppearance } from "@/state/appearance";
 import { getSession, useNok } from "@/state/session";
 import { openSettings, showThread, ui } from "@/state/ui";
 import { ProfilePage } from "./ProfilePage";
 import { ProfileSwitcher } from "./ProfileSwitcher";
+import { SidebarSkeleton } from "./SidebarSkeleton";
 import { WorkingThreads } from "./WorkingThreads";
 
 function FooterAction({
@@ -57,12 +65,15 @@ export function Sidebar() {
   useEffect(() => setNear(current), [current]);
 
   const drop = useFolderDrop();
+  const flipped = useAppearance((a) => a.sidebarSide === "right");
+  const treeLines = useAppearance((a) => a.treeLines);
+  const swipeProfiles = useAppearance((a) => a.swipeProfiles);
 
   const threadsBySpace = useMemo(() => {
     const map = new Map<string, ThreadState[]>();
     for (const id of threads.order) {
       const thread = threads.byId[id];
-      if (!thread?.spaceId) continue;
+      if (!thread?.spaceId || thread.parent) continue;
       map.set(thread.spaceId, [...(map.get(thread.spaceId) ?? []), thread]);
     }
     return map;
@@ -77,19 +88,28 @@ export function Sidebar() {
   return (
     <aside
       aria-label="Sidebar"
+      data-tree-lines={treeLines ? "on" : "off"}
       className={cn(
         "flex h-full min-w-0 flex-col bg-raised transition-colors",
         drop.over && "bg-selected",
       )}
       {...drop.props}
     >
-      <div className="app-drag flex h-header shrink-0 items-center pr-2 pl-toggle-inset">
+      <div
+        className={cn(
+          "app-drag flex h-header shrink-0 items-center gap-1",
+          flipped ? "pr-toggle pl-4" : "pr-2 pl-toggle-inset",
+        )}
+      >
+        <NokMark size={14} />
         <ProfileSwitcher shown={near} />
       </div>
       {profiles && spaces ? (
         <SwipePages
           className="min-h-0 flex-1"
           current={current}
+          swipeable={swipeProfiles}
+          onFingers={desktopBridge()?.onFingers}
           onNear={setNear}
           onSettle={select}
           pages={profiles.map((profile) => ({
@@ -105,11 +125,7 @@ export function Sidebar() {
           }))}
         />
       ) : (
-        <div className="flex flex-1 flex-col gap-2 px-5 pt-2">
-          <Skeleton className="h-4 w-24" />
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-4 w-32" />
-        </div>
+        <SidebarSkeleton />
       )}
       <WorkingThreads />
       <div className="flex shrink-0 items-center justify-between p-2">

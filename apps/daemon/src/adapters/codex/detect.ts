@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import type { AgentModel, AgentStatus } from "@nok/contracts";
+import { isNewer } from "../../agents/updates.ts";
 import type { AppServerPool } from "./app-server.ts";
 import { codexCopy, codexFix } from "./copy.ts";
 import type { ModelListParams } from "./protocol/index.ts";
@@ -66,11 +67,13 @@ export async function detectCodex({
   exec = defaultExec,
   command = "codex",
   listModels = () => listCodexModels(pool),
+  latest = async () => null,
 }: {
   pool: AppServerPool;
   exec?: ExecText;
   command?: string;
-  listModels?: () => Promise<AgentModel[]>;
+  listModels?: (version: string) => Promise<AgentModel[]>;
+  latest?: () => Promise<string | null>;
 }): Promise<AgentStatus> {
   let version: string;
   try {
@@ -82,6 +85,7 @@ export async function detectCodex({
       signedIn: false,
       message: codexCopy.notInstalled,
       fix: codexFix.install,
+      update: null,
       models: [CODEX_DEFAULT],
       plan: null,
     };
@@ -101,13 +105,18 @@ export async function detectCodex({
     : account.type === "apiKey"
       ? "API key"
       : (PLANS[account.planType ?? ""] ?? null);
-  const models = signedIn ? await listModels().catch(() => []) : [];
+  const [models, newest] = await Promise.all([
+    signedIn ? listModels(version).catch(() => []) : [],
+    latest(),
+  ]);
   return {
     installed: true,
     version,
     signedIn,
     message: signedIn ? null : message,
     fix: message === codexCopy.notSignedIn && !signedIn ? codexFix.signIn : null,
+    update:
+      newest && isNewer(newest, version) ? { version: newest, command: codexFix.update } : null,
     models: [CODEX_DEFAULT, ...models],
     plan,
   };

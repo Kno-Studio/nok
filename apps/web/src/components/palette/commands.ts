@@ -4,6 +4,7 @@ import {
   FolderOpen,
   FolderPlus,
   Gauge,
+  Globe,
   Keyboard,
   type LucideIcon,
   Moon,
@@ -21,7 +22,7 @@ import type { ShortcutId } from "@/shortcuts/registry";
 import { openFolder } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
 import { openSettings, setTheme, showThread, toggleSidebar, ui } from "@/state/ui";
-import { findFile, showTab, showTerminal, toggleWorkbench } from "@/state/workbench";
+import { findFile, showBrowser, showTab, showTerminal, toggleWorkbench } from "@/state/workbench";
 
 export interface PaletteCommand {
   id: string;
@@ -56,6 +57,13 @@ export function usePaletteCommands(): PaletteCommand[] {
       keywords: "shell console",
       keys: "terminal",
       run: () => void showTerminal(),
+    },
+    {
+      id: "browser",
+      label: "Open browser",
+      icon: Globe,
+      keywords: "web page preview localhost",
+      run: () => showBrowser(),
     },
     ...(inThread
       ? [

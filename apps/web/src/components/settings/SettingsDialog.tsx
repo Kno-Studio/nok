@@ -5,6 +5,7 @@ import {
   Gauge,
   Keyboard,
   type LucideIcon,
+  Palette,
   ShieldCheck,
   SlidersHorizontal,
   UserRound,
@@ -12,6 +13,7 @@ import {
 import type { ComponentType } from "react";
 import { type SettingsSection, ui, useUi } from "@/state/ui";
 import { AgentsSettings } from "./AgentsSettings";
+import { AppearanceSettings } from "./AppearanceSettings";
 import { GeneralSettings } from "./GeneralSettings";
 import { PermissionsSettings } from "./PermissionsSettings";
 import { ProfilesSettings } from "./ProfilesSettings";
@@ -28,9 +30,15 @@ interface Section {
 const SECTIONS: Record<SettingsSection, Section> = {
   general: {
     label: "General",
-    hint: "How Nok looks and when it gets your attention.",
+    hint: "Your editor, and when Nok gets your attention.",
     icon: SlidersHorizontal,
     Content: GeneralSettings,
+  },
+  appearance: {
+    label: "Appearance",
+    hint: "Colours, and where things go.",
+    icon: Palette,
+    Content: AppearanceSettings,
   },
   profiles: {
     label: "Profiles",

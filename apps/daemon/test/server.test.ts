@@ -52,6 +52,7 @@ beforeEach(async () => {
         signedIn: true,
         message: null,
         fix: null,
+        update: null,
         models: [],
         plan: null,
       };

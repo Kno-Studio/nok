@@ -1,6 +1,6 @@
 # Projects, combined spaces and agent-started threads
 
-Status on 2026-12-23: **approved.** Steps 1 and 2 are built. It moves "parallel runs" forward from V5.
+Status on 2026-12-23: **approved.** Steps 1 and 2 are built. Agents' own sub-agents (Claude's and Codex's built-in ones) now show as sub-threads, so the nested rows and parent links that steps 4 and 5 need exist. It moves "parallel runs" forward from V5.
 
 ## What you get
 

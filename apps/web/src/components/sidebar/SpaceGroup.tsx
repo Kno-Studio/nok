@@ -6,14 +6,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@nok/ui/components/dropdown-menu";
+import { Reveal } from "@nok/ui/components/reveal";
 import { SidebarGroup } from "@nok/ui/components/sidebar-group";
 import { SidebarRow } from "@nok/ui/components/sidebar-row";
+import { TreeRow } from "@nok/ui/components/tree-row";
 import { cn } from "cn";
 import { ChevronRight, FolderGit2, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { getSession } from "@/state/session";
+import { getSession, useNok } from "@/state/session";
 import { showNewThread, toggleSpaceCollapsed, ui, useUi } from "@/state/ui";
-import { ThreadRow } from "./ThreadRow";
+import { ThreadFamily } from "./ThreadFamily";
 
 interface SpaceGroupProps {
   space: Space;
@@ -38,6 +40,10 @@ export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGrou
   const renameNext = useRef(false);
   const field = useRef<HTMLInputElement>(null);
   const session = getSession();
+  // An open sub-thread keeps the thread it belongs to on the list.
+  const openMainId = useNok(
+    (s) => s.threads.byId[activeThreadId ?? ""]?.parent?.id ?? activeThreadId,
+  );
 
   useEffect(() => {
     if (!renaming) return;
@@ -45,7 +51,7 @@ export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGrou
     return () => clearTimeout(id);
   }, [renaming]);
 
-  const shown = showAll ? threads : threads.filter(worthShowing(activeThreadId));
+  const shown = showAll ? threads : threads.filter(worthShowing(openMainId));
   const hidden = threads.length - shown.length;
 
   const newThread = () => {
@@ -62,7 +68,7 @@ export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGrou
   };
 
   return (
-    <SidebarGroup aria-label={space.name} open={!collapsed}>
+    <SidebarGroup aria-label={space.name} open={!collapsed} className="gap-0">
       {renaming ? (
         <input
           ref={field}
@@ -136,28 +142,45 @@ export function SpaceGroup({ space, threads, active, activeThreadId }: SpaceGrou
           </div>
         </div>
       )}
-      {!collapsed &&
-        shown.map((thread) => (
-          <ThreadRow key={thread.id} thread={thread} active={thread.id === activeThreadId} />
-        ))}
-      {!collapsed && (hidden > 0 || (showAll && threads.length > SHOWN)) && (
-        <button
-          type="button"
-          onClick={() => setShowAll(!showAll)}
-          className="h-row rounded-row pl-8 text-left text-xs text-fg-3 hover:bg-hover hover:text-fg"
-        >
-          {showAll ? "Show fewer" : `Show ${hidden} more`}
-        </button>
-      )}
-      {!collapsed && threads.length === 0 && (
-        <button
-          type="button"
-          onClick={newThread}
-          className="h-row rounded-row pl-8 text-left text-sm text-fg-3 hover:bg-hover hover:text-fg"
-        >
-          New thread
-        </button>
-      )}
+      <Reveal open={!collapsed}>
+        {threads.map((thread, index) => {
+          const family = (
+            <ThreadFamily
+              key={thread.id}
+              thread={thread}
+              activeThreadId={activeThreadId}
+              last={thread === shown.at(-1)}
+            />
+          );
+          return index < SHOWN ? (
+            family
+          ) : (
+            <Reveal key={thread.id} open={shown.includes(thread)}>
+              {family}
+            </Reveal>
+          );
+        })}
+        {(hidden > 0 || (showAll && threads.length > SHOWN)) && (
+          <button
+            type="button"
+            onClick={() => setShowAll(!showAll)}
+            className="mt-px h-row rounded-row pl-8 text-left text-xs text-fg-3 hover:bg-hover hover:text-fg"
+          >
+            {showAll ? "Show fewer" : `Show ${hidden} more`}
+          </button>
+        )}
+        {threads.length === 0 && (
+          <TreeRow lines={["last"]}>
+            <button
+              type="button"
+              onClick={newThread}
+              className="h-row w-full rounded-row px-2 text-left text-sm text-fg-3 hover:bg-hover hover:text-fg"
+            >
+              New thread
+            </button>
+          </TreeRow>
+        )}
+      </Reveal>
     </SidebarGroup>
   );
 }

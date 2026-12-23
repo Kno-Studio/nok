@@ -2,7 +2,13 @@ import type { TranscriptItem } from "@nok/client-runtime";
 import { describe, expect, it } from "vitest";
 import { positionAt, scrollFor, turnStarts, turnsOf } from "./turns";
 
-const user = (id: string, text: string): TranscriptItem => ({ kind: "user", id, text, images: [] });
+const user = (id: string, text: string): TranscriptItem => ({
+  kind: "user",
+  id,
+  text,
+  images: [],
+  at: null,
+});
 const reply = (id: string, text: string): TranscriptItem => ({
   kind: "assistant",
   id,
@@ -55,7 +61,7 @@ describe("turn positions", () => {
 
 describe("turns with images", () => {
   it("names an image-only message by its images", () => {
-    const item: TranscriptItem = { kind: "user", id: "u", text: "", images: ["a", "b"] };
+    const item: TranscriptItem = { kind: "user", id: "u", text: "", images: ["a", "b"], at: null };
     expect(turnsOf([item])[0]?.title).toBe("2 images");
   });
 });

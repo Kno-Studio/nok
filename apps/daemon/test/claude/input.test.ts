@@ -1,22 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { buildClaudeArgs } from "../../src/adapters/claude/args.ts";
-import { claudeStdin } from "../../src/adapters/claude/input.ts";
+import { claudeMessage } from "../../src/adapters/claude/input.ts";
 
 const read = async () => Buffer.from("png-bytes");
 
 describe("Claude input", () => {
   it("sends a plain prompt as is", async () => {
-    expect(await claudeStdin("fix it", [], read)).toBe("fix it");
+    expect(await claudeMessage("fix it", [], read)).toEqual({
+      type: "user",
+      message: { role: "user", content: "fix it" },
+    });
   });
 
   it("sends images as content blocks ahead of the text", async () => {
-    const line = await claudeStdin(
+    const message = await claudeMessage(
       "what's wrong here?",
       [{ path: "/a.png", mime: "image/png" }],
       read,
     );
-    expect(line.endsWith("\n")).toBe(true);
-    expect(JSON.parse(line)).toEqual({
+    expect(message).toEqual({
       type: "user",
       message: {
         role: "user",
@@ -32,14 +33,7 @@ describe("Claude input", () => {
   });
 
   it("leaves out an empty text block", async () => {
-    const line = await claudeStdin("", [{ path: "/a.png", mime: "image/png" }], read);
-    expect(JSON.parse(line).message.content).toHaveLength(1);
-  });
-
-  it("reads stream-json input only when asked", () => {
-    expect(buildClaudeArgs({ streamInput: true }).join(" ")).toContain(
-      "--input-format stream-json",
-    );
-    expect(buildClaudeArgs()).not.toContain("--input-format");
+    const message = await claudeMessage("", [{ path: "/a.png", mime: "image/png" }], read);
+    expect(message).toHaveProperty("message.content.length", 1);
   });
 });

@@ -12,8 +12,7 @@ const isTransient = (p: ThreadPush) => isDelta(p) || p.kind === "thread_changes"
  * they're numbered and loaded back on start.
  */
 export function createPushLog(store?: EventStore) {
-  let pushes: ThreadPush[] = store?.load() ?? [];
-  let seq = pushes.at(-1)?.seq ?? 0;
+  let { pushes, seq } = store?.load() ?? { pushes: [] as ThreadPush[], seq: 0 };
 
   return {
     append(push: UnsequencedPush): ThreadPush {

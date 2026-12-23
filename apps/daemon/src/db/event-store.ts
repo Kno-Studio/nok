@@ -4,7 +4,8 @@ import type { Db } from "./open.ts";
 import { threadEvents, threads } from "./schema.ts";
 
 export interface EventStore {
-  load(): ThreadPush[];
+  /** Everything saved, and the number of the last one. */
+  load(): { pushes: ThreadPush[]; seq: number };
   append(push: ThreadPush): void;
 }
 
@@ -13,12 +14,16 @@ export function createEventStore(db: Db, now: () => number = Date.now): EventSto
   return {
     load() {
       for (const row of db.select({ id: threads.id }).from(threads).all()) known.add(row.id);
-      return db
-        .select({ push: threadEvents.push })
+      const rows = db
+        .select({ seq: threadEvents.seq, push: threadEvents.push })
         .from(threadEvents)
         .orderBy(asc(threadEvents.seq))
-        .all()
-        .map((row) => ThreadPushSchema.parse(JSON.parse(row.push)));
+        .all();
+      return {
+        // Skips what another version saved and this one doesn't know.
+        pushes: rows.flatMap((row) => ThreadPushSchema.safeParse(JSON.parse(row.push)).data ?? []),
+        seq: rows.at(-1)?.seq ?? 0,
+      };
     },
     append(push) {
       const at = now();
