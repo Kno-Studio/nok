@@ -1,5 +1,13 @@
+import type { AgentStatus } from "@nok/contracts";
 import { describe, expect, it } from "vitest";
-import { effortName, effortStops, liveWindows, pickerLabel, splitModels } from "./agents";
+import {
+  agentsStage,
+  effortName,
+  effortStops,
+  liveWindows,
+  pickerLabel,
+  splitModels,
+} from "./agents";
 
 describe("liveWindows", () => {
   const window = (name: string, usedPercent: number | null, resetsAt: number | null) => ({
@@ -18,6 +26,17 @@ describe("liveWindows", () => {
     expect(liveWindows(windows, 99).map((w) => w.window)).toEqual(["weekly", "5-hour"]);
     expect(liveWindows(windows, 100).map((w) => w.window)).toEqual(["weekly"]);
     expect(liveWindows(undefined)).toEqual([]);
+  });
+});
+
+describe("agentsStage", () => {
+  const status = (installed: boolean, signedIn = false) => ({ installed, signedIn }) as AgentStatus;
+
+  it("says whether any agent can be used, and what's missing if not", () => {
+    expect(agentsStage(null)).toBeNull();
+    expect(agentsStage({ claude: status(false), codex: status(false) })).toBe("none");
+    expect(agentsStage({ claude: status(false), codex: status(true) })).toBe("signed-out");
+    expect(agentsStage({ claude: status(true), codex: status(true, true) })).toBe("ready");
   });
 });
 
