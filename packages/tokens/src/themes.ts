@@ -1,5 +1,6 @@
 import { oklch } from "./color.ts";
 import { mix, type Palette, type Recipe, type ThemeName } from "./palette.ts";
+import { fonts, radius } from "./scale.ts";
 
 type Colours = Pick<Recipe, "add" | "del" | "edit" | "run" | "look">;
 
@@ -20,22 +21,6 @@ const LIGHT: Colours = {
 
 /** Each theme has a light and a dark side, so following the system works in all of them. */
 const recipes = {
-  nok: {
-    dark: {
-      page: 0.165,
-      grey: [0.004, 286],
-      ink: [0.004, 286],
-      text: [0.6, 0.68, 0.82, 0.97],
-      ...DARK,
-    },
-    light: {
-      page: 1,
-      grey: [0.004, 286],
-      ink: [0.004, 286],
-      text: [0.64, 0.5, 0.4, 0.16],
-      ...LIGHT,
-    },
-  },
   /** Neutral black and ivory, after paper.design. */
   paper: {
     dark: {
@@ -55,38 +40,6 @@ const recipes = {
       look: oklch(0.49, 0.14, 265),
     },
   },
-  stone: {
-    dark: {
-      page: 0.175,
-      grey: [0.009, 60],
-      ink: [0.006, 70],
-      text: [0.61, 0.69, 0.82, 0.97],
-      ...DARK,
-    },
-    light: {
-      page: 0.98,
-      grey: [0.008, 75],
-      ink: [0.01, 60],
-      text: [0.62, 0.48, 0.38, 0.18],
-      ...LIGHT,
-    },
-  },
-  slate: {
-    dark: {
-      page: 0.185,
-      grey: [0.03, 262],
-      ink: [0.014, 255],
-      text: [0.61, 0.7, 0.83, 0.97],
-      ...DARK,
-    },
-    light: {
-      page: 0.985,
-      grey: [0.006, 258],
-      ink: [0.035, 260],
-      text: [0.62, 0.485, 0.39, 0.21],
-      ...LIGHT,
-    },
-  },
   flat: {
     dark: {
       flat: true,
@@ -103,32 +56,6 @@ const recipes = {
       ink: [0, 0],
       text: [0.64, 0.5, 0.4, 0.18],
       ...LIGHT,
-    },
-  },
-  /** After Nord: polar night, snow storm, frost and aurora. */
-  nordic: {
-    dark: {
-      page: 0.29,
-      surfaces: [0.312, 0.335, 0.358, 0.38, 0.47],
-      grey: [0.022, 264],
-      ink: [0.009, 262],
-      text: [0.67, 0.77, 0.86, 0.95],
-      add: oklch(0.82, 0.08, 131),
-      del: oklch(0.79, 0.09, 15),
-      edit: oklch(0.85, 0.09, 85),
-      run: oklch(0.78, 0.08, 330),
-      look: oklch(0.8, 0.065, 217),
-    },
-    light: {
-      page: 0.98,
-      grey: [0.008, 262],
-      ink: [0.024, 264],
-      text: [0.61, 0.48, 0.41, 0.31],
-      add: oklch(0.47, 0.09, 135),
-      del: oklch(0.5, 0.14, 15),
-      edit: oklch(0.49, 0.1, 70),
-      run: oklch(0.49, 0.11, 330),
-      look: oklch(0.49, 0.09, 245),
     },
   },
   gruvbox: {
@@ -155,29 +82,42 @@ const recipes = {
       look: oklch(0.47, 0.08, 215),
     },
   },
-  /** Pure black, for OLED screens; pure white by day. */
-  black: {
+  /** After set.space: black, ivory and slate, with one orange action. */
+  dune: {
     dark: {
       flat: true,
       page: 0,
-      surfaces: [0, 0.18, 0.225, 0.26, 0.37],
+      surfaces: [0, 0.218, 0.273, 0.273, 0.4],
       grey: [0, 0],
-      ink: [0, 0],
-      text: [0.58, 0.68, 0.82, 1],
+      ink: [0.014, 102],
+      quiet: [0.021, 246],
+      action: oklch(0.68, 0.214, 40),
+      text: [0.56, 0.68, 0.85, 0.99],
       ...DARK,
+      del: oklch(0.72, 0.17, 18),
+      edit: oklch(0.77, 0.09, 68),
+      look: oklch(0.74, 0.1, 256),
     },
     light: {
       flat: true,
       page: 1,
-      grey: [0, 0],
+      surfaces: [1, 0.97, 0.949, 0.92, 0.83],
+      grey: [0.001, 106],
       ink: [0, 0],
-      text: [0.64, 0.48, 0.36, 0],
+      quiet: [0.021, 246],
+      action: oklch(0.68, 0.214, 40),
+      text: [0.64, 0.5, 0.36, 0],
       ...LIGHT,
+      del: oklch(0.5, 0.19, 18),
+      edit: oklch(0.5, 0.08, 68),
+      look: oklch(0.5, 0.11, 256),
     },
   },
 } satisfies Record<string, Record<ThemeName, Recipe>>;
 
 export type PaletteName = keyof typeof recipes;
+
+export const defaultPalette: PaletteName = "paper";
 
 export const paletteNames = Object.keys(recipes) as PaletteName[];
 
@@ -187,3 +127,19 @@ export const palettes = Object.fromEntries(
     { light: mix("light", light), dark: mix("dark", dark) },
   ]),
 ) as Record<PaletteName, Record<ThemeName, Palette>>;
+
+type Corner = Exclude<keyof typeof radius, "full">;
+
+/** The interface font and corners, the same by day and night. */
+export interface Shape {
+  sans: string;
+  radius: Record<Corner, number>;
+}
+
+const { full: _, ...corners } = radius;
+const shapes: Partial<Record<PaletteName, Shape>> = {
+  dune: { sans: fonts.mono, radius: { control: 3, row: 4, panel: 6, composer: 12 } },
+};
+
+export const shapeOf = (name: PaletteName): Shape =>
+  shapes[name] ?? { sans: fonts.sans, radius: corners };

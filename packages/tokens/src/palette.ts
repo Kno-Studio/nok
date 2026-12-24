@@ -26,6 +26,9 @@ export interface Palette {
   "fg-4": Oklch;
   ink: Oklch;
   "on-ink": Oklch;
+  /** Solid buttons and switches that are on. Ink, unless the theme has its own colour for it. */
+  action: Oklch;
+  "on-action": Oklch;
   "add-fg": Oklch;
   "add-bg": Oklch;
   "del-fg": Oklch;
@@ -51,8 +54,12 @@ export interface Recipe {
   /** Lightness of the surfaces after the page, where the usual steps don't suit. */
   surfaces?: number[];
   grey: Hue;
-  /** Text and solid buttons. */
+  /** Text, and solid buttons without an `action`. */
   ink: Hue;
+  /** Placeholders and quiet text, where they differ from ink. */
+  quiet?: Hue;
+  /** Solid buttons, light enough for black text. */
+  action?: Oklch;
   /** Lightness of placeholders, quiet text, softer text and ink. */
   text: [number, number, number, number];
   /** One surface for everything, with lines between the panes. */
@@ -77,10 +84,23 @@ const MODES = {
 } as const;
 
 export function mix(theme: ThemeName, recipe: Recipe): Palette {
-  const { page, grey, ink, text, flat = false, add, del, edit, run, look } = recipe;
+  const {
+    page,
+    grey,
+    ink,
+    quiet = ink,
+    action,
+    text,
+    flat = false,
+    add,
+    del,
+    edit,
+    run,
+    look,
+  } = recipe;
   const mode = MODES[theme];
   const surface = (l: number, a?: number) => oklch(l, ...grey, a);
-  const written = (l: number) => oklch(l, ...ink);
+  const written = (l: number, hue = ink) => oklch(l, ...hue);
   const steps = recipe.surfaces ?? STEPS[theme].map((step) => page + step);
   const [raised, hover, selected, line, strong] = steps.map((l) => surface(l)) as [
     Oklch,
@@ -105,10 +125,12 @@ export function mix(theme: ThemeName, recipe: Recipe): Palette {
     edge: flat ? line : oklch(0, 0, 0, 0),
     fg: written(text[3]),
     "fg-2": written(text[2]),
-    "fg-3": written(text[1]),
-    "fg-4": written(text[0]),
+    "fg-3": written(text[1], quiet),
+    "fg-4": written(text[0], quiet),
     ink: written(text[3]),
     "on-ink": canvas,
+    action: action ?? written(text[3]),
+    "on-action": action ? oklch(0, 0, 0) : canvas,
     "add-fg": add,
     "add-bg": oklch(page + mode.diff, Math.min(add.c, theme === "dark" ? 0.05 : 0.03), add.h),
     "del-fg": del,
