@@ -44,7 +44,7 @@ export const AgentStatus = z.object({
   version: z.string().nullable(),
   signedIn: z.boolean(),
   message: z.string().nullable(),
-  /** The one command that fixes `message`, to copy into a terminal. */
+  /** The one command that fixes `message`, to copy, or run with `terminal.run`. */
   fix: z.string().nullable(),
   /** A newer release of the CLI, and the command that installs it. New models often need one. */
   update: z.object({ version: z.string(), command: z.string() }).nullable(),

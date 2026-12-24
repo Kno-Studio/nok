@@ -13,8 +13,9 @@ export const agentMethods = {
       agents: z.array(z.object({ agent: AgentId, sessions: z.number(), projects: z.number() })),
     }),
   },
+  /** The newest sessions to pick up: a space's, or without one, each agent's from every project. */
   "history.sessions": {
-    params: z.object({ spaceId: SpaceId }),
+    params: z.object({ spaceId: SpaceId.optional() }),
     result: z.object({ sessions: z.array(AgentSession) }),
   },
 } as const;

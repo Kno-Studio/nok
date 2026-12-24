@@ -28,7 +28,7 @@ export const threadMethods = {
         model: ModelId.default("default"),
         effort: Effort.nullable().default(null),
         resume: Resume.optional(),
-        permission: AccessMode.default("supervised"),
+        permission: AccessMode.default("auto"),
         planning: z.boolean().default(false),
       })
       .refine(hasContent, EMPTY),
