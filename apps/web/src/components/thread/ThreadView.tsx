@@ -1,13 +1,13 @@
 import { openQuestions, subthreadsOf, type ThreadState } from "@nok/client-runtime";
 import type { Approval, Space } from "@nok/contracts";
 import { EdgeFade } from "@nok/ui/components/edge-fade";
-import { NoticeRow } from "@nok/ui/components/notice-row";
 import { useMemo, useRef } from "react";
 import { useHeight } from "@/hooks/useHeight";
 import { otherReady, planName } from "@/lib/agents";
 import { typedAnswer } from "@/lib/questions";
 import { messageActions } from "@/state/messages";
 import { getSession, useNok } from "@/state/session";
+import { type Blocked, BlockedNotice } from "./BlockedNotice";
 import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
 import { LimitNotice } from "./LimitNotice";
@@ -22,7 +22,7 @@ const RESUME_PROMPT = "Continue.";
 interface ThreadViewProps {
   thread: ThreadState;
   space: Space;
-  notice: string | null;
+  notice: Blocked | null;
   canSend: boolean;
 }
 
@@ -101,7 +101,7 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
               }
             />
           )}
-          {notice && <NoticeRow tone="danger">{notice}</NoticeRow>}
+          {notice && <BlockedNotice {...notice} />}
           {planReady && canSend && !asking && (
             <PlanApproval permission={thread.permission} onApprove={session.approvePlan} />
           )}
