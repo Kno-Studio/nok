@@ -14,6 +14,7 @@ import { createSpaceStore } from "../src/spaces/store.ts";
 import { fakeSpawner } from "./helpers/fake-pty.ts";
 
 const TOKEN = "test-token";
+const here = import.meta.dirname;
 let server: DaemonServer;
 
 beforeEach(async () => {
@@ -60,6 +61,15 @@ beforeEach(async () => {
       return { claude: ready, codex: ready };
     },
     suggestRepos: async () => [repo("/dev/suggested")],
+    history: {
+      summary: async () => ({ agents: [] }),
+      sessions: async () =>
+        [
+          { agent: "claude", id: "gone", cwd: "/dev/removed" },
+          ...Array.from({ length: 9 }, (_, i) => ({ agent: "claude", id: `c${i}`, cwd: here })),
+          { agent: "codex", id: "x", cwd: here },
+        ].map((s, i) => ({ ...s, title: "Fix the cart", updatedAt: 100 - i })),
+    },
     broadcast: hub.broadcast,
   });
   server = await startServer({ port: 0, handle, hub, token: TOKEN, origins: ["nok://app"] });
@@ -95,7 +105,7 @@ describe("daemon server", () => {
     expect(reply).toMatchObject({
       kind: "result",
       id: "1",
-      result: { protocolVersion: 9 },
+      result: { protocolVersion: 10 },
     });
     ws.close();
   });
@@ -111,6 +121,17 @@ describe("daemon server", () => {
     const ws = await connect();
     const reply = await request(ws, JSON.stringify({ id: "7", method: "rm_rf", params: {} }));
     expect(reply).toMatchObject({ kind: "error", id: "7", error: { code: "bad_request" } });
+    ws.close();
+  });
+
+  it("lists each agent's sessions without a space, except from folders that are gone", async () => {
+    const ws = await connect();
+    const reply = await request(
+      ws,
+      JSON.stringify({ id: "1", method: "history.sessions", params: {} }),
+    );
+    const { sessions } = (reply as { result: { sessions: { id: string }[] } }).result;
+    expect(sessions.map((s) => s.id)).toEqual(["c0", "c1", "c2", "c3", "c4", "x"]);
     ws.close();
   });
 

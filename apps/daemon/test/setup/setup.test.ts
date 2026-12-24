@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { findMemoryFiles } from "../../src/setup/memory-files.ts";
 import { importSkills, listSkills, skillDescription } from "../../src/setup/skills.ts";
 import { tempDir } from "../helpers/git-repo.ts";
 
@@ -18,22 +17,6 @@ function setUp() {
   const home = tempDir();
   return { claude, codex, home, options: { sources: { claude, codex }, home } };
 }
-
-describe("memory files", () => {
-  it("finds CLAUDE.md and AGENTS.md at each repo's root, once", async () => {
-    const root = join(tempDir(), "shop-api");
-    mkdirSync(root);
-    writeFileSync(join(root, "CLAUDE.md"), "# Shop API\nUse tabs.\n");
-    writeFileSync(join(root, "AGENTS.md"), "x".repeat(5_000));
-    const files = await findMemoryFiles([root, root, "/nowhere"]);
-    expect(files.map((f) => [f.repo, f.file])).toEqual([
-      ["shop-api", "CLAUDE.md"],
-      ["shop-api", "AGENTS.md"],
-    ]);
-    expect(files[0]?.preview).toBe("# Shop API\nUse tabs.");
-    expect(files[1]?.preview).toHaveLength(2_000);
-  });
-});
 
 describe("skills", () => {
   it("reads a description on one line, quoted or folded", () => {
