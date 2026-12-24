@@ -145,11 +145,11 @@ The sidebar has a page per profile, swiped with two fingers (on a Mac, a small n
 - **Thread (centre):** messages, the agent’s plan, one “Working / Worked for” row per turn with its latest step beside it and all of them inside, a changed-files card, approval cards, and the composer. Under the composer: repo, agent with its model and effort, permission mode, and the Plan and worktree toggles. `@` names files; images can be attached.
 - **Workbench (right):** closable tabs, kept per thread: Changes, Files, each open file, each terminal, a Browser, Commits, and Pull requests. Closed at first; opens to Changes on the first diff; toggles with ⌘L, and the terminal alone with ⌘J; can expand over the thread. Tabs, open panes and unsent text survive a restart.
 
-**First run (one setup page, no tour)**
+**First run (a short welcome, no tour)**
 
-1. A full-window setup page checks for `claude` and `codex` and shows a command to copy for anything missing or signed out.
-2. It lists recent sessions, repo instructions (`CLAUDE.md`, `AGENTS.md`) and skills to import. Every part is optional.
-3. The user opens a folder and lands in a new thread with the composer focused. A project is a space with that one folder; it needn’t be a git repo, but changes, commits and worktrees do.
+1. A full-window welcome of five pages, each of which can be skipped. The first checks which agents are installed and shows a command for anything missing or signed out, to run in a terminal over the app or to copy. With no agent at all it says so, and so does the start screen.
+2. The next three pick a theme, a layout and the mode new threads start in. The last lists the agents’ recent sessions from every project; picking one opens its project and carries it on. Skills are copied in Settings > Agents.
+3. Otherwise the user opens a folder and lands in a new thread with the composer focused. A project is a space with that one folder; it needn’t be a git repo, but changes, commits and worktrees do.
 4. ⌘K works everywhere: switch space, thread or repo, change agent or mode, run any command.
 
 ### Tools and permissions
@@ -161,7 +161,7 @@ The agents bring their own tools; Nok adds context tools and is the place where 
 - **Approvals:** when an agent wants an action that needs permission, the request comes through the agent’s own approval channel (Claude’s permission hook, Codex app-server approval requests). Nok shows it as a card in the thread (and, from V3, on the phone): Approve, Decline, or, from its menu, allow for the session or the repo, or stop the agent. Typing a reply while it waits declines and says what to do instead. Claude gets those words with the no; Codex gets them as a steer of the running turn, ACP agents as the next message of the same turn.
 - **Allowed for the session:** kept in memory per thread and shared with its sub-threads, until Nok quits. It covers only the same kind of thing: a command’s family (`pnpm test …`), edits inside the thread’s folders but not hidden files, one site, or one tool of an MCP server (`permissions/session.ts`).
 - **Questions:** Claude’s `AskUserQuestion`, Codex’s `requestUserInput` and Antigravity’s choices show as a card with options and a field for your own answer. Codex usually ends its turn on its questions instead (a message with `questions`), and the answer goes as the next message. Secret answers never reach the event log. Grok has no way to ask.
-- **Modes (composer chip or ⌘⇧A, per thread):** Supervised (ask before edits and commands; Codex also runs in a read-only sandbox), Auto-edit (edits go through, commands ask), Auto (nothing asks; the agent’s own safety check, Claude’s auto mode or Codex’s reviewer, stops risky actions), Full access (nothing asks; only when every repo in the space is trusted). Each maps to the agent’s own flags. New threads start in Full access where every folder is trusted and in Supervised elsewhere; Settings > Permissions changes that, for everything or for one space.
+- **Modes (composer chip or ⌘⇧A, per thread):** Supervised (ask before edits and commands; Codex also runs in a read-only sandbox), Auto-edit (edits go through, commands ask), Auto (nothing asks; the agent’s own safety check, Claude’s auto mode or Codex’s reviewer, stops risky actions), Full access (nothing asks; only when every repo in the space is trusted). Each maps to the agent’s own flags. New threads start in Auto; the welcome asks, and Settings > Permissions changes it, for everything or for one space.
 - **Plan:** a separate switch. The agent only reads and proposes; approving the plan turns the switch off and goes on in the thread’s mode.
 - **Always-allow rules:** “always allow `pnpm test` in this repo” is saved in the repo’s `.nok/settings.json`, so the same command never asks twice.
 - **Background jobs:** dev servers and watchers the agent starts appear in the Terminal tab, each as its own tab with live output. Each also has a row above the composer, with Stop. They go on between messages: the turn ends when the agent answers. Claude Code only runs them while it’s open, so Nok keeps that process and sends it the next message; when a job ends by itself, Claude starts a turn of its own to report on it. Closing a job’s tab or deleting its thread stops it, and so does quitting Nok. The user’s own shell is a separate tab in the same worktree.
@@ -262,7 +262,7 @@ Nok follows no outside design system; it follows five opinions taken from Linear
 
 ### Tokens
 
-Values live in `packages/tokens/src`; what each is for is in `docs/design/README.md`. Themes follow the system, designed dark-first. There is no brand accent colour.
+Values live in `packages/tokens/src`; what each is for is in `docs/design/README.md`. Themes follow the system, designed dark-first. There is no brand accent colour, though a theme may colour its solid buttons.
 
 ### Interaction and voice
 
@@ -389,7 +389,7 @@ The biggest open risk is provider terms. Both were checked for personal use (bel
 | Gap | Why it matters | What to do |
 | --- | --- | --- |
 | Provider terms of service | Anthropic and OpenAI decide whether third-party apps may drive their CLIs on consumer subscriptions; rules have changed before | Read current terms for Claude Code and Codex; only spawn official CLIs; never handle tokens; keep an API-key mode as fallback |
-| Security | Nok runs code and reads repos; a malicious README can prompt-inject the agent | Default to Supervised mode wherever a folder isn’t trusted, scope MCP tokens per thread, redact `.env` values from context, ask for trust before loading a repo’s skills (Full access already needs a trusted repo) |
+| Security | Nok runs code and reads repos; a malicious README can prompt-inject the agent | New threads start in Auto, where the agent’s own safety check stops risky actions; Full access needs trusted folders, scope MCP tokens per thread, redact `.env` values from context, ask for trust before loading a repo’s skills (Full access already needs a trusted repo) |
 | Code signing | Unsigned apps get blocked or scary warnings | Apple Developer Program (US$99/year) for notarisation; a Windows signing certificate or Azure Trusted Signing |
 | Windows support | Worktrees, PTYs and path handling break differently on Windows | macOS first, Linux if easy, Windows in V4, and say so |
 | Name and domain | “Nok” overlaps with NOK (Norwegian krone, Nokia’s ticker) and Nok Air; no dev tool found by that name so far | Check trademark, npm scope `@nok`, GitHub org, domain before branding work |
