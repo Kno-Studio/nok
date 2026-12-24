@@ -12,7 +12,7 @@ export const claudeCopy = {
 } as const;
 
 export const claudeFix = {
-  install: "npm install -g @anthropic-ai/claude-code",
+  install: "curl -fsSL https://claude.ai/install.sh | bash",
   signIn: "claude auth login",
   update: "claude update",
 } as const;
