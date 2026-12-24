@@ -20,6 +20,8 @@
   --color-fg-4: var(--nok-fg-4);
   --color-ink: var(--nok-ink);
   --color-on-ink: var(--nok-on-ink);
+  --color-action: var(--nok-action);
+  --color-on-action: var(--nok-on-action);
   --color-add-fg: var(--nok-add-fg);
   --color-add-bg: var(--nok-add-bg);
   --color-del-fg: var(--nok-del-fg);
@@ -37,8 +39,8 @@
   --color-card-foreground: var(--nok-fg);
   --color-popover: var(--nok-raised);
   --color-popover-foreground: var(--nok-fg);
-  --color-primary: var(--nok-ink);
-  --color-primary-foreground: var(--nok-on-ink);
+  --color-primary: var(--nok-action);
+  --color-primary-foreground: var(--nok-on-action);
   --color-secondary: var(--nok-hover);
   --color-secondary-foreground: var(--nok-fg);
   --color-muted: var(--nok-hover);
@@ -50,7 +52,7 @@
   --color-input: var(--nok-line-strong);
   --color-ring: var(--nok-ink);
   --font-*: initial;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-sans: var(--nok-font-sans);
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --text-*: initial;
   --text-xs: 12px;
@@ -67,10 +69,10 @@
   --font-weight-normal: 400;
   --font-weight-semibold: 600;
   --radius-*: initial;
-  --radius-control: 6px;
-  --radius-row: 8px;
-  --radius-panel: 10px;
-  --radius-composer: 16px;
+  --radius-control: var(--nok-radius-control);
+  --radius-row: var(--nok-radius-row);
+  --radius-panel: var(--nok-radius-panel);
+  --radius-composer: var(--nok-radius-composer);
   --radius-full: 9999px;
   --spacing-control: 26px;
   --spacing-row: 28px;

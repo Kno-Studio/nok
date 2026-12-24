@@ -60,7 +60,7 @@ export function QuestionCard({ questions, onAnswer, onSkip }: QuestionCardProps)
             </Button>
           )}
           <Button disabled={sent || !complete} aria-keyshortcuts="Meta+Enter" onClick={submit}>
-            Answer <Keys id="allow" className="h-4 min-w-0 bg-transparent px-0 text-on-ink/70" />
+            Answer <Keys id="allow" className="h-4 min-w-0 bg-transparent px-0 text-on-action/70" />
           </Button>
         </>
       }

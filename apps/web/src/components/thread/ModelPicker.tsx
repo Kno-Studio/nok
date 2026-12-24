@@ -2,6 +2,7 @@ import {
   type AgentId,
   type AgentModel,
   type AgentStatus,
+  agentApp,
   agentName,
   type Effort,
 } from "@nok/contracts";
@@ -9,11 +10,11 @@ import { Button } from "@nok/ui/components/button";
 import { ChoiceList } from "@nok/ui/components/choice-list";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@nok/ui/components/popover";
 import { Tabs, TabsList, TabsTrigger } from "@nok/ui/components/tabs";
-import { ChevronDown, ChevronRight, Copy } from "lucide-react";
+import { ChevronDown, ChevronRight, Play } from "lucide-react";
 import { useState } from "react";
-import { copyCommand } from "@/components/setup/CopyCommand";
 import { effortStops, pickerLabel, splitModels } from "@/lib/agents";
 import { refreshAgents } from "@/state/agents";
+import { runCommand } from "@/state/command-run";
 import { EffortSlider } from "./EffortSlider";
 
 export interface ModelGroup {
@@ -102,10 +103,13 @@ export function ModelPicker({ groups, agent, model, effort, onModel, onEffort }:
                 variant="quiet"
                 size="chip"
                 className="justify-between px-2"
-                onClick={() => shown.update && void copyCommand(shown.update.command)}
+                onClick={() =>
+                  shown.update &&
+                  void runCommand(`Update ${agentApp(shown.agent)}`, shown.update.command)
+                }
               >
                 Update for newer models
-                <Copy aria-label="Copies the command" className="size-3.5" strokeWidth={1.75} />
+                <Play aria-label="Runs in a terminal" className="size-3.5" strokeWidth={1.75} />
               </Button>
             )}
           </div>

@@ -5,7 +5,7 @@ import { renderThemeCss, renderTokensCss } from "./css.ts";
 import type { ThemeName } from "./palette.ts";
 import { type } from "./scale.ts";
 import { terminalAnsi, terminalTheme } from "./terminal.ts";
-import { paletteNames, palettes } from "./themes.ts";
+import { defaultPalette, paletteNames, palettes } from "./themes.ts";
 
 const read = (name: string) => readFileSync(new URL(`../css/${name}`, import.meta.url), "utf8");
 const themes: ThemeName[] = ["light", "dark"];
@@ -20,7 +20,8 @@ describe("generated css", () => {
 describe("names", () => {
   it("never reuse a text size for a colour, since both become text-* utilities", () => {
     const sizes = Object.keys(type);
-    for (const color of Object.keys(palettes.nok.light)) expect(sizes).not.toContain(color);
+    for (const color of Object.keys(palettes[defaultPalette].light))
+      expect(sizes).not.toContain(color);
   });
 });
 
@@ -68,6 +69,10 @@ describe.each(looks)("%s, %s", (name, theme) => {
 
   it("keeps ink and on-ink apart for solid buttons", () => {
     expect(contrast(p.ink, p["on-ink"])).toBeGreaterThanOrEqual(7);
+  });
+
+  it("keeps the text on action buttons readable", () => {
+    expect(contrast(p.action, p["on-action"])).toBeGreaterThanOrEqual(4.5);
   });
 });
 

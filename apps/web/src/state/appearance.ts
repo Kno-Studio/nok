@@ -1,4 +1,4 @@
-import type { PaletteName } from "@nok/tokens";
+import { defaultPalette, type PaletteName, paletteNames } from "@nok/tokens";
 import { createStore, readJson, useStore, writeJson } from "@/lib/store";
 
 export interface Appearance {
@@ -9,14 +9,16 @@ export interface Appearance {
 
 const KEY = "nok.appearance";
 const DEFAULTS: Appearance = {
-  palette: "nok",
+  palette: defaultPalette,
   treeLines: true,
   swipeProfiles: true,
 };
 
+const saved = { ...DEFAULTS, ...readJson<Partial<Appearance>>(KEY, {}) };
 const appearance = createStore<Appearance>({
-  ...DEFAULTS,
-  ...readJson<Partial<Appearance>>(KEY, {}),
+  ...saved,
+  // The saved theme may be one Nok no longer has.
+  palette: paletteNames.includes(saved.palette) ? saved.palette : defaultPalette,
 });
 
 export const useAppearance = <S>(select: (a: Appearance) => S) => useStore(appearance, select);

@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import type { TerminalPush } from "@nok/contracts";
 import { describe, expect, it } from "vitest";
 import { createTerminals } from "../../src/pty/terminals.ts";
@@ -6,15 +7,16 @@ import { fakeSpawner } from "../helpers/fake-pty.ts";
 function setup() {
   const { spawn, spawned } = fakeSpawner();
   const pushes: TerminalPush[] = [];
+  const env: NodeJS.ProcessEnv = { HOME: "/home/shop", PATH: "/usr/bin" };
   const terminals = createTerminals({
     spawn,
     broadcast: (m) => pushes.push(m),
     shell: "/bin/zsh",
-    env: { HOME: "/home/shop" },
+    env,
   });
   const open = () =>
     terminals.open({ spaceId: "s1", threadId: null, cwd: "/dev/shop-api", cols: 80, rows: 24 });
-  return { terminals, spawned, pushes, open };
+  return { terminals, spawned, pushes, open, env };
 }
 
 describe("terminals", () => {
@@ -65,6 +67,31 @@ describe("terminals", () => {
     terminals.close(terminalId);
     expect(spawned[0]?.killed).toBe(true);
     expect(() => terminals.attach(terminalId)).toThrow(/closed/);
+  });
+});
+
+describe("suggested commands", () => {
+  it("runs one unlisted, and finds what it installed before saying it's done", async () => {
+    const { terminals, spawned, pushes, env } = setup();
+    const { terminalId } = terminals.run({ command: "install-it", cols: 80, rows: 24 });
+    const [command] = spawned;
+    expect(command).toMatchObject({ args: ["-ilc", "install-it"], cwd: homedir() });
+    expect(terminals.list()).toEqual([]);
+
+    command?.exit(0);
+    expect(pushes).toEqual([]);
+    const path = spawned[1];
+    path?.emit("Welcome back!\r\n__NOK_PATH__/opt/new/bin:/usr/bin__NOK_PATH__");
+    path?.exit(0);
+    await expect.poll(() => pushes).toEqual([{ kind: "terminal_exit", terminalId, exitCode: 0 }]);
+    expect(env.PATH).toBe(`/opt/new/bin:/usr/bin:${homedir()}/.local/bin`);
+  });
+
+  it("stops one that's closed early", () => {
+    const { terminals, spawned } = setup();
+    const { terminalId } = terminals.run({ command: "sign-in", cols: 80, rows: 24 });
+    terminals.close(terminalId);
+    expect(spawned[0]?.killed).toBe(true);
   });
 });
 

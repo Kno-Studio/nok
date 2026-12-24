@@ -105,7 +105,7 @@ export function PermissionsSettings() {
       <SettingGroup>
         <SettingRow
           label="New threads start in"
-          hint="Full access counts only where you trust every folder. Elsewhere threads start in Supervised."
+          hint="Full access counts only where you trust every folder. Elsewhere threads start in Auto."
           control={
             <Segmented
               label="New threads start in"

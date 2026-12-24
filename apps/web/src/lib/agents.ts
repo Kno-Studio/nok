@@ -3,6 +3,7 @@ import {
   type AgentModel,
   type AgentStatus,
   type AgentStatuses,
+  agentApp,
   agentName,
   BUILT_IN_AGENTS,
   type Effort,
@@ -15,6 +16,18 @@ export const agentIds = (agents: AgentStatuses | null): readonly AgentId[] =>
 
 export const isReady = (status: AgentStatus | null | undefined) =>
   Boolean(status?.installed && status.signedIn);
+
+/** What an agent's `fix` does. */
+export const fixTitle = (id: AgentId, status: AgentStatus) =>
+  `${status.installed ? "Sign in to" : "Install"} ${agentApp(id)}`;
+
+/** How far along the agents are as a whole; null until the daemon answers. */
+export function agentsStage(agents: AgentStatuses | null): "none" | "signed-out" | "ready" | null {
+  if (!agents) return null;
+  const all = Object.values(agents);
+  if (all.some(isReady)) return "ready";
+  return all.some((a) => a.installed) ? "signed-out" : "none";
+}
 
 /** Another agent that's ready to take over a thread. */
 export function otherReady(agents: AgentStatuses | null, agent: AgentId): AgentId | null {

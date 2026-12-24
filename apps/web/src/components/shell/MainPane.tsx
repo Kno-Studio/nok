@@ -1,5 +1,6 @@
 import { activeSpace, emptyThreads } from "@nok/client-runtime";
 import { useRef } from "react";
+import type { Blocked } from "@/components/thread/BlockedNotice";
 import { NewThread } from "@/components/thread/NewThread";
 import { ThreadHeader } from "@/components/thread/ThreadHeader";
 import { NewThreadSkeleton, ThreadSkeleton } from "@/components/thread/ThreadSkeleton";
@@ -28,17 +29,19 @@ export function MainPane() {
   const thread = threadSpace ? opened : undefined;
 
   // The agent that runs the next turn: the thread's, or the one picked for a new thread.
-  const agent = agents ? agents[thread?.agent ?? newAgent] : null;
+  const agentId = thread?.agent ?? newAgent;
+  const agent = agents?.[agentId] ?? null;
   const agentReady = agent === null || isReady(agent);
   const blocker =
     status === "offline"
       ? OFFLINE
       : status === "connecting" && everConnected.current
         ? RECONNECTING
-        : !agentReady
-          ? (agent?.message ?? null)
-          : null;
-  const notice = blocker ?? requestError;
+        : null;
+  const text = blocker ?? (agentReady ? null : agent.message) ?? requestError;
+  const notice: Blocked | null = text
+    ? { text, agent: blocker || agentReady ? undefined : { id: agentId, status: agent } }
+    : null;
   const canSend = status === "connected" && agentReady;
 
   const parent = useNok((s) => s.threads.byId[thread?.parent?.id ?? ""]);

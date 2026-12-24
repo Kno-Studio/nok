@@ -12,7 +12,7 @@ export const codexCopy = {
 } as const;
 
 export const codexFix = {
-  install: "npm install -g @openai/codex",
+  install: "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
   signIn: "codex login",
   update: "codex update",
 } as const;

@@ -10,7 +10,7 @@ const MODE_ICONS: Record<AccessMode, LucideIcon> = {
   full_access: Zap,
 };
 
-const HINTS: Record<AccessMode, string> = {
+export const PERMISSION_HINTS: Record<AccessMode, string> = {
   supervised: "Asks before edits and commands.",
   auto_edit: "Edits files without asking; asks before commands.",
   auto: "Works without asking. A safety check stops risky actions.",
@@ -33,7 +33,7 @@ export function PermissionItems({ selected, fullAccessNote, onPick }: Permission
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm text-ink">{PERMISSION_NAMES[id]}</span>
           <span className="text-sm text-fg-3">
-            {HINTS[id]}
+            {PERMISSION_HINTS[id]}
             {id === "full_access" && fullAccessNote && ` ${fullAccessNote}`}
           </span>
         </span>

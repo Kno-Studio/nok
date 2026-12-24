@@ -26,11 +26,13 @@ export function XtermView({
   terminalId,
   exited,
   readOnly = false,
+  autoFocus = false,
 }: {
   terminalId: string;
   exited: boolean;
   /** An agent's background job: output only. */
   readOnly?: boolean;
+  autoFocus?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
@@ -61,6 +63,7 @@ export function XtermView({
     t.loadAddon(new WebLinksAddon((_, uri) => openLink(uri)));
     t.open(el);
     term.current = t;
+    if (autoFocus && !exited) t.focus();
 
     // The socket is ordered and the daemon reads its buffer when it answers attach, so output
     // that arrives before the answer is already in the buffer: drop it, then stream the rest.
@@ -103,7 +106,7 @@ export function XtermView({
       t.dispose();
       term.current = null;
     };
-  }, [terminalId, exited, readOnly]);
+  }, [terminalId, exited, readOnly, autoFocus]);
 
   // Only when asked to, so a reload with a terminal open leaves the cursor in the composer.
   const focus = useUi((s) => s.focusTerminal);

@@ -25,6 +25,14 @@ export const terminalMethods = {
     params: z.object({ spaceId: SpaceId, threadId: ThreadId.nullable(), ...Size }),
     result: TerminalInfo,
   },
+  /**
+   * Runs one command in a terminal of its own, in the home folder, for what Nok suggests: an
+   * install, a sign-in. It isn't in `terminal.list`, and `terminal_exit` says when it's done.
+   */
+  "terminal.run": {
+    params: z.object({ command: z.string().min(1).max(2000), ...Size }),
+    result: z.object({ terminalId: TerminalId }),
+  },
   "terminal.list": {
     params: z.object({}),
     result: z.object({ terminals: z.array(TerminalInfo) }),

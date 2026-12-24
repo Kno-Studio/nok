@@ -12,6 +12,7 @@ import {
   UserRound,
 } from "lucide-react";
 import type { ComponentType } from "react";
+import { CommandRunDialog } from "@/components/shell/CommandRunDialog";
 import { type SettingsSection, ui, useUi } from "@/state/ui";
 import { AgentsSettings } from "./AgentsSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
@@ -62,7 +63,7 @@ const SECTIONS: Record<SettingsSection, Section> = {
   },
   agents: {
     label: "Agents",
-    hint: "The Claude Code and Codex apps Nok works through.",
+    hint: "The coding agents Nok works through.",
     icon: Bot,
     Content: AgentsSettings,
   },
@@ -111,6 +112,7 @@ export function SettingsDialog() {
           </header>
           <Content />
         </div>
+        <CommandRunDialog />
       </DialogContent>
     </Dialog>
   );

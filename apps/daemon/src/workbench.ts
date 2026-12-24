@@ -33,6 +33,8 @@ export function createWorkbench({ terminals, openEditor = openInEditor, ...roots
         if (!first) throw new Error("This space has no repos.");
         return terminals.open({ spaceId, threadId, cwd: first.path, cols, rows });
       }
+      case "terminal.run":
+        return terminals.run(req.params);
       case "terminal.list":
         return { terminals: terminals.list() };
       case "terminal.attach":

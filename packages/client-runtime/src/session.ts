@@ -166,7 +166,7 @@ export function activeSpace(state: SessionState): Space | null {
 /** Worktrees need git in every folder. */
 export const hasGit = (space: Space) => space.repos.every((r) => r.git);
 
-/** Full access only where every repo is trusted; elsewhere new threads start supervised. */
+/** Full access only where every repo is trusted; elsewhere new threads start in Auto. */
 export function newThreadPermission(state: SessionState): AccessMode {
   const space = activeSpace(state);
   const mode =
@@ -174,9 +174,7 @@ export function newThreadPermission(state: SessionState): AccessMode {
     (space ? state.spacePermissions[space.id] : undefined) ??
     state.defaultPermission;
   if (mode !== "full_access") return mode;
-  return space && space.repos.length > 0 && space.repos.every((r) => r.trusted)
-    ? mode
-    : "supervised";
+  return space && space.repos.length > 0 && space.repos.every((r) => r.trusted) ? mode : "auto";
 }
 
 /** The same effort on another model, or that model's own default where it has no such level. */
@@ -216,8 +214,7 @@ export function createSession({
     newThreadEffort: Effort.safeParse(storage.getItem(EFFORT_KEY)).data ?? null,
     newThreadAgent: AgentId.safeParse(storage.getItem(AGENT_KEY)).data ?? DEFAULT_AGENT,
     newThreadModes: {},
-    defaultPermission:
-      AccessMode.safeParse(storage.getItem(DEFAULT_PERMISSION_KEY)).data ?? "full_access",
+    defaultPermission: AccessMode.safeParse(storage.getItem(DEFAULT_PERMISSION_KEY)).data ?? "auto",
     spacePermissions: {},
     nextPermission: null,
     nextPlanning: false,
@@ -315,7 +312,13 @@ export function createSession({
   };
 
   const checkAgents = async () => {
-    set({ agents: await request("agents.status", {}) });
+    const agents = await request("agents.status", {});
+    set({ agents });
+    // New threads can't start on an agent that isn't here. The user's own choice stays saved.
+    const ready = Object.keys(agents).find((id) => agents[id]?.installed && agents[id].signedIn);
+    if (ready && !agents[state.newThreadAgent]?.installed) {
+      set({ newThreadAgent: ready, newThreadModel: "default" });
+    }
   };
 
   const selectSpace = (spaceId: string) => {
