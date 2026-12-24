@@ -113,7 +113,8 @@ export function ApprovalRow({ approval, repos, onAnswer, onStop }: ApprovalRowPr
             aria-keyshortcuts="Meta+Enter"
             onClick={() => answer("allow")}
           >
-            Approve <Keys id="allow" className="h-4 min-w-0 bg-transparent px-0 text-on-ink/70" />
+            Approve{" "}
+            <Keys id="allow" className="h-4 min-w-0 bg-transparent px-0 text-on-action/70" />
           </Button>
         </>
       }
