@@ -6,15 +6,13 @@ import {
   DropdownMenuTrigger,
 } from "@nok/ui/components/dropdown-menu";
 import { Input } from "@nok/ui/components/input";
-import { LayoutPicker, MapIcons, MapLines } from "@nok/ui/components/layout-picker";
+import { LayoutPicker } from "@nok/ui/components/layout-picker";
 import { Segmented } from "@nok/ui/components/segmented";
 import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
 import { toast } from "@nok/ui/components/sonner";
 import { MoreHorizontal, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { paneById } from "@/lib/layout";
-import { type LayoutPreset, PRESETS } from "@/lib/layout-presets";
-import { inOrder, TOOL_INFO } from "@/lib/tools";
+import type { LayoutPreset } from "@/lib/layout-presets";
 import {
   applyPreset,
   deletePreset,
@@ -25,28 +23,12 @@ import {
   useLayout,
 } from "@/state/layout";
 import { LayoutBoard } from "./LayoutBoard";
-import { arrangePreview, mapPanes } from "./layout-map";
+import { PresetPicker, presetPanes } from "./PresetPicker";
 
 const SIDES: { id: "left" | "right"; label: string }[] = [
   { id: "left", label: "Left" },
   { id: "right", label: "Right" },
 ];
-
-const preview = ({ layout }: LayoutPreset) =>
-  mapPanes(arrangePreview(layout)).map((pane) => ({
-    ...pane,
-    content:
-      pane.kind === "tools" ? (
-        <MapIcons>
-          {inOrder(paneById(layout, pane.id)?.tools ?? []).map((tool) => {
-            const { icon: Icon } = TOOL_INFO[tool];
-            return <Icon key={tool} strokeWidth={1.75} />;
-          })}
-        </MapIcons>
-      ) : (
-        <MapLines kind={pane.kind} />
-      ),
-  }));
 
 /** Names a preset: Enter keeps it, Escape doesn't. */
 function NameField({
@@ -130,7 +112,7 @@ export function LayoutSettings() {
   const [naming, setNaming] = useState<"new" | LayoutPreset | null>(null);
 
   const choose = (id: string) => {
-    const preset = [...PRESETS, ...saved].find((p) => p.id === id);
+    const preset = saved.find((p) => p.id === id);
     if (preset) applyPreset(preset);
   };
 
@@ -183,7 +165,7 @@ export function LayoutSettings() {
               options={saved.map((preset) => ({
                 id: preset.id,
                 name: preset.name,
-                panes: preview(preset),
+                panes: presetPanes(preset),
                 action: <PresetMenu preset={preset} onRename={() => setNaming(preset)} />,
               }))}
             />
@@ -192,16 +174,7 @@ export function LayoutSettings() {
       )}
       <SettingGroup title="Presets">
         <div className="p-4">
-          <LayoutPicker
-            label="Presets"
-            value={presetId}
-            onChange={choose}
-            options={PRESETS.map((preset) => ({
-              id: preset.id,
-              name: preset.name,
-              panes: preview(preset),
-            }))}
-          />
+          <PresetPicker />
         </div>
       </SettingGroup>
     </>

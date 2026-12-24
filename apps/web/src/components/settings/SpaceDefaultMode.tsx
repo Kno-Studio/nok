@@ -22,7 +22,7 @@ export function SpaceDefaultMode({ space }: { space: Space }) {
   return (
     <SettingRow
       label="New threads start in"
-      hint={held ? "Supervised until you trust every folder below." : undefined}
+      hint={held ? "Auto until you trust every folder below." : undefined}
       control={
         <DropdownMenu>
           <DropdownMenuTrigger

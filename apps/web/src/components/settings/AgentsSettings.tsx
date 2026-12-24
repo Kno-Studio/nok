@@ -1,30 +1,50 @@
-import { type AgentStatus, agentApp } from "@nok/contracts";
+import { type AgentId, type AgentSkill, type AgentStatus, agentApp } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
 import { Skeleton } from "@nok/ui/components/skeleton";
 import { Check, CircleAlert } from "lucide-react";
-import { CheckAgents } from "@/components/setup/CheckAgents";
-import { CopyCommand } from "@/components/setup/CopyCommand";
-import { agentIds, isReady } from "@/lib/agents";
-import { useNok } from "@/state/session";
+import { useEffect, useState } from "react";
+import { CheckAgents } from "@/components/welcome/CheckAgents";
+import { CopyCommand } from "@/components/welcome/CopyCommand";
+import { agentIds, fixTitle, isReady } from "@/lib/agents";
+import { getSession, useNok } from "@/state/session";
 import { openSettings } from "@/state/ui";
+import { SkillImport } from "./SkillImport";
 
 export function AgentsSettings() {
   const agents = useNok((s) => s.agents);
+  const [skills, setSkills] = useState<AgentSkill[]>([]);
+  useEffect(() => {
+    getSession()
+      .request("setup.scan", {})
+      .then(
+        (r) => setSkills(r.skills),
+        () => {},
+      );
+  }, []);
   return (
-    <SettingGroup
-      title="On this computer"
-      hint="Nok runs them with your own subscriptions and never sees your sign-in."
-      action={<CheckAgents />}
-    >
-      {agentIds(agents).map((id) => (
-        <AgentSetting key={id} name={agentApp(id)} status={agents?.[id] ?? null} />
-      ))}
-    </SettingGroup>
+    <>
+      <SettingGroup
+        title="On this computer"
+        hint="Nok runs them with your own subscriptions and never sees your sign-in."
+        action={<CheckAgents />}
+      >
+        {agentIds(agents).map((id) => (
+          <AgentSetting key={id} id={id} status={agents?.[id] ?? null} />
+        ))}
+      </SettingGroup>
+      {skills.length > 0 && (
+        <SettingGroup title="Skills" hint="Copy your agents’ own skills into Nok.">
+          <div className="p-2">
+            <SkillImport skills={skills} onImported={setSkills} />
+          </div>
+        </SettingGroup>
+      )}
+    </>
   );
 }
 
-function AgentSetting({ name, status }: { name: string; status: AgentStatus | null }) {
+function AgentSetting({ id, status }: { id: AgentId; status: AgentStatus | null }) {
   const ready = isReady(status);
   return (
     <SettingRow
@@ -39,7 +59,7 @@ function AgentSetting({ name, status }: { name: string; status: AgentStatus | nu
       }
       label={
         <>
-          {name}
+          {agentApp(id)}
           {status?.version && (
             <span className="ml-2 font-mono text-xs text-fg-3">{status.version}</span>
           )}
@@ -62,11 +82,11 @@ function AgentSetting({ name, status }: { name: string; status: AgentStatus | nu
         )
       }
     >
-      {status?.fix && <CopyCommand command={status.fix} />}
+      {status?.fix && <CopyCommand title={fixTitle(id, status)} command={status.fix} />}
       {!status?.fix && status?.update && (
         <span className="flex min-w-0 items-center gap-2 text-sm text-fg-3">
           {status.update.version} is out
-          <CopyCommand command={status.update.command} />
+          <CopyCommand title={`Update ${agentApp(id)}`} command={status.update.command} />
         </span>
       )}
     </SettingRow>

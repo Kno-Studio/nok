@@ -1,7 +1,7 @@
 import { Toaster } from "@nok/ui/components/sonner";
 import { CommandPalette } from "@/components/palette/CommandPalette";
-import { SetupScreen } from "@/components/setup/SetupScreen";
 import { Sidebar } from "@/components/sidebar/Sidebar";
+import { WelcomeScreen } from "@/components/welcome/WelcomeScreen";
 import { Workbench } from "@/components/workbench/Workbench";
 import { useAttention } from "@/hooks/useAttention";
 import { useFreshAgents } from "@/hooks/useFreshAgents";
@@ -73,12 +73,12 @@ export function Shell() {
 
   return (
     <>
-      {view === "setup" ? (
-        // Setup stands alone: no panes until there's something to put in them.
+      {view === "welcome" ? (
+        // The welcome stands alone: no panes until there's something to put in them.
         <main className="flex h-full flex-col bg-canvas">
           <div className="app-drag h-header shrink-0" />
           <div className="min-h-0 flex-1">
-            <SetupScreen />
+            <WelcomeScreen />
           </div>
         </main>
       ) : (

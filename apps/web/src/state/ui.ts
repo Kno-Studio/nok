@@ -3,7 +3,7 @@ import { createStore, readJson, useStore, writeJson } from "@/lib/store";
 import { setExpanded } from "./layout";
 
 export type Theme = "system" | "light" | "dark";
-export type View = "thread" | "setup";
+export type View = "thread" | "welcome";
 export type SettingsSection =
   | "general"
   | "appearance"
@@ -49,10 +49,10 @@ export interface UiState {
 const THEME_KEY = "nok.theme";
 const COLLAPSED_KEY = "nok.collapsedSpaces";
 const EDITOR_KEY = "nok.editor";
-export const SETUP_KEY = "nok.setup";
+export const WELCOME_KEY = "nok.setup";
 
 export const ui = createStore<UiState>({
-  view: localStorage.getItem(SETUP_KEY) ? "thread" : "setup",
+  view: localStorage.getItem(WELCOME_KEY) ? "thread" : "welcome",
   settingsOpen: false,
   settingsSection: "general",
   profileDraft: false,
@@ -81,14 +81,14 @@ export function setTheme(theme: Theme) {
 
 /** Brings the thread pane up, whatever was in front of it. */
 export function showThread() {
-  finishSetup();
+  finishWelcome();
   setExpanded(null);
   ui.set({ settingsOpen: false });
 }
 
 /** An empty thread in the current space. */
 export function showNewThread() {
-  finishSetup();
+  finishWelcome();
   setExpanded(null);
   ui.set({ settingsOpen: false, resume: null });
 }
@@ -104,9 +104,9 @@ export function setEditor(editor: EditorId) {
   ui.set({ editor });
 }
 
-/** Leaving Setup in any way finishes it, so a reload doesn't bring it back. */
-export function finishSetup() {
-  localStorage.setItem(SETUP_KEY, "done");
+/** Leaving the welcome in any way finishes it, so a reload doesn't bring it back. */
+export function finishWelcome() {
+  localStorage.setItem(WELCOME_KEY, "done");
   ui.set({ view: "thread" });
 }
 
