@@ -137,7 +137,7 @@ describe("createSession", () => {
       model: "opus",
       effort: null,
       agent: "claude",
-      permission: "supervised",
+      permission: "auto",
       planning: false,
       resume: undefined,
     });
@@ -252,6 +252,19 @@ describe("continueWith", () => {
     ]);
   });
 
+  it("starts new threads on an agent that's here when the chosen one isn't installed", async () => {
+    const status = (installed: boolean) => ({ installed, signedIn: installed });
+    const storage = memoryStorage();
+    const daemon = fakeDaemon({
+      "agents.status": { claude: status(false), codex: status(true) },
+    });
+    const session = createSession({ url: "ws://x", storage, connect: daemon.connect });
+    daemon.open();
+    await flush();
+    expect(session.getState().newThreadAgent).toBe("codex");
+    expect([...storage.map.values()]).not.toContain("codex");
+  });
+
   it("shows the active profile's spaces and starts on its preferred agent", async () => {
     const storage = memoryStorage();
     const daemon = fakeDaemon({
@@ -314,7 +327,7 @@ describe("continueWith", () => {
     expect((await load("t1")).getState().activeThreadId).toBeNull();
   });
 
-  it("starts threads in the chosen mode, but Full access only in a trusted space", async () => {
+  it("starts threads in Auto until told otherwise, and Full access only in a trusted space", async () => {
     const daemon = fakeDaemon({
       "spaces.list": { spaces: [space("a"), space("t", "pr_personal", true)] },
       "thread.start": { threadId: "t1" },
@@ -323,8 +336,9 @@ describe("continueWith", () => {
     const session = createSession({ url: "ws://x", storage, connect: daemon.connect });
     daemon.open();
     await flush();
-    expect(session.getState().defaultPermission).toBe("full_access");
-    expect(newThreadPermission(session.getState())).toBe("supervised");
+    expect(newThreadPermission(session.getState())).toBe("auto");
+    session.setDefaultPermission("full_access");
+    expect(newThreadPermission(session.getState())).toBe("auto");
     session.selectSpace("t");
     expect(newThreadPermission(session.getState())).toBe("full_access");
     session.startThread("go");
