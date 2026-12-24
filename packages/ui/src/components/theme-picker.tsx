@@ -22,7 +22,7 @@ function Preview({ palette }: { palette: string }) {
           <span className="size-2 rounded-full bg-tint-edit" />
           <span className="size-2 rounded-full bg-tint-run" />
           <span className="size-2 rounded-full bg-tint-look" />
-          <span className="ml-auto h-2 w-4 rounded-full bg-ink" />
+          <span className="ml-auto h-2 w-4 rounded-full bg-action" />
         </span>
       </span>
     </span>
@@ -50,10 +50,7 @@ function ThemePicker<T extends string>({
       value={[value]}
       // Pressing the chosen one again would clear it.
       onValueChange={([next]) => next && onChange(next as T)}
-      className={cn(
-        "grid grid-cols-[repeat(auto-fill,minmax(--spacing(32),1fr))] gap-3",
-        className,
-      )}
+      className={cn("grid grid-cols-[repeat(auto-fit,minmax(--spacing(32),1fr))] gap-3", className)}
     >
       {options.map((option) => (
         <Toggle

@@ -14,7 +14,7 @@ function Toaster(props: ToasterProps) {
           title: "font-semibold text-fg",
           description: "text-fg-3",
           actionButton:
-            "ml-auto h-control shrink-0 rounded-control bg-ink px-2 text-xs font-semibold text-on-ink",
+            "ml-auto h-control shrink-0 rounded-control bg-action px-2 text-xs font-semibold text-on-action",
           cancelButton: "h-control shrink-0 rounded-control px-2 text-xs text-fg-2 hover:bg-hover",
         },
       }}
