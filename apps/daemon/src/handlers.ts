@@ -284,6 +284,7 @@ export function createHandler({
       case "attachment.read":
         return attachments.read(req.params.id);
       case "terminal.open":
+      case "terminal.run":
       case "terminal.list":
       case "terminal.attach":
       case "terminal.input":

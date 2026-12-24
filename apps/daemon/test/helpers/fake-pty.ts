@@ -7,17 +7,19 @@ export interface FakePty extends Pty {
   size: [number, number];
   killed: boolean;
   shell: string;
+  args: string[];
   cwd: string;
 }
 
 /** A pty that records what it's sent and emits whatever the test tells it to. */
 export function fakeSpawner() {
   const spawned: FakePty[] = [];
-  const spawn: SpawnPty = (shell, _args, { cwd, cols, rows }) => {
+  const spawn: SpawnPty = (shell, args, { cwd, cols, rows }) => {
     let onData: (d: string) => void = () => {};
     let onExit: (e: { exitCode: number }) => void = () => {};
     const pty: FakePty = {
       shell,
+      args,
       cwd,
       written: [],
       size: [cols, rows],

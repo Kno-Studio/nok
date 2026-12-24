@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { homedir } from "node:os";
 import { basename } from "node:path";
 import type { AgentId, TerminalInfo, TerminalPush } from "@nok/contracts";
 import type { BackgroundJob, JobHandle } from "../adapters/types.ts";
 import { rpcError } from "../rpc-error.ts";
 import { createRing } from "./ring.ts";
 import { readScreen } from "./screen.ts";
+import { readShellPath, widenPath } from "./shell-path.ts";
 
 /** The slice of node-pty Nok uses, so tests can swap in a fake. */
 export interface Pty {
@@ -46,7 +48,8 @@ export interface OpenJob extends BackgroundJob {
 }
 
 interface Entry {
-  info: TerminalInfo;
+  /** A command Nok suggested belongs to no space. */
+  info: Omit<TerminalInfo, "spaceId"> & { spaceId: string | null };
   ring: ReturnType<typeof createRing>;
   size: { cols: number; rows: number };
   lastOutput: number;
@@ -127,6 +130,34 @@ export function createTerminals({
       if (announce) broadcast({ kind: "terminal_opened", terminalId, terminal: { ...info } });
       return { ...info };
     },
+    /** Once it's done, agents it installed can be found without starting Nok again. */
+    run({ command, cols, rows }: { command: string; cols: number; rows: number }) {
+      const terminalId = randomUUID();
+      const cwd = homedir();
+      const pty = spawn(shell, ["-ilc", command], { cwd, cols, rows, env: cleanEnv(env) });
+      const handle = track({
+        info: {
+          terminalId,
+          spaceId: null,
+          threadId: null,
+          title: command,
+          cwd,
+          exitCode: null,
+          exited: false,
+          job: null,
+        },
+        pty,
+        ring: createRing(bufferSize),
+        size: { cols, rows },
+        lastOutput: Date.now(),
+      });
+      pty.onData(handle.output);
+      pty.onExit(async ({ exitCode }) => {
+        env.PATH = widenPath(env.PATH, await readShellPath(spawn, shell, cleanEnv(env)));
+        handle.exit(exitCode);
+      });
+      return { terminalId };
+    },
     openJob({ spaceId, threadId, agent, command, cwd, stop }: OpenJob): JobHandle {
       const terminalId = randomUUID();
       const info: TerminalInfo = {
@@ -149,7 +180,10 @@ export function createTerminals({
       broadcast({ kind: "terminal_opened", terminalId, terminal: { ...info } });
       return handle;
     },
-    list: (): TerminalInfo[] => [...terminals.values()].map((t) => ({ ...t.info })),
+    list: (): TerminalInfo[] =>
+      [...terminals.values()].flatMap(({ info: { spaceId, ...info } }) =>
+        spaceId === null ? [] : [{ ...info, spaceId }],
+      ),
     attach: (terminalId: string) => find(terminalId).ring.text(),
     /** What it shows, as plain text. */
     screen(terminalId: string, lines: number): Promise<string> {
