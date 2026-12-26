@@ -1,0 +1,100 @@
+@import "tailwindcss";
+@import "@nok/tokens/site.css";
+@import "@fontsource-variable/inter-tight";
+@import "@fontsource/geist-mono/400.css";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 12px;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-ink);
+    color: var(--color-paper);
+  }
+
+  button,
+  summary {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+@utility marks {
+  --cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M4.5 0v9M0 4.5h9' stroke='%23232323'/%3E%3C/svg%3E");
+  height: 9px;
+  margin-inline: -4px;
+  background-image: var(--cross), var(--cross), var(--cross), var(--cross);
+  background-position:
+    0 0,
+    50% 0,
+    75% 0,
+    100% 0;
+  background-repeat: no-repeat;
+
+  @media (width < 48rem) {
+    background-position:
+      0 0,
+      0 0,
+      100% 0,
+      100% 0;
+  }
+}
+
+/* The captures are in the app's own colours; this prints them on the paper. */
+@utility print {
+  filter: grayscale(1);
+  mix-blend-mode: multiply;
+}
+
+@utility prose-nok {
+  & > ul {
+    display: grid;
+    gap: 12px;
+  }
+
+  & li {
+    padding-left: 20px;
+    text-indent: -20px;
+  }
+
+  & li::before {
+    content: "+";
+    display: inline-block;
+    width: 20px;
+    font-family: var(--font-mono);
+    text-indent: 0;
+  }
+
+  & strong {
+    font-weight: 600;
+  }
+
+  & a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  & code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+  }
+}

@@ -1,0 +1,20 @@
+---
+import { REPO } from "../config.ts";
+
+const links = [
+  { href: "/download", text: "Download" },
+  { href: "/changelog", text: "Changelog" },
+  { href: REPO, text: "GitHub" },
+];
+---
+
+<footer class="mt-3 flex flex-wrap justify-between gap-x-8 gap-y-3 border-t border-line py-4 font-mono text-label">
+  <p>Nok, by Kno Studio</p>
+  <ul class="flex gap-5">
+    {links.map(({ href, text }) => <li><a href={href} class="hover:underline">{text}</a></li>)}
+  </ul>
+  <p class="basis-full text-soft">
+    Claude Code, Codex, Antigravity and Grok Build belong to their owners. Nok isn't made or endorsed
+    by them.
+  </p>
+</footer>

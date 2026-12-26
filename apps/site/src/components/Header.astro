@@ -1,0 +1,19 @@
+---
+import Mark from "./Mark.astro";
+
+const links = [
+  { href: "/#features", text: "Features" },
+  { href: "/#questions", text: "Questions", extra: true },
+  { href: "/changelog", text: "Changelog" },
+];
+const tag = "flex h-6 items-center px-2 max-sm:px-1.5";
+const quiet = `${tag} bg-wash hover:bg-ink hover:text-paper`;
+---
+
+<header class="flex justify-between font-mono text-label">
+  <nav aria-label="Main" class="flex gap-0.5">
+    <a href="/" class={quiet} aria-label="Nok home"><Mark class="size-3" /></a>
+    {links.map(({ href, text, extra }) => <a href={href} class:list={[quiet, extra && "max-[22rem]:hidden"]}>{text}</a>)}
+  </nav>
+  <a href="/download" class:list={[tag, "bg-ink text-paper hover:bg-ink-hover"]}>Download</a>
+</header>
