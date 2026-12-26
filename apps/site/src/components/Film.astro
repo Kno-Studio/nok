@@ -1,20 +1,27 @@
 ---
 import phoneStill from "../assets/film-phone.jpg?url";
 import phone from "../assets/film-phone.mp4?url";
+import phoneDarkStill from "../assets/film-phone-dark.jpg?url";
+import phoneDark from "../assets/film-phone-dark.mp4?url";
 import wideStill from "../assets/film-wide.jpg?url";
 import wide from "../assets/film-wide.mp4?url";
+import wideDarkStill from "../assets/film-wide-dark.jpg?url";
+import wideDark from "../assets/film-wide-dark.mp4?url";
 import Frame from "./Frame.astro";
 
+const onWide = "aspect-17/10 max-md:hidden";
+const onPhone = "aspect-24/31 md:hidden";
 const films = [
-  { src: wide, still: wideStill, class: "aspect-17/10 max-md:hidden" },
-  { src: phone, still: phoneStill, class: "aspect-24/31 md:hidden" },
+  { src: wide, still: wideStill, class: `${onWide} dark:hidden` },
+  { src: wideDark, still: wideDarkStill, class: `${onWide} not-dark:hidden` },
+  { src: phone, still: phoneStill, class: `${onPhone} dark:hidden` },
+  { src: phoneDark, still: phoneDarkStill, class: `${onPhone} not-dark:hidden` },
 ];
 const label =
   "Nok renames a field in an API and a web app, asks before it runs the tests, and shows that they pass";
 ---
 
 <Frame title="Storefront" motion roll>
-  <div class="film">
   {
     films.map(({ src, still, class: size }) => (
       <video
@@ -31,5 +38,4 @@ const label =
       />
     ))
   }
-  </div>
 </Frame>

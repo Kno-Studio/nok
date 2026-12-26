@@ -3,6 +3,8 @@
 @import "@fontsource-variable/inter-tight";
 @import "@fontsource/geist-mono/400.css";
 
+@custom-variant dark (&:where([data-theme="dark"] *));
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -57,13 +59,6 @@
       0 0,
       100% 0,
       100% 0;
-  }
-}
-
-/* The film shows the light app, so dark mode turns it over. */
-@utility film {
-  [data-theme="dark"] & {
-    filter: invert(0.98) hue-rotate(180deg);
   }
 }
 
