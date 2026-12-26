@@ -1,4 +1,5 @@
-import type { Shortcut } from "@nok/client-runtime";
+import { SHORTCUTS, type Shortcut } from "@nok/client-runtime";
+import { canDictate } from "@/state/dictation";
 
 export {
   SHORTCUT_GROUPS,
@@ -45,3 +46,7 @@ export function matches(s: Shortcut, e: KeyboardEvent, mac = isMac()): boolean {
   if (key === "digit") return /^Digit[1-9]$/.test(e.code);
   return (EVENT_KEYS[key] ?? key) === (key.length === 1 ? e.key.toLowerCase() : e.key);
 }
+
+/** The ones that work here: only the Mac app can dictate. */
+export const shortcutsIn = (group: Shortcut["group"]) =>
+  SHORTCUTS.filter((s) => s.group === group && (s.id !== "dictate" || canDictate()));

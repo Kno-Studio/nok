@@ -11,6 +11,7 @@ import {
   Keyboard,
   LayoutPanelLeft,
   type LucideIcon,
+  Mic,
   Monitor,
   Moon,
   Palette,
@@ -28,6 +29,7 @@ import { useResolvedTheme } from "@/hooks/useResolvedTheme";
 import { PRESETS } from "@/lib/layout-presets";
 import type { ShortcutId } from "@/shortcuts/registry";
 import { PALETTES, setAppearance, useAppearance } from "@/state/appearance";
+import { canDictate, toggleDictation } from "@/state/dictation";
 import { applyPreset, toggleSidebar, useLayout } from "@/state/layout";
 import { openFolder } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
@@ -116,6 +118,18 @@ function useCommands(): Omit<PaletteCommand, "group">[] {
         showThread();
       },
     },
+    ...(canDictate()
+      ? [
+          {
+            id: "dictate",
+            label: "Dictate",
+            icon: Mic,
+            keywords: "voice speak speech microphone",
+            keys: "dictate" as const,
+            run: () => void toggleDictation(),
+          },
+        ]
+      : []),
     { id: "find-file", label: "Go to file", icon: FileSearch, keys: "find-file", run: findFile },
     {
       id: "terminal",

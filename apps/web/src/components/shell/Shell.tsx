@@ -14,6 +14,7 @@ import { anyDialogOpen } from "@/lib/dialogs";
 import { digitIndex } from "@/shortcuts/registry";
 import { useShortcuts } from "@/shortcuts/useShortcuts";
 import { useBrowserFeed } from "@/state/browser";
+import { stopDictation, toggleDictation } from "@/state/dictation";
 import { toggleSidebar } from "@/state/layout";
 import { openFolder } from "@/state/projects";
 import { usePullFeed } from "@/state/pulls";
@@ -65,7 +66,9 @@ export function Shell() {
       session.selectProfile(profile.id);
       showThread();
     },
+    dictate: () => !anyDialogOpen() && toggleDictation(),
     stop: () => {
+      if (stopDictation()) return;
       if (!running || anyDialogOpen()) return false;
       session.interrupt();
     },

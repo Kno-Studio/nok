@@ -7,6 +7,17 @@ order: 4
 
 A thread is one task.
 
+## Dictate
+
+Click the microphone in the message box, or press `⌘⇧D`, and speak. Your words appear as you talk.
+
+- Click again or press Esc to stop. You can then edit the text.
+- Press Enter to stop and send.
+
+You need macOS 26 or later. The first time, macOS asks to let Nok use the microphone.
+
+Your Mac turns the sound into text. The sound isn't saved or sent anywhere.
+
 ## Go back
 
 These are under each message you sent:
