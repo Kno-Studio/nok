@@ -51,6 +51,7 @@ describe.each(Object.keys(drawings) as FigureName[])("%s", (name) => {
       t,
       ink: "black",
       paper: "white",
+      dark: false,
       pointer: { x: 170, y: 145, near },
     });
     expect(marks()).toBeGreaterThan(20);

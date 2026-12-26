@@ -15,6 +15,8 @@ export interface Sheet {
   t: number;
   ink: string;
   paper: string;
+  /** Light ink on dark paper. */
+  dark: boolean;
   pointer: Pointer;
 }
 

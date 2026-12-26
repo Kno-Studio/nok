@@ -15,7 +15,12 @@ interface Figure {
   pointer: Pointer;
 }
 
-const read = () => ({ ink: siteColor("ink"), paper: siteColor("paper"), dots: siteColor("line") });
+const read = () => ({
+  ink: siteColor("ink"),
+  paper: siteColor("paper"),
+  dots: siteColor("line"),
+  dark: document.documentElement.dataset.theme === "dark",
+});
 let colors = read();
 
 function paint({ canvas, g, name, t, twins, pointer }: Figure) {
@@ -38,7 +43,7 @@ function paint({ canvas, g, name, t, twins, pointer }: Figure) {
 
   g.strokeStyle = colors.ink;
   g.lineJoin = "round";
-  drawings[name]({ g, w, h, t, ink: colors.ink, paper: colors.paper, pointer });
+  drawings[name]({ g, w, h, t, ...colors, pointer });
   redrawCopies(canvas);
   for (const twin of twins) {
     twin.width = canvas.width;
