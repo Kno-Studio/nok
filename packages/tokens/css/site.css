@@ -33,3 +33,13 @@
   --container-lead: 25em;
   --container-page: 1560px;
 }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(0.195 0.005 85);
+  --color-wash: oklch(0.262 0.007 85);
+  --color-line: oklch(0.43 0.009 85);
+  --color-soft: oklch(0.73 0.01 87);
+  --color-ink: oklch(0.93 0.0085 87);
+  --color-ink-hover: oklch(0.82 0.009 87);
+}
