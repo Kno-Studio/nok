@@ -16,7 +16,7 @@ export function devElectron(root) {
   const executable = join(app, "Contents/MacOS/Electron");
   const icon = join(root, "build/icon.icns");
   const stampFile = join(root, ".native/dev-app.txt");
-  const stamp = `${require("electron/package.json").version} ${statSync(icon).size}`;
+  const stamp = `${require("electron/package.json").version} ${statSync(icon).size} microphone`;
   if (existsSync(executable) && existsSync(stampFile)) {
     if (readFileSync(stampFile, "utf8") === stamp) return executable;
   }
@@ -30,6 +30,10 @@ export function devElectron(root) {
   for (const [key, value] of [
     ["CFBundleName", NAME],
     ["CFBundleDisplayName", NAME],
+    [
+      "NSMicrophoneUsageDescription",
+      "Nok listens while you dictate, and turns it into text on your Mac.",
+    ],
     ["CFBundleIdentifier", "app.nok.desktop.dev"],
   ]) {
     run("plutil", "-replace", key, "-string", value, plist);

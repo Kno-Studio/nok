@@ -8,6 +8,25 @@ export interface SystemNotice {
   threadId?: string;
 }
 
+export type SpeechNews =
+  /** The system is getting its speech model, once. */
+  | { kind: "downloading" }
+  /** Everything said so far. The last words can still change. */
+  | { kind: "text"; text: string }
+  | { kind: "done"; error?: string };
+
+/** Turns speech into text on this computer, one recording at a time. */
+export interface SpeechBridge {
+  /** Asks for the microphone if needed. Rejects when the user says no. */
+  start(): Promise<void>;
+  /** 16 kHz mono Int16. */
+  sound(chunk: ArrayBuffer): void;
+  /** No more sound comes. `done` follows the last words. */
+  finish(): void;
+  cancel(): void;
+  onNews(listener: (news: SpeechNews) => void): () => void;
+}
+
 /**
  * What the desktop app's preload puts on `window.nok`. Absent in a browser tab, so every
  * caller checks for it first. Opening files in an editor is the daemon's `editor.open`.
@@ -22,6 +41,8 @@ export interface DesktopBridge {
   pickFolder(): Promise<string | null>;
   /** Where a dropped file or folder is on disk. */
   pathForFile(file: File): string;
+  /** Absent where the system can't turn speech into text. */
+  speech?: SpeechBridge;
   notify(notice: SystemNotice): void;
   openExternal(url: string): Promise<void>;
   /** A notice was clicked. Returns an unsubscribe. */

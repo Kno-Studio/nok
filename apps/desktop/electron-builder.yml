@@ -22,6 +22,8 @@ mac:
   hardenedRuntime: false
   category: public.app-category.developer-tools
   target: dmg
+  extendInfo:
+    NSMicrophoneUsageDescription: Nok listens while you dictate, and turns it into text on your Mac.
 dmg:
   writeUpdateInfo: false
 linux:
