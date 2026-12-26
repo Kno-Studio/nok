@@ -1,6 +1,13 @@
 export type Point = [x: number, y: number];
 
-/** What a drawing is given: a canvas, its size, the time in seconds and the two colours. */
+/** The cursor on a drawing's own canvas. `near` goes from 0 (far away) to 1 (on it). */
+export interface Pointer {
+  x: number;
+  y: number;
+  near: number;
+}
+
+/** What a drawing is given: a canvas, its size, the time in seconds, the two colours and the cursor. */
 export interface Sheet {
   g: CanvasRenderingContext2D;
   w: number;
@@ -8,6 +15,7 @@ export interface Sheet {
   t: number;
   ink: string;
   paper: string;
+  pointer: Pointer;
 }
 
 export type Drawing = (sheet: Sheet) => void;

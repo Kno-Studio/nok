@@ -1,0 +1,103 @@
+import { clamp, type Sheet } from "./canvas.ts";
+
+/** Drawn from the back to the front, each layer darker than the one before. */
+const LAYERS = 7;
+
+/** Where a bead sits, how near the front it is, and how far it has come off its line. */
+export type Spot = [x: number, y: number, front: number, loose: number];
+
+export interface Beads {
+  lines: number;
+  each: number;
+  /** Whether a line's last bead joins its first. */
+  closed: boolean;
+  spots: Float32Array;
+}
+
+/** The same number between 0 and 1 for the same `n`, every time. */
+export const luck = (n: number) => {
+  const s = Math.sin(n * 127.1 + 11.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+export const beads = (lines: number, each: number, closed = false): Beads => ({
+  lines,
+  each,
+  closed,
+  spots: new Float32Array(lines * each * 5),
+});
+
+interface Look {
+  /** How far around the cursor beads are pushed off their lines. */
+  reach: number;
+  /** A loose thread longer than this breaks. */
+  longest: number;
+  /** Above 1 for large drawings, so beads keep their weight. */
+  weight?: number;
+}
+
+/** Draws beads on fine threads. `place` also names each bead, so its luck stays with it. */
+export function string(
+  { g, ink, pointer }: Sheet,
+  { lines, each, closed, spots }: Beads,
+  { reach, longest, weight = 1 }: Look,
+  place: (line: number, bead: number) => [...Spot, chance: number],
+) {
+  for (let line = 0; line < lines; line++) {
+    for (let bead = 0; bead < each; bead++) {
+      let [x, y, front, loose, chance] = place(line, bead);
+      const [dx, dy] = [x - pointer.x, y - pointer.y];
+      const away = Math.hypot(dx, dy);
+      const push = pointer.near * clamp(1 - away / reach) ** 2;
+      if (push > 0) {
+        const shove = (push * reach * (0.25 + 0.75 * chance)) / Math.max(1, away);
+        x += (dx - dy * 0.7) * shove;
+        y += (dy + dx * 0.7) * shove;
+        loose += push * 3;
+      }
+      spots.set([x, y, clamp(front), clamp(loose), chance], (line * each + bead) * 5);
+    }
+  }
+
+  const threads = Array.from({ length: LAYERS }, () => new Path2D());
+  const dots = Array.from({ length: LAYERS }, () => new Path2D());
+  const at = (i: number) => spots[i] as number;
+  const layer = (n: number) => Math.floor(n * (LAYERS - 0.01));
+  for (let line = 0; line < lines; line++) {
+    for (let bead = 0; bead < each; bead++) {
+      const i = (line * each + bead) * 5;
+      const [x, y, front, loose] = [at(i), at(i + 1), at(i + 2), at(i + 3)];
+      if (closed || bead < each - 1) {
+        const next = (line * each + ((bead + 1) % each)) * 5;
+        const [toX, toY] = [at(next), at(next + 1)];
+        const hold = 1 - Math.max(loose, at(next + 3));
+        if (hold > 0.2 && (hold > 0.95 || Math.hypot(toX - x, toY - y) < longest)) {
+          const thread = threads[layer(front * hold)] as Path2D;
+          thread.moveTo(x, y);
+          thread.lineTo(toX, toY);
+        }
+      }
+      const big = at(i + 4) > 0.93 ? 1.3 * front : 0;
+      const size = (0.5 + front * 0.7 + loose * 0.5 + big) * weight;
+      (dots[layer(front)] as Path2D).rect(x - size / 2, y - size / 2, size, size);
+    }
+  }
+
+  g.fillStyle = ink;
+  for (let n = 0; n < LAYERS; n++) {
+    const front = (n + 1) / LAYERS;
+    g.globalAlpha = 0.08 + 0.72 * front ** 1.8;
+    g.lineWidth = (0.4 + 0.5 * front) * weight;
+    g.stroke(threads[n] as Path2D);
+    g.globalAlpha = 0.2 + 0.8 * front ** 1.4;
+    g.fill(dots[n] as Path2D);
+  }
+  g.globalAlpha = 1;
+}
+
+/** Neighbours share a current, so beads leave as a stream and not as dust. */
+export function stream(x: number, y: number, z: number, t: number, chance: number) {
+  const way = 3 * Math.sin(y * 2.1 + t * 0.3) + 2 * Math.cos(x * 1.9 - z * 1.6) + chance * 0.75;
+  const far = 0.1 + 0.42 * chance ** 3;
+  return [Math.cos(way) * far, Math.sin(way * 0.8) * far * 0.8, Math.sin(way) * far] as const;
+}

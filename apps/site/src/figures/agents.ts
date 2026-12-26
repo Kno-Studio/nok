@@ -1,40 +1,61 @@
-import { clamp, cutout, type Drawing, mix, type Point, smooth, TAU, trace } from "./canvas.ts";
+import { beads, luck, stream, string } from "./beads.ts";
+import { clamp, type Drawing, mix, smooth, TAU } from "./canvas.ts";
 
-const RINGS = 34;
-const SHAPES: ((angle: number) => number)[] = [
-  (a) => 0.8 + 0.2 * Math.cos(a * 8),
-  (a) => 0.74 / (Math.abs(Math.cos(a)) ** 5 + Math.abs(Math.sin(a)) ** 5) ** 0.2,
-  (a) => 0.76 + 0.24 * Math.cos(a * 3),
-  (a) => 0.72 + 0.28 * Math.abs(Math.cos(a * 2.5)),
-];
+const LINES = 30;
+const EACH = 116;
+const cloth = beads(LINES, EACH, true);
 
-/** One shape hands over to the next, from the outside in. */
+type Solid = (across: number, along: number) => [x: number, y: number, z: number];
+
+const ring: Solid = (across, along) => {
+  const a = across * TAU + along * 2;
+  const r = 0.7 + 0.34 * Math.cos(a);
+  return [r * Math.cos(along), 0.34 * Math.sin(a), r * Math.sin(along)];
+};
+
+const bloom: Solid = (across, along) => {
+  const a = (0.02 + across * 0.96) * Math.PI;
+  const r = 0.82 + 0.2 * Math.sin(a) ** 3 * Math.cos(along * 6 + a * 2);
+  return [r * Math.sin(a) * Math.cos(along), r * Math.cos(a), r * Math.sin(a) * Math.sin(along)];
+};
+
+const hourglass: Solid = (across, along) => {
+  const y = across * 2 - 1;
+  const r = 0.15 + 0.6 * Math.abs(y) ** 1.7;
+  const a = along + y * 1.2;
+  return [r * Math.cos(a), y * 0.7, r * Math.sin(a)];
+};
+
+const SOLIDS = [ring, bloom, hourglass];
+
+/** The same beads come apart and gather again as the next solid. */
 export const agents: Drawing = (sheet) => {
-  const { g, w, h, t, ink } = sheet;
-  const size = Math.min(w, h) * 0.47;
+  const { w, h, t } = sheet;
+  const size = Math.min(w, h) * 0.44;
+  const [turn, tip] = [t * 0.22, 0.5 + 0.22 * Math.sin(t * 0.19)];
+  const [ct, st, cp, sp] = [Math.cos(turn), Math.sin(turn), Math.cos(tip), Math.sin(tip)];
+  const look = { reach: size * 0.62, longest: size * 0.11, weight: clamp(size / 260) * 0.7 + 0.6 };
 
-  for (let ring = 0; ring < RINGS; ring++) {
-    const depth = ring / RINGS;
-    const at = t * 0.16 + (1 - depth) * 0.85;
+  string(sheet, cloth, look, (line, bead) => {
+    const chance = luck(line * EACH + bead);
+    const across = line / LINES;
+    const at = t * 0.13 + 0.24 * Math.abs((bead / EACH) * 2 - 1) + chance * 0.1;
     const index = Math.floor(at);
-    const blend = smooth(clamp((at - index - 0.25) / 0.5));
-    const from = SHAPES[index % 4] as (a: number) => number;
-    const to = SHAPES[(index + 1) % 4] as (a: number) => number;
-    const turn = depth * 1.5 * Math.sin(t * 0.3) + t * 0.07;
-    const radius = size * (1 - depth) ** 0.92;
-    const cx = w / 2 + Math.sin(t * 0.5 + depth * 2.2) * size * 0.13 * depth;
-    const cy = h / 2 + Math.cos(t * 0.43 + depth * 2.2) * size * 0.13 * depth;
+    const blend = smooth(clamp((at - index - 0.66) / 0.34));
+    const along = (bead / EACH) * TAU + t * 0.09;
 
-    const points = Array.from({ length: 220 }, (_, i): Point => {
-      const a = (i / 220) * TAU;
-      const r = radius * mix(from(a), to(a), blend);
-      return [cx + Math.cos(a + turn) * r, cy + Math.sin(a + turn) * r];
-    });
-    cutout(sheet, points, 0.75 + 1.1 * (1 - Math.abs(blend - 0.5) * 2));
-    if (ring === RINGS - 1) {
-      trace(g, points, true);
-      g.fillStyle = ink;
-      g.fill();
+    let [x, y, z] = (SOLIDS[index % SOLIDS.length] as Solid)(across, along);
+    const free = Math.sin(blend * Math.PI);
+    if (blend > 0) {
+      const next = (SOLIDS[(index + 1) % SOLIDS.length] as Solid)(across, along);
+      [x, y, z] = [mix(x, next[0], blend), mix(y, next[1], blend), mix(z, next[2], blend)];
+      const drift = stream(x, y, z, t, chance);
+      [x, y, z] = [x + drift[0] * free, y + drift[1] * free, z + drift[2] * free];
     }
-  }
+
+    const [rx, rz] = [x * ct - z * st, x * st + z * ct];
+    const [ry, depth] = [y * cp - rz * sp, y * sp + rz * cp];
+    const near = size / (1 - depth * 0.22);
+    return [w / 2 + rx * near, h / 2 + ry * near, depth * 0.5 + 0.5, free * 1.3, chance];
+  });
 };
