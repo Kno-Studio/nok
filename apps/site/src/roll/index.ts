@@ -21,10 +21,7 @@ interface Piece {
 }
 
 const root = document.documentElement;
-// Phones scroll flat. A narrow window on a computer still curves.
-const roomy = matchMedia(
-  "((width >= 48rem) or ((hover: hover) and (pointer: fine))) and (prefers-reduced-motion: no-preference)",
-);
+const moving = matchMedia("(prefers-reduced-motion: no-preference)");
 let pieces: Piece[] = [];
 let strength = 0;
 let last = scrollY;
@@ -49,7 +46,7 @@ function setUp() {
   const blocks = [...document.querySelectorAll<HTMLElement>("[data-roll]")];
   for (const block of blocks) delete block.dataset.rolled;
   pieces = [];
-  if (!CURVED || !roomy.matches) return;
+  if (!CURVED || !moving.matches) return;
   const made = blocks.flatMap((block) => {
     if (block.tagName === "DETAILS" || block.offsetHeight <= TALL) return [block];
     block.dataset.rolled = "";
@@ -112,10 +109,16 @@ const later = () => {
 };
 // Opening a question moves everything under it.
 new ResizeObserver(later).observe(document.body);
-addEventListener("resize", later);
-roomy.addEventListener("change", setUp);
+// A phone's address bar changes the height all the time, and only the width moves anything.
+let width = root.clientWidth;
+addEventListener("resize", () => {
+  if (width === root.clientWidth) return;
+  width = root.clientWidth;
+  later();
+});
+moving.addEventListener("change", setUp);
 function start() {
-  if (rolling || !roomy.matches || !(CURVED || smear)) return;
+  if (rolling || !moving.matches || !(CURVED || smear)) return;
   rolling = true;
   root.dataset.rolling = "";
   // Moving copies are costly to redraw. A flat page has none.
@@ -130,7 +133,7 @@ addEventListener(
   "wheel",
   (event) => {
     const { deltaX, deltaY, deltaMode, ctrlKey, shiftKey, cancelable } = event;
-    if (!CURVED || !roomy.matches || ctrlKey || shiftKey || !cancelable) return;
+    if (!CURVED || !moving.matches || ctrlKey || shiftKey || !cancelable) return;
     if (Math.abs(deltaX) > Math.abs(deltaY)) return;
     event.preventDefault();
     wheeled += deltaY * ([1, 16, innerHeight][deltaMode] ?? 1);
