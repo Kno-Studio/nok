@@ -1,4 +1,5 @@
 import type { TranscriptItem } from "@nok/client-runtime";
+import { readTerminalReport } from "@nok/contracts";
 import { IconAction } from "@nok/ui/components/icon-action";
 import { cn } from "cn";
 import { Copy, GitFork, Pencil, RotateCcw } from "lucide-react";
@@ -8,6 +9,7 @@ import { copyText } from "@/lib/copy";
 import { fullTime, timeAgo } from "@/lib/time";
 import { MessageEditor } from "./MessageEditor";
 import { MessageImages } from "./MessageImages";
+import { TerminalReportRow } from "./TerminalReportRow";
 
 export type UserItem = Extract<TranscriptItem, { kind: "user" }>;
 
@@ -17,6 +19,8 @@ export interface MessageActions {
   rewind: (message: UserItem) => void;
   /** Resolves false when the message couldn't be replaced. */
   edit: (message: UserItem, text: string) => Promise<boolean>;
+  /** Runs a command in the terminal and tells the agent how it went. */
+  run: (command: string) => void;
 }
 
 interface UserMessageProps {
@@ -31,6 +35,8 @@ interface UserMessageProps {
 export function UserMessage({ item, actions, running, latest }: UserMessageProps) {
   const now = useNow();
   const [editing, setEditing] = useState(false);
+  const report = readTerminalReport(item.text);
+  if (report) return <TerminalReportRow {...report} />;
 
   if (editing && actions) {
     return (

@@ -28,6 +28,15 @@ Turn on **Worktree** to give the thread its own copy of the code, on a new branc
 - The copy starts from your last commit.
 - Deleting the thread doesn't delete the copy. It stays in `~/.nok/worktrees`.
 
+## Run a command from a reply
+
+Code in a reply has a **Copy** button. Commands also have **Run**.
+
+- **Run** uses the thread's terminal, or opens one.
+- When the command is done, the agent gets the command and what it printed.
+- If the agent is busy, it gets them when it finishes.
+- A server doesn't end, so the agent gets what it printed at the start.
+
 ## Servers
 
 Servers an agent starts keep running until you click **Stop** or quit Nok.
