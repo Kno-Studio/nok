@@ -1,6 +1,6 @@
 /**
  * Product name and data-folder name live here and nowhere else,
- * so a rename touches one file (see docs/architecture.md, "Name").
+ * so a rename touches one file.
  */
 export const PRODUCT_NAME = "Nok";
 

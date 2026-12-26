@@ -2,7 +2,9 @@
 
 Nok is a local-first desktop coding agent that runs on the user's own Claude Code, Codex, Antigravity and Grok Build subscriptions, with multi-repo spaces, profiles and layered memory. It has no model loop of its own: it drives the official agent CLIs and feeds them context through MCP.
 
-V0 and V1 are built. Don't start later phases (memory editor, phone app, relay, cloud, signing, auto-update, ACP agents) unless asked. `docs/architecture.md` has the decisions and phases; `docs/design/README.md` has the UI rules. Where a doc and the code disagree, trust the code and fix the doc.
+`ROADMAP.md` has what's built and what's planned. Don't start anything under Next or Later unless asked. `apps/site/src/content/docs` has the public docs; `how-it-works.md` there covers the design. Where a doc and the code disagree, trust the code and fix the doc: a change people can see usually needs its docs page changed too.
+
+Private notes are in `.private/`, which git ignores and only the owner has. Never quote them in anything public.
 
 ## Commands
 - `pnpm install`: Node 22+
