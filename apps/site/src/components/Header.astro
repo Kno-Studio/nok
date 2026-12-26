@@ -1,10 +1,12 @@
 ---
+import { REPO } from "../config.ts";
 import Mark from "./Mark.astro";
 
 const links = [
   { href: "/docs/start", text: "Docs" },
   { href: "/roadmap", text: "Roadmap" },
   { href: "/changelog", text: "Changelog", extra: true },
+  { href: REPO, text: "GitHub", extra: true },
 ];
 const tag = "flex h-6 items-center px-2 max-md:h-9 max-sm:px-2";
 const quiet = `${tag} bg-wash hover:bg-ink hover:text-paper`;
