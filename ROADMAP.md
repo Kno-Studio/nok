@@ -9,11 +9,14 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 - [x] Claude Code, Codex and Antigravity
 - [x] Change agent, model or thinking effort in a thread
 - [x] See how much of your plan you've used
+- [x] Install Claude Code and Codex from Nok
+- [x] Answer an agent's questions in the app
 - [x] See an agent's sub-agents as their own threads
 
 ### Projects
 
 - [x] Open any folder
+- [x] A window to manage projects
 - [x] Spaces: one task across several repos
 - [x] Profiles, such as Work and Personal
 - [x] Memory for everything and for each profile
@@ -21,6 +24,7 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 ### Threads
 
 - [x] Four permission modes
+- [x] Allow a command until you quit
 - [x] See a plan before anything changes
 - [x] Edit a message, rewind or fork
 - [x] A separate copy of the code for a thread, with worktrees
@@ -32,22 +36,12 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 
 - [x] See changes and commit them
 - [x] Files, terminals and a browser
+- [x] Move panes anywhere and save layouts
+- [x] Four themes
 - [x] Agents can use the terminals and the browser
 - [x] Commit history and GitHub pull requests
 - [x] Text search across every repo in a space
 - [x] Back up and restore
-
-## In the next version
-
-Built, but not in the download yet.
-
-- [x] Move panes anywhere and save layouts
-- [x] Answer an agent's questions in the app
-- [x] Allow a command until you quit
-- [x] Install Claude Code and Codex from Nok
-- [x] A window to manage projects
-- [x] Four refreshed themes
-- [x] A new welcome
 
 ## Now
 
