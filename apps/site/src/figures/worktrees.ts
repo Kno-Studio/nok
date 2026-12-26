@@ -1,47 +1,46 @@
-import { clamp, type Drawing, type Point, smooth, TAU, trace } from "./canvas.ts";
+import { beads, luck, string } from "./beads.ts";
+import { clamp, type Drawing, smooth, TAU } from "./canvas.ts";
 
-const LINES = 14;
-const BRANCHES = [
-  { side: -1, start: 0.12, end: 0.86, reach: 0.27, phase: 0 },
-  { side: 0, start: 0, end: 1, reach: 0, phase: 0 },
-  { side: 1, start: 0.26, end: 0.97, reach: 0.27, phase: 2.4 },
+const LINES = 13;
+const EACH = 92;
+const BUNDLES = [
+  { side: -1, phase: 0.4 },
+  { side: 0, phase: 0 },
+  { side: 1, phase: 2.5 },
 ];
+const cloth = beads(LINES * BUNDLES.length, EACH);
 
-/** Work leaves the main line in bundles of its own, then comes back to it. */
-export const worktrees: Drawing = ({ g, w, h, t, ink }) => {
-  const gap = h * 0.0085;
-  const span = LINES * gap;
+/** One river of beads. Branches peel away from it, turn over, and flow back in. */
+export const worktrees: Drawing = (sheet) => {
+  const { w, t } = sheet;
+  // Tall frames would pull the streams too far apart.
+  const h = Math.min(sheet.h, w * 0.95);
+  const gap = h * 0.0125;
+  const flow = t * 1.5;
 
-  for (const { side, start, end, reach, phase } of BRANCHES) {
-    const away = (x: number) => {
-      const along = clamp((x - start) / (end - start));
-      return smooth(clamp(along / 0.32)) * smooth(clamp((1 - along) / 0.32));
-    };
-    const spot = (x: number, line: number): Point => {
-      const out = side ? away(x) : 0;
-      const offset = line - (LINES - 1) / 2;
-      const twist = Math.cos(out * Math.PI * (0.5 + 0.5 * Math.sin(t * 0.3 + phase)) + x * out * 3);
-      const wave = Math.sin(x * 9 - t * 0.9 + phase + line * 0.05) * h * 0.022 * (0.25 + out);
-      const y = h / 2 + side * (span + h * reach * out) + offset * gap * (1 + out * 0.75 * twist);
-      return [x * w, y + wave];
-    };
+  string(
+    sheet,
+    cloth,
+    { reach: h * 0.3, longest: w * 0.05, weight: clamp(w / 640) * 0.7 + 0.6 },
+    (row, bead) => {
+      const { side, phase } = BUNDLES[Math.floor(row / LINES)] as (typeof BUNDLES)[number];
+      const line = row % LINES;
+      const chance = luck(row * 977 + bead - Math.floor(flow));
+      const x = (bead - 2 + (flow % 1) + luck(row)) / (EACH - 5);
 
-    for (let line = 0; line < LINES; line++) {
-      trace(
-        g,
-        Array.from({ length: 121 }, (_, i) => spot(i / 120, line)),
-      );
-      g.lineWidth = line === 0 || line === LINES - 1 ? 1.2 : 0.75;
-      g.stroke();
-    }
+      const turn = 0.5 + 0.5 * Math.sin(x * 4.4 - t * 0.32 + phase);
+      const out = side ? smooth(turn) : 0;
+      // Beads work loose while they change course, and settle once they're there.
+      const free = side ? Math.max(0, Math.sin(out * Math.PI)) ** 3 : 0;
+      const offset = (line - (LINES - 1) / 2) * gap * Math.cos(out * Math.PI) * (1 + out * 0.45);
+      const drift = Math.sin(x * 5 - t * 0.5) * h * 0.028;
+      const wave = Math.sin(x * 7 - t * 0.7 + phase + line * 0.07) * h * 0.02 * out;
+      const spray = Math.sin(chance * 40 + t * 0.5) * h * 0.13 * chance ** 2 * free;
+      const y = sheet.h / 2 + side * (LINES * gap + h * 0.18 * out) + offset + drift + wave + spray;
 
-    g.fillStyle = ink;
-    for (let i = 0; i < 3; i++) {
-      const x = (i / 3 + t * 0.035 + phase * 0.1) % 1;
-      const [px, py] = spot(x, (LINES - 1) / 2);
-      g.beginPath();
-      g.arc(px, py, w * 0.013, 0, TAU);
-      g.fill();
-    }
-  }
+      const front = 0.72 + 0.28 * Math.cos((line / LINES) * TAU + out * 3);
+      const slip = Math.cos(chance * 90) * w * 0.02 * free;
+      return [x * w + slip, y, front, free * 1.6, chance];
+    },
+  );
 };

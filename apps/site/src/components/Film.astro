@@ -1,0 +1,46 @@
+---
+import phoneStill from "../assets/film-phone.jpg?url";
+import phone from "../assets/film-phone.mp4?url";
+import phoneDarkStill from "../assets/film-phone-dark.jpg?url";
+import phoneDark from "../assets/film-phone-dark.mp4?url";
+import wideStill from "../assets/film-wide.jpg?url";
+import wide from "../assets/film-wide.mp4?url";
+import wideDarkStill from "../assets/film-wide-dark.jpg?url";
+import wideDark from "../assets/film-wide-dark.mp4?url";
+import Frame from "./Frame.astro";
+
+// Both themes' films share one place, so switching while the page curves finds each one measured.
+const films = [
+  { size: "wide", src: wide, still: wideStill, class: "dark:invisible" },
+  { size: "wide", src: wideDark, still: wideDarkStill, class: "not-dark:invisible" },
+  { size: "phone", src: phone, still: phoneStill, class: "dark:invisible" },
+  { size: "phone", src: phoneDark, still: phoneDarkStill, class: "not-dark:invisible" },
+];
+const sizes: Record<string, string> = {
+  wide: "aspect-17/10 max-md:hidden",
+  phone: "aspect-24/31 md:hidden",
+};
+const label =
+  "Nok renames a field in an API and a web app, asks before it runs the tests, and shows that they pass";
+---
+
+<Frame title="Storefront" motion roll>
+  <div class="grid">
+    {
+      films.map(({ size, src, still, class: theme }) => (
+        <video
+          data-film={size}
+          src={src}
+          poster={still}
+          aria-label={label}
+          muted
+          loop
+          playsinline
+          disablepictureinpicture
+          preload="none"
+          class:list={["col-start-1 row-start-1 block w-full", sizes[size], theme]}
+        />
+      ))
+    }
+  </div>
+</Frame>

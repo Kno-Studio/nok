@@ -6,6 +6,11 @@ interface Props {
 
 <a
   href={Astro.props.href}
-  class="inline-block bg-ink px-5 py-3 font-medium whitespace-nowrap text-paper hover:bg-ink-hover"
+  data-pull
+  class="pull inline-block px-5 py-3 font-medium whitespace-nowrap"
   ><slot /></a
 >
+
+<script>
+  import "../pull/index.ts";
+</script>

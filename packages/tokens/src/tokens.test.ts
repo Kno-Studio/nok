@@ -4,7 +4,7 @@ import { contrast, oklch, toHex } from "./color.ts";
 import { renderThemeCss, renderTokensCss } from "./css.ts";
 import type { ThemeName } from "./palette.ts";
 import { type } from "./scale.ts";
-import { renderSiteCss } from "./site.ts";
+import { renderSiteCss, siteColors, siteDarkColors } from "./site.ts";
 import { terminalAnsi, terminalTheme } from "./terminal.ts";
 import { defaultPalette, paletteNames, palettes } from "./themes.ts";
 
@@ -16,6 +16,16 @@ describe("generated css", () => {
     expect(read("tokens.css")).toBe(renderTokensCss());
     expect(read("theme.css")).toBe(renderThemeCss());
     expect(read("site.css")).toBe(renderSiteCss());
+  });
+});
+
+describe("the website's colours", () => {
+  it.each([siteColors, siteDarkColors])("keep text readable on both backgrounds", (colors) => {
+    for (const text of [colors.ink, colors.soft]) {
+      for (const back of [colors.paper, colors.wash]) {
+        expect(contrast(text, back)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });
 

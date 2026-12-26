@@ -12,10 +12,10 @@ interface Props {
 const { figure, frame, label, title, tags } = Astro.props;
 ---
 
-<article class="grid content-start gap-5 py-5 pb-8 xl:grid-cols-2">
+<article class="grid min-w-0 content-start gap-4 py-5 md:gap-5 md:pb-8 xl:grid-cols-2 xl:gap-7">
   <Drawing name={figure} title={frame} label={label} />
-  <div class="flex flex-col gap-4 xl:justify-between xl:gap-8">
-    <h3 class="text-title font-medium text-balance">{title}</h3>
+  <div class="flex flex-col gap-2 md:gap-4 xl:justify-between xl:gap-8">
+    <h3 class="font-medium md:text-title text-balance">{title}</h3>
     <div>
       <p class="max-w-96 text-pretty text-soft"><slot /></p>
       <ul class="mt-4 flex flex-wrap gap-1 font-mono text-label">

@@ -20,6 +20,11 @@ const url = new URL(Astro.url.pathname, Astro.site);
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#f1eee7" />
+    <script is:inline>
+      document.documentElement.dataset.theme =
+        localStorage.getItem("nok-theme") ??
+        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    </script>
     <link rel="canonical" href={url} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="sitemap" href="/sitemap-index.xml" />
@@ -34,7 +39,7 @@ const url = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:image:alt" content="Your coding agents, in one app. The Nok logo trails copies of itself." />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
-  <body class="p-3 font-sans text-body">
+  <body class="mx-auto max-w-page px-5 py-4 font-sans text-body sm:px-10 lg:px-[max(6vw,56px)]">
     <a
       href="#main"
       class="absolute left-3 z-10 -translate-y-20 bg-ink px-3 py-2 text-paper focus:translate-y-0"
