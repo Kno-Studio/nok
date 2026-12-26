@@ -47,7 +47,7 @@ Flow:
 | `chore` | Maintenance that fits nowhere else |
 | `revert` | Reverting an earlier commit |
 
-**Scopes:** `daemon`, `web`, `desktop`, `contracts`, `client-runtime`, `ui`, `tokens`, `adapter-claude`, `adapter-codex`, `orchestrator`, `mcp`, `memory`, `design`, `deps`, `repo` (root config). Pick the narrowest one that fits. Leave the scope out only for changes that span the whole repo.
+**Scopes:** `daemon`, `web`, `desktop`, `site`, `contracts`, `client-runtime`, `ui`, `tokens`, `adapter-claude`, `adapter-codex`, `orchestrator`, `mcp`, `memory`, `design`, `deps`, `repo` (root config). Pick the narrowest one that fits. Leave the scope out only for changes that span the whole repo.
 
 **Summary line:** imperative mood ("add", not "added"), lowercase, no full stop, 72 characters at most.
 

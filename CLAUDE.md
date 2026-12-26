@@ -8,13 +8,14 @@ V0 and V1 are built. Don't start later phases (memory editor, phone app, relay, 
 - `pnpm install`: Node 22+
 - `pnpm dev`: everything: the daemon, the web app on http://localhost:5173 and the desktop app, sharing one daemon and your real data in `~/.nok`
 - `pnpm dev:try`: the same on http://localhost:5191 with its own data in `~/.nok-try`; use it for testing, and delete that folder to start over
+- `pnpm dev:site`: the public website on http://localhost:4321
 - `pnpm typecheck`, `pnpm test`, `pnpm lint` (`pnpm format` fixes formatting)
 - `pnpm nok export <file>` / `pnpm nok import <file>`: back up and restore `~/.nok`
 
 Never run two daemons on the same data folder: they don't see each other's threads and can clash when saving.
 
 ## Layout
-- `apps/daemon` (Node: adapters, orchestrator, SQLite with Drizzle), `apps/web` (React, Vite), `apps/desktop` (Electron)
+- `apps/daemon` (Node: adapters, orchestrator, SQLite with Drizzle), `apps/web` (React, Vite), `apps/desktop` (Electron), `apps/site` (public website: Astro, static)
 - `packages/contracts` (zod schemas shared by clients and daemon), `client-runtime` (connection and state), `ui`, `tokens`
 
 ## Rules
