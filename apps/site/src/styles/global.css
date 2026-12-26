@@ -59,10 +59,20 @@
   }
 }
 
-/* The captures are in the app's own colours; this prints them on the paper. */
-@utility print {
-  filter: grayscale(1);
-  mix-blend-mode: multiply;
+/* A solid button. While src/pull draws its lines, it draws the button too. */
+@utility pull {
+  background-color: var(--color-ink);
+  color: var(--color-paper);
+  user-select: none;
+  -webkit-touch-callout: none;
+
+  &:hover {
+    background-color: var(--color-ink-hover);
+  }
+
+  &[data-live] {
+    background-color: transparent;
+  }
 }
 
 @utility prose-nok {
@@ -188,4 +198,61 @@
   & td:first-child {
     min-width: 8em;
   }
+}
+
+/* The page curves while it scrolls: see src/roll. */
+[data-roll],
+[data-strips] > div {
+  transform-origin: 0 0;
+}
+
+[data-strips] {
+  visibility: hidden;
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+[data-strips] > div {
+  position: absolute;
+  left: 0;
+  background-color: var(--color-paper);
+}
+
+[data-rolling] {
+  & [data-rolled] {
+    opacity: 0;
+  }
+
+  & [data-strips] {
+    visibility: visible;
+  }
+
+  & [data-strips] > div {
+    will-change: transform;
+  }
+}
+
+.smear {
+  display: none;
+  position: fixed;
+  left: 0;
+  z-index: 5;
+  width: 100%;
+  height: 42vh;
+  pointer-events: none;
+  backdrop-filter: url("#smear");
+  mask-image: linear-gradient(black 20%, transparent);
+
+  [data-rolling] & {
+    display: block;
+  }
+}
+
+.smear-light {
+  top: 0;
+  height: 100%;
+  backdrop-filter: url("#smear-light");
+  mask-image: none;
 }
