@@ -4,10 +4,12 @@ import { onTheme, siteColor } from "../theme.ts";
 import { type Edge, edges } from "./outline.ts";
 
 /** Room around a button for its lines. */
-const ROOM = 72;
-const LINES = 7;
+const ROOM = 32;
+const LINES = 4;
+/** How dark the lines get. */
+const FAINT = 0.5;
 /** How long the lines get to fly out before the link opens. */
-const LET_GO = 320;
+const LET_GO = 180;
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 let ink = siteColor("ink");
@@ -73,9 +75,9 @@ function frame(now: number) {
     value + (goal - value) * (1 - Math.exp(-dt * speed));
   spread = towards(spread, over || held ? 1 : 0, 7);
   pull = towards(pull, held ? 1 : 0, held ? 3.2 : 14);
-  burst = Math.max(0, burst - dt * 1.7);
+  burst = Math.max(0, burst - dt * 2.6);
   // Lines drift out, then fall back in while the button is held.
-  flow += dt * (0.09 + 0.5 * burst - 0.75 * pull);
+  flow += dt * (0.06 + 0.3 * burst - 0.35 * pull);
   if (!over && !held && spread < 0.01 && burst === 0) return stop();
   if (!("rolling" in document.documentElement.dataset)) draw(now / 1000);
   else g?.clearRect(-ROOM, -ROOM, canvas.width, canvas.height);
@@ -86,7 +88,7 @@ function draw(t: number) {
   if (!g) return;
   const [w, h] = size;
   const small = clamp(h / 46);
-  const reach = (24 + 14 * pull + 22 * burst) * (0.55 + 0.45 * small);
+  const reach = (13 + 4 * pull + 7 * burst) * (0.55 + 0.45 * small);
   g.clearRect(-ROOM, -ROOM, w + ROOM * 2, h + ROOM * 2);
   g.strokeStyle = ink;
   g.fillStyle = ink;
@@ -96,36 +98,36 @@ function draw(t: number) {
     const points = edge.map(({ at, out }, i): Point => {
       const [x, y] = at;
       const near = Math.exp(-(((x - cursor[0]) / 46) ** 2) - ((y - cursor[1]) / 60) ** 2);
-      const wave = 1 + 0.14 * Math.sin(i * 0.21 + t * 2.2 - far * 5);
+      const wave = 1 + 0.07 * Math.sin(i * 0.21 + t * 1.4 - far * 5);
       const away = Math.min(
         ROOM - 4,
-        far * reach * spread * wave * (0.7 + near * (1.15 - 0.5 * pull)),
+        far * reach * spread * wave * (0.75 + near * (0.6 - 0.25 * pull)),
       );
       return [x + out[0] * away, y + out[1] * away];
     });
-    g.globalAlpha = spread * (1 - far) ** 0.8 * Math.min(1, far * 8) * (1 - burst) ** 2;
+    g.globalAlpha = FAINT * spread * (1 - far) ** 0.8 * Math.min(1, far * 8) * (1 - burst) ** 2;
     g.lineWidth = 0.9 - 0.35 * far;
     trace(g, points, true);
     g.stroke();
-    g.globalAlpha = spread * (1 - far) ** 0.6;
+    g.globalAlpha = FAINT * spread * (1 - far) ** 0.6;
     points.forEach(([x, y], i) => {
       const chance = luck(line * 400 + i + 7);
-      if (chance < 0.72 - 0.4 * burst) return;
-      const bead = chance > 0.95 ? 2.6 : 1.4;
+      if (chance < 0.86 - 0.2 * burst) return;
+      const bead = chance > 0.97 ? 1.8 : 1.2;
       const [outX, outY] = (edge[i] as Edge).out;
-      const flung = Math.sin(burst * Math.PI) * 30 * luck(line * 400 + i);
+      const flung = Math.sin(burst * Math.PI) * 9 * luck(line * 400 + i);
       g.fillRect(x + outX * flung - bead / 2, y + outY * flung - bead / 2, bead, bead);
     });
   }
 
   // The button itself gives way a little where it's pressed.
-  const dent = Math.min(8, h * 0.17) * pull;
+  const dent = Math.min(3, h * 0.07) * pull;
   g.globalAlpha = 1;
   trace(
     g,
     edge.map(({ at: [x, y], out }): Point => {
       const near = Math.exp(-(((x - cursor[0]) / 38) ** 2));
-      const give = dent * near * Math.abs(out[1]) - 2.5 * burst;
+      const give = dent * near * Math.abs(out[1]) - burst;
       return [x - out[0] * give, y - out[1] * give];
     }),
     true,
