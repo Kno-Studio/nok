@@ -17,9 +17,12 @@ import {
   useState,
 } from "react";
 import { useComposerImages } from "@/hooks/useComposerImages";
+import { useDictation } from "@/hooks/useDictation";
 import { useDraft } from "@/hooks/useDraft";
 import { matchFiles, mention, mentionAt } from "@/lib/file-match";
 import { IMAGE_ACCEPT, imageFiles } from "@/lib/images";
+import { canDictate } from "@/state/dictation";
+import { DictateButton } from "./DictateButton";
 
 interface ComposerProps {
   /** Whose unsent text this is: a thread or a space. */
@@ -65,6 +68,8 @@ export function Composer({
   const imagePicker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
+  const dictation = useDictation(input, draft, setText);
+  const dictating = dictation.phase !== "off";
   const hasText = text.trim().length > 0;
   const hasContent = hasText || images.images.length > 0;
   const responds = onRespond !== undefined && hasText;
@@ -90,6 +95,12 @@ export function Composer({
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
+    if (dictating) {
+      // Sends once the last words are in the text.
+      const form = input.current?.form;
+      void dictation.finish().then(() => requestAnimationFrame(() => form?.requestSubmit()));
+      return;
+    }
     if (responds) {
       onRespond(text.trim());
       setText("");
@@ -269,9 +280,11 @@ export function Composer({
             onBlur={() => setPicker(null)}
             onKeyDown={onKeyDown}
             onPaste={onPaste}
-            placeholder={placeholder}
+            readOnly={dictating}
+            placeholder={dictating ? "Listening…" : placeholder}
             className="field-sizing-content max-h-72 min-w-0 flex-1 resize-none self-center bg-transparent px-1 text-base text-fg outline-none placeholder:text-fg-3"
           />
+          {canDictate() && <DictateButton phase={dictation.phase} onClick={dictation.toggle} />}
           {running && !responds ? (
             <Button type="button" size="send" aria-label="Stop" onClick={onStop}>
               <Square className="size-3.5 fill-current" strokeWidth={2} />
@@ -300,7 +313,7 @@ export function Composer({
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">{options}</div>
           {(onRespond || !running) && (
             <span className="flex h-row shrink-0 items-center text-sm text-fg-3">
-              ↵ to {enterDoes}
+              {dictating ? "Listening. Esc to stop" : `↵ to ${enterDoes}`}
             </span>
           )}
         </div>

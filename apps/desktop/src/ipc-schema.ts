@@ -17,6 +17,9 @@ export const ExternalUrl = z
   .url()
   .refine((u) => ["http:", "https:", "mailto:"].includes(new URL(u).protocol), "Unsupported link.");
 
+/** A tenth of a second is 3200 bytes. */
+export const Sound = z.instanceof(ArrayBuffer).refine((b) => b.byteLength <= 65_536);
+
 export const TabKey = z.string().min(1).max(200);
 
 const Pixels = z.number().min(-100_000).max(100_000);

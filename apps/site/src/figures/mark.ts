@@ -39,15 +39,12 @@ const outline = around(MARK, EACH);
 
 /** The Nok mark, trailing copies of itself that come apart into beads. */
 export const mark: Drawing = (sheet) => {
-  const { g, w, h, t, ink, pointer } = sheet;
+  const { g, w, h, t, ink } = sheet;
   const size = h * 0.52;
   const copies = Array.from({ length: COPIES }, (_, copy) => {
     const far = 1 - copy / (COPIES - 1);
     const x = w * (0.74 - far * 0.6) + Math.sin(t * 0.45 + far * 4) * w * 0.035 * far;
-    const flow = h * 0.5 + Math.sin(t * 0.6 + far * 6.2) * h * 0.17 * far;
-    // The body bends a little towards the cursor where it passes. The front stays put.
-    const beside = Math.exp(-(((x - pointer.x) / (w * 0.17)) ** 2)) * smooth(clamp(far * 3));
-    const y = flow + (clamp(pointer.y / h) - 0.5) * h * 0.32 * beside * pointer.near;
+    const y = h * 0.5 + Math.sin(t * 0.6 + far * 6.2) * h * 0.17 * far;
     const turn = Math.sin(t * 0.35 + far * 3.4) * 0.5 * far;
     const scale = (size / 80) * (1 - far * 0.35);
     return { far, x, y, cos: Math.cos(turn) * scale, sin: Math.sin(turn) * scale };

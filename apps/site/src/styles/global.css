@@ -76,6 +76,11 @@
   &[data-live] {
     background-color: transparent;
   }
+
+  /* src/figures/letters.ts draws the words while they roll. */
+  &[data-turning]:not([data-strips] *) {
+    color: transparent;
+  }
 }
 
 @utility prose-nok {
@@ -90,7 +95,7 @@
   }
 
   & li::before {
-    content: "+";
+    content: "–";
     display: inline-block;
     width: 20px;
     font-family: var(--font-mono);
@@ -263,4 +268,27 @@
 /* Blurring in linear light rounds off the darkest colours and tints them. */
 [data-theme="dark"] :is(#smear, #smear-light) {
   color-interpolation-filters: srgb;
+}
+
+/* Covers the page while src/figures/intro.ts plays, and clears by itself if that never runs. */
+.intro {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: 100%;
+  height: 100%;
+  background-color: var(--color-ink);
+  pointer-events: none;
+  animation: intro-over 0s 3s forwards;
+
+  [data-intro] & {
+    display: block;
+  }
+}
+
+@keyframes intro-over {
+  to {
+    visibility: hidden;
+  }
 }

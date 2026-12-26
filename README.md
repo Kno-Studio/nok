@@ -18,7 +18,7 @@ Nok is a Mac app for Claude Code, Codex, Antigravity and Grok Build. It uses the
 You need a Mac with an M1 chip or later, and one of the agents.
 
 1. Download the `.dmg` from the [latest release](https://github.com/Kno-Studio/nok/releases/latest).
-2. Drag Nok to Applications and open it. macOS shows a warning. Click **Done**.
+2. Drag Nok to Applications and open it. macOS shows a warning, because Nok isn't signed with an Apple developer account yet. Click **Done**.
 3. Open **System Settings > Privacy & Security** and click **Open Anyway**.
 
 Grok Build support is experimental.

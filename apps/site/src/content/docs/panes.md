@@ -9,7 +9,7 @@ Press `⌘L` to show or hide them.
 
 - **Changes:** see what changed and commit it.
 - **Files:** read files, or open them in VS Code, Cursor or Zed.
-- **Terminal:** run commands. Press `⌘J`.
+- **Terminal:** run commands. Press `⌘J`. Commands in a reply can [run here](/docs/threads#run-a-command-from-a-reply) too.
 - **Browser:** open your app. The agent can use it too.
 - **Commits:** see your git history.
 - **Pull requests:** see them from GitHub. Needs the [GitHub CLI](https://cli.github.com).

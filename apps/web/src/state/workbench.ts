@@ -199,6 +199,23 @@ export async function newTerminal() {
   ui.set({ focusTerminal: true });
 }
 
+/** Runs a command in one of the thread's shells and shows it. The agent hears how it went. */
+export async function runInTerminal(threadId: string, command: string) {
+  const info = await getSession()
+    .request("terminal.exec", { threadId, command, ...SIZE })
+    .catch((e: Error) => {
+      toast(e.message);
+    });
+  if (!info) return;
+  const { terminalId } = info;
+  addTerminalInfo(info);
+  const show = (set: TabSet) => ({
+    ...addTerminal(set, terminalId, false),
+    active: `terminal:${terminalId}`,
+  });
+  if (currentScope()?.threadId === threadId) reveal(show);
+}
+
 let starting = false;
 
 /** Hides the terminal if it shows, else goes to the thread's newest one, or starts its first. */

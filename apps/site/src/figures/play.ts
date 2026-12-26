@@ -93,6 +93,7 @@ function frame(now: number) {
 function play(on: boolean) {
   if (on && !playing) requestAnimationFrame(frame);
   playing = on;
+  document.documentElement.toggleAttribute("data-still", !on);
   playFilms(on);
   for (const button of findButtons()) {
     button.hidden = false;

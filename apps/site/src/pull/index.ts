@@ -5,7 +5,9 @@ import { type Edge, edges } from "./outline.ts";
 
 /** Room around a button for its lines. */
 const ROOM = 32;
-const LINES = 4;
+const LINES = 14;
+/** Above 1, lines crowd together at the button and thin out further away. */
+const CROWD = 2.4;
 /** How dark the lines get. */
 const FAINT = 0.5;
 /** How long the lines get to fly out before the link opens. */
@@ -93,17 +95,26 @@ function draw(t: number) {
   g.strokeStyle = ink;
   g.fillStyle = ink;
 
+  // The button gives way a little where it's pressed, and takes the closest lines with it.
+  const dent = Math.min(3, h * 0.07) * pull;
+  const give = ({ at, out }: Edge) =>
+    dent * Math.exp(-(((at[0] - cursor[0]) / 38) ** 2)) * Math.abs(out[1]);
+
   for (let line = 0; line < LINES; line++) {
     const far = (((line / LINES + flow) % 1) + 1) % 1;
-    const points = edge.map(({ at, out }, i): Point => {
-      const [x, y] = at;
+    const points = edge.map((spot, i): Point => {
+      const {
+        at: [x, y],
+        out,
+      } = spot;
       const near = Math.exp(-(((x - cursor[0]) / 46) ** 2) - ((y - cursor[1]) / 60) ** 2);
       const wave = 1 + 0.07 * Math.sin(i * 0.21 + t * 1.4 - far * 5);
       const away = Math.min(
         ROOM - 4,
-        far * reach * spread * wave * (0.75 + near * (0.6 - 0.25 * pull)),
+        far ** CROWD * reach * spread * wave * (0.75 + near * (0.6 - 0.25 * pull)),
       );
-      return [x + out[0] * away, y + out[1] * away];
+      const from = away - give(spot) * (1 - far);
+      return [x + out[0] * from, y + out[1] * from];
     });
     g.globalAlpha = FAINT * spread * (1 - far) ** 0.8 * Math.min(1, far * 8) * (1 - burst) ** 2;
     g.lineWidth = 0.9 - 0.35 * far;
@@ -112,23 +123,24 @@ function draw(t: number) {
     g.globalAlpha = FAINT * spread * (1 - far) ** 0.6;
     points.forEach(([x, y], i) => {
       const chance = luck(line * 400 + i + 7);
-      if (chance < 0.86 - 0.2 * burst) return;
-      const bead = chance > 0.97 ? 1.8 : 1.2;
+      if (chance < 0.93 - 0.1 * burst) return;
+      const bead = chance > 0.985 ? 1.8 : 1.2;
       const [outX, outY] = (edge[i] as Edge).out;
       const flung = Math.sin(burst * Math.PI) * 9 * luck(line * 400 + i);
       g.fillRect(x + outX * flung - bead / 2, y + outY * flung - bead / 2, bead, bead);
     });
   }
 
-  // The button itself gives way a little where it's pressed.
-  const dent = Math.min(3, h * 0.07) * pull;
   g.globalAlpha = 1;
   trace(
     g,
-    edge.map(({ at: [x, y], out }): Point => {
-      const near = Math.exp(-(((x - cursor[0]) / 38) ** 2));
-      const give = dent * near * Math.abs(out[1]) - burst;
-      return [x - out[0] * give, y - out[1] * give];
+    edge.map((spot): Point => {
+      const {
+        at: [x, y],
+        out,
+      } = spot;
+      const back = give(spot) - burst;
+      return [x - out[0] * back, y - out[1] * back];
     }),
     true,
   );

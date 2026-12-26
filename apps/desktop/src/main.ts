@@ -12,6 +12,7 @@ import { buildMenu } from "./menu.ts";
 import { APP_ORIGIN, bundlePaths, nokDir } from "./paths.ts";
 import { registerScheme, serveWeb } from "./protocol.ts";
 import { loginShellPath, mergePath } from "./shell-path.ts";
+import { createSpeech } from "./speech.ts";
 import { createWindow, saveWindow, windowStatePath } from "./window.ts";
 
 const devUrl = process.env.NOK_DEV_URL;
@@ -30,6 +31,9 @@ const browser = createBrowserHost({
   appOrigins,
   onPage: (page) => win?.webContents.send(CHANNELS.browserPage, page),
 });
+const speech = createSpeech(paths.speech, (news) =>
+  win?.webContents.send(CHANNELS.speechNews, news),
+);
 const statePath = () => windowStatePath(nokDir());
 
 registerScheme();
@@ -46,10 +50,14 @@ function openWindow(info: { url: string; token: string }) {
   });
   // A reload forgets where the pages were.
   win.webContents.on("did-start-navigation", (e) => {
-    if (e.isMainFrame && !e.isSameDocument) browser.hideAll();
+    if (e.isMainFrame && !e.isSameDocument) {
+      browser.hideAll();
+      speech?.cancel();
+    }
   });
   win.on("closed", () => {
     browser.closeAll();
+    speech?.cancel();
     win = undefined;
   });
   log.info("window opened", { dev: Boolean(devUrl), daemonPort: new URL(info.url).port });
@@ -83,10 +91,12 @@ async function start() {
         electron: process.versions.electron,
         platform: process.platform,
       },
+      speech: speech !== undefined,
     },
     window: () => win,
     appOrigins,
     browser,
+    speech,
     log,
   });
   app.setAboutPanelOptions({

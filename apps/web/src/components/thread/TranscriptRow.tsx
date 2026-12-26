@@ -11,6 +11,7 @@ import { answersAsMessage } from "@/lib/questions";
 import { age } from "@/lib/time";
 import type { RepoScope } from "@/lib/tool-summary";
 import { ApprovalRow } from "./ApprovalRow";
+import { RunContext } from "./CodeActions";
 import { Markdown } from "./Markdown";
 import { PlanBlock } from "./PlanBlock";
 import { QuestionCard } from "./QuestionCard";
@@ -65,7 +66,10 @@ export function TranscriptRow({
       }
       return (
         <div className="flex flex-col gap-3 text-base text-fg">
-          <Markdown text={item.text} />
+          {/* A command still being written isn't one to run yet. */}
+          <RunContext value={(!item.streaming && actions?.run) || null}>
+            <Markdown text={item.text} />
+          </RunContext>
           {item.streaming && (
             <span aria-hidden="true" className="inline-block h-4 w-1.5 animate-pulse bg-ink" />
           )}

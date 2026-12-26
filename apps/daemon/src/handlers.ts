@@ -64,7 +64,13 @@ export function createHandler({
   broadcast,
   browser = createBrowserRelay({ broadcast }),
 }: HandlerDeps) {
-  const workbench = createWorkbench({ terminals, spaces, threads });
+  const workbench = createWorkbench({
+    terminals,
+    spaces,
+    threads,
+    report: threads.report,
+    spaceOf: threads.spaceOf,
+  });
   const spacesChanged = async () =>
     broadcast({ kind: "spaces_changed", spaces: await spaces.list() });
   const profilesChanged = () => broadcast({ kind: "profiles_changed", profiles: profiles.list() });
@@ -285,6 +291,7 @@ export function createHandler({
         return attachments.read(req.params.id);
       case "terminal.open":
       case "terminal.run":
+      case "terminal.exec":
       case "terminal.list":
       case "terminal.attach":
       case "terminal.input":

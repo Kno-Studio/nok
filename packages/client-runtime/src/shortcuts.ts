@@ -9,6 +9,7 @@ export type ShortcutId =
   | "terminal"
   | "find-file"
   | "switch-profile"
+  | "dictate"
   | "stop"
   | "allow"
   | "deny"
@@ -34,6 +35,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "settings", keys: ["mod", ","], label: "Settings", group: "General" },
   { id: "shortcuts", keys: ["mod", "/"], label: "Keyboard shortcuts", group: "General" },
   { id: "new-thread", keys: ["mod", "n"], label: "New thread", group: "Thread" },
+  { id: "dictate", keys: ["mod", "shift", "d"], label: "Dictate", group: "Thread" },
   { id: "stop", keys: ["esc"], label: "Stop the running turn", group: "Thread" },
   { id: "allow", keys: ["mod", "enter"], label: "Approve the request", group: "Thread" },
   { id: "deny", keys: ["mod", "backspace"], label: "Decline the request", group: "Thread" },

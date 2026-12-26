@@ -68,6 +68,9 @@ cpSync(addon, join(dist, "native/better_sqlite3.node"));
 const fingers = join(root, ".native/fingers.node");
 if (existsSync(fingers)) cpSync(fingers, join(dist, "native/fingers.node"));
 
+const speech = join(root, ".native/nok-speech");
+if (existsSync(speech)) cpSync(speech, join(dist, "native/nok-speech"));
+
 const pty = join(root, ".native/node_modules/node-pty");
 const ptyOut = join(dist, "node_modules/node-pty");
 const ptyBuilt = existsSync(join(pty, "build/Release/pty.node"));

@@ -15,5 +15,6 @@ export * from "./pushes.ts";
 export * from "./questions.ts";
 export * from "./rpc.ts";
 export * from "./spaces.ts";
+export * from "./terminal-report.ts";
 export * from "./thread.ts";
 export * from "./web-address.ts";

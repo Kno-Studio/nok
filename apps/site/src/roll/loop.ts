@@ -28,6 +28,9 @@ export function endless({ changed, moved }: { changed(): void; moved(by: number)
       for (const named of [copy, ...copy.querySelectorAll("[id]")]) named.removeAttribute("id");
       for (const control of copy.querySelectorAll<HTMLElement>("a, button, summary")) {
         control.tabIndex = -1;
+        // Copied halfway through its motion, a button would stay that way.
+        delete control.dataset.turning;
+        delete control.dataset.live;
       }
       const drawings = part.querySelectorAll("canvas");
       twin.append(copy);

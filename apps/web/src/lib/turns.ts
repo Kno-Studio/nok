@@ -1,4 +1,5 @@
 import type { TranscriptItem } from "@nok/client-runtime";
+import { readTerminalReport } from "@nok/contracts";
 
 export interface Turn {
   id: string;
@@ -28,7 +29,11 @@ export function turnsOf(items: TranscriptItem[]): Turn[] {
   items.forEach((item, index) => {
     const last = turns.at(-1);
     if (item.kind === "user") {
-      const text = item.text.slice(0, PREVIEW_LENGTH).replace(/\s+/g, " ").trim();
+      const ran = readTerminalReport(item.text);
+      const text = (ran ? `You ran ${ran.command}` : item.text)
+        .slice(0, PREVIEW_LENGTH)
+        .replace(/\s+/g, " ")
+        .trim();
       const images = item.images.length;
       const title = text || (images === 1 ? "An image" : `${images} images`);
       turns.push({ id: `${index}-${item.id}`, title, preview: "" });

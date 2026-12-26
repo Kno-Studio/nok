@@ -7,6 +7,17 @@ order: 4
 
 A thread is one task.
 
+## Dictate
+
+Click the microphone in the message box, or press `⌘⇧D`, and speak. Your words appear as you talk.
+
+- Click again or press Esc to stop. You can then edit the text.
+- Press Enter to stop and send.
+
+You need macOS 26 or later. The first time, macOS asks to let Nok use the microphone.
+
+Your Mac turns the sound into text. The sound isn't saved or sent anywhere.
+
 ## Go back
 
 These are under each message you sent:
@@ -27,6 +38,15 @@ Turn on **Worktree** to give the thread its own copy of the code, on a new branc
 
 - The copy starts from your last commit.
 - Deleting the thread doesn't delete the copy. It stays in `~/.nok/worktrees`.
+
+## Run a command from a reply
+
+Code in a reply has a **Copy** button. Commands also have **Run**.
+
+- **Run** uses the thread's terminal, or opens one.
+- When the command is done, the agent gets the command and what it printed.
+- If the agent is busy, it gets them when it finishes.
+- A server doesn't end, so the agent gets what it printed at the start.
 
 ## Servers
 

@@ -1,6 +1,20 @@
+import { CodeBlock } from "@nok/ui/components/code-block";
+import { isValidElement, type ReactNode } from "react";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { CodeActions, InlineCode, TableCell } from "./CodeActions";
+
+function readBlock(children: ReactNode): { code: string; language: string | null } {
+  if (!isValidElement<{ className?: string; children?: unknown }>(children)) {
+    return { code: "", language: null };
+  }
+  const { className, children: code } = children.props;
+  return {
+    code: String(code ?? "").replace(/\n$/, ""),
+    language: className?.match(/language-(\S+)/)?.[1] ?? null,
+  };
+}
 
 /**
  * Agent replies as Markdown. Raw HTML is never rendered (react-markdown escapes it) and
@@ -33,15 +47,9 @@ const components: Components = {
   ),
   hr: () => <hr className="border-line" />,
   // Inline code by default; inside <pre> the block styles below take over.
-  code: ({ children }) => (
-    <code className="rounded-control bg-inset px-1 font-mono text-sm [pre_&]:bg-transparent [pre_&]:p-0">
-      {children}
-    </code>
-  ),
+  code: ({ children }) => <InlineCode>{children}</InlineCode>,
   pre: ({ children }) => (
-    <pre className="overflow-x-auto rounded-row bg-block px-3 py-2 font-mono text-xs">
-      {children}
-    </pre>
+    <CodeBlock actions={<CodeActions {...readBlock(children)} />}>{children}</CodeBlock>
   ),
   table: ({ children }) => (
     <div className="overflow-x-auto">
@@ -51,7 +59,7 @@ const components: Components = {
   th: ({ children }) => (
     <th className="border-b border-line-strong px-2 py-1 text-left font-semibold">{children}</th>
   ),
-  td: ({ children }) => <td className="border-b border-line px-2 py-1 align-top">{children}</td>,
+  td: ({ children }) => <TableCell>{children}</TableCell>,
 };
 
 export function Markdown({ text }: { text: string }) {

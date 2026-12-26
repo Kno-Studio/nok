@@ -4,6 +4,9 @@ import { Ok, SpaceId, ThreadId } from "../common.ts";
 
 export const TerminalId = z.string().min(1);
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it finds.
+const CONTROL = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/;
+
 const Size = { cols: z.number().int().min(2).max(1000), rows: z.number().int().min(1).max(1000) };
 
 export const TerminalInfo = z.object({
@@ -32,6 +35,24 @@ export const terminalMethods = {
   "terminal.run": {
     params: z.object({ command: z.string().min(1).max(2000), ...Size }),
     result: z.object({ terminalId: TerminalId }),
+  },
+  /**
+   * Runs a command from a thread in one of its shells, or in a new one if all are busy. Its
+   * agent is then told what ran and what it printed.
+   */
+  "terminal.exec": {
+    params: z.object({
+      threadId: ThreadId,
+      // An escape code could do what the command doesn't show.
+      command: z
+        .string()
+        .trim()
+        .min(1)
+        .max(4000)
+        .refine((text) => !CONTROL.test(text), "A command can't hold control characters."),
+      ...Size,
+    }),
+    result: TerminalInfo,
   },
   "terminal.list": {
     params: z.object({}),

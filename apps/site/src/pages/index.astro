@@ -7,77 +7,64 @@ import Feature from "../components/Feature.astro";
 import Film from "../components/Film.astro";
 import Pair from "../components/Pair.astro";
 import Section from "../components/Section.astro";
+import { REPO } from "../config.ts";
 import Page from "../layouts/Page.astro";
+import { releases } from "../releases.ts";
 
-const panes = [
-  {
-    title: "Your threads",
-    text: "See which are working and which need you.",
-  },
-  {
-    title: "The conversation",
-    text: "Read the answer. Open the steps if you want them.",
-  },
-  {
-    title: "The work itself",
-    text: "Check the changes and commit them.",
-  },
-];
+const [latest] = await releases();
 
 const modes = [
-  { title: "Supervised", text: "Asks before it edits a file or runs a command." },
-  { title: "Auto-edit", text: "Edits files. Asks before it runs a command." },
-  { title: "Auto", text: "Does both, with the agent's own safety check. New threads start here." },
-  { title: "Full access", text: "Does both without asking. Only in folders you trust." },
+  {
+    title: "Supervised",
+    text: "Asks before every edit and command.",
+    href: "/docs/permissions",
+  },
+  {
+    title: "Auto-edit",
+    text: "Edits files. Asks before commands.",
+    href: "/docs/permissions",
+  },
+  {
+    title: "Auto",
+    text: "Does both, with the agent's own safety check. This is the default.",
+    href: "/docs/permissions",
+  },
+  {
+    title: "Full access",
+    text: "Never asks. Only for folders you trust.",
+    href: "/docs/permissions#full-access",
+  },
 ];
 
 const details = [
   {
-    title: "Your accounts",
-    text: "Agents use your own sign-in. Nok never reads your passwords or tokens.",
+    title: "Sign-in",
+    text: "Nok never reads your passwords or tokens.",
+    href: "/docs/data",
   },
-  {
-    title: "Your threads",
-    text: "They're saved on your Mac, in ~/.nok.",
-  },
-  {
-    title: "Your code",
-    text: "It goes only to the agent's provider.",
-  },
-  {
-    title: "Your editor",
-    text: "Open files in VS Code, Cursor or Zed.",
-  },
-  {
-    title: "Your limits",
-    text: "See how much of your Claude or Codex plan is left.",
-  },
-  {
-    title: "Terminal",
-    text: "Run your own commands in the thread's folder.",
-  },
-  {
-    title: "Browser",
-    text: "The agent can open your app and test it. You see the same page.",
-  },
-  {
-    title: "Background jobs",
-    text: "Servers keep running until you stop them.",
-  },
+  { title: "Code", text: "It goes only to the agent's provider.", href: "/docs/data" },
+  { title: "Threads", text: "Saved in ~/.nok on your Mac.", href: "/docs/data" },
   {
     title: "Rewind and fork",
-    text: "Go back to a message, or start a new thread from it.",
+    text: "Go back to any message, or start a new thread from it.",
+    href: "/docs/threads#go-back",
   },
   {
-    title: "Commits and pull requests",
-    text: "See your git history and GitHub pull requests.",
+    title: "Changes",
+    text: "Read what the agent changed, then commit it.",
+    href: "/docs/panes",
   },
+  { title: "Editor", text: "Open files in VS Code, Cursor or Zed.", href: "/docs/panes" },
+  { title: "Terminal", text: "Run your own commands beside the agent.", href: "/docs/panes" },
+  { title: "Browser", text: "The agent can open your app and test it.", href: "/docs/panes" },
 ];
 
 const questions = [
   {
     ask: "What do I need?",
-    answer: "A Mac with an M1 chip or later, and Claude Code, Codex, Antigravity or Grok Build.",
+    answer:
+      "A Mac with an M1 chip or later, and Claude Code, Codex, Antigravity or Grok Build. Grok Build support is still experimental.",
+    link: { href: "/docs/agents", text: "Set up an agent" },
   },
   {
     ask: "What does it cost?",
@@ -86,22 +73,17 @@ const questions = [
   {
     ask: "Can I use or change the code?",
     answer: "Yes. You can use, change, host and share it for free. You can't sell it.",
-  },
-  {
-    ask: "What happens when I change agents?",
-    answer: "The new agent gets the last ten messages, the plan and the list of changed files.",
-  },
-  {
-    ask: "Is Grok Build ready to use?",
-    answer: "Not fully. It's experimental.",
+    link: { href: `${REPO}/blob/main/LICENSE`, text: "Read the licence" },
   },
   {
     ask: "Why does macOS warn me when I open it?",
-    answer: "Apple hasn't checked Nok yet. The download page shows how to open it.",
+    answer: "Nok isn't signed yet, so Apple hasn't checked it. You can read the code on GitHub.",
+    link: { href: "/download#not-signed", text: "Read more" },
   },
   {
     ask: "Is there a Windows or Linux version?",
     answer: "Not yet.",
+    link: { href: "/roadmap#later", text: "See the roadmap" },
   },
 ];
 ---
@@ -132,7 +114,7 @@ const questions = [
         frame="Spaces"
         label="Two linked rings of particles, changing places with each other"
         title="One task, across every repo it needs"
-        tags={["shop-api", "shop-web"]}
+        href="/docs/projects#make-a-space"
       >
         Change your API and your web app in the same task.
       </Feature>
@@ -141,9 +123,9 @@ const questions = [
         frame="Agents"
         label="Particles on fine lines, streaming from one solid shape into the next"
         title="Change agents without starting again"
-        tags={["Claude Code", "Codex", "Antigravity", "Grok Build"]}
+        href="/docs/agents#switch-agents"
       >
-        Pick another agent in the same thread. It carries on from there.
+        The next agent gets the last ten messages, the plan and the list of changed files.
       </Feature>
     </Pair>
   </div>
@@ -151,16 +133,10 @@ const questions = [
   <section>
     <div data-roll class="mb-10 border-t border-line md:mb-16"></div>
     <Film />
-    <dl data-roll class="mt-6 grid gap-6 md:grid-cols-3">
-      {
-        panes.map(({ title, text }) => (
-          <div>
-            <dt class="font-medium">{title}</dt>
-            <dd class="mt-1 max-w-96 text-pretty text-soft">{text}</dd>
-          </div>
-        ))
-      }
-    </dl>
+    <p data-roll class="mt-4 flex flex-wrap justify-between gap-x-7 gap-y-1">
+      <span class="text-soft">One change to an API and a web app. Nok asks before it runs the tests.</span>
+      <a class="underline underline-offset-3" href="/docs/start#run-a-task">Run your first task</a>
+    </p>
   </section>
 
   <Section title="You decide what runs">
@@ -175,24 +151,24 @@ const questions = [
       figure="worktrees"
       frame="Worktrees"
       label="Streams of particles leaving a main stream and coming back to it"
-      title="Give a task its own copy"
-      tags={["one branch per thread", "off by default"]}
+      title="Run several tasks at once"
+      href="/docs/threads#worktree"
     >
-      Each thread can have its own branch and folder, so several can run at once.
+      Each thread can have its own branch and its own copy of the code.
     </Feature>
     <Feature
       figure="memory"
       frame="Memory"
       label="A sheet of particle lines with two peaks, read from back to front"
       title="Write your rules once"
-      tags={["GLOBAL.md", "MEMORY.md"]}
+      href="/docs/memory"
     >
       Every agent reads them when a thread starts.
     </Feature>
   </Pair>
 
   <Section title="Yours, on your Mac">
-    <p slot="intro">No account, no server, no tracking. Your tools open next to the thread.</p>
+    <p slot="intro">No account, no server, no tracking.</p>
     <Details items={details} />
   </Section>
 
@@ -200,15 +176,22 @@ const questions = [
     <div>
       <div data-roll class="border-t border-line"></div>
       {
-        questions.map(({ ask, answer }) => (
+        questions.map(({ ask, answer, link }) => (
           <details data-roll class="group border-b border-line">
             <summary class="flex items-baseline justify-between gap-4 py-4 text-title font-medium marker:content-none [&::-webkit-details-marker]:hidden">
               {ask}
-              <span aria-hidden="true" class="font-mono font-normal group-open:rotate-45">
-                +
-              </span>
+              <svg viewBox="0 0 12 12" class="size-3 shrink-0 group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M1 3.500 6 8.500 11 3.500" />
+              </svg>
             </summary>
-            <p class="max-w-xl pb-6 text-pretty text-soft">{answer}</p>
+            <p class="max-w-xl pb-6 text-pretty text-soft">
+              {answer}{" "}
+              {link && (
+                <a class="text-ink underline underline-offset-3" href={link.href}>
+                  {link.text}
+                </a>
+              )}
+            </p>
           </details>
         ))
       }
@@ -218,7 +201,10 @@ const questions = [
   <section>
     <Drawing name="mark" title="Nok" label="The Nok logo, trailing copies of itself that come apart into particles" wide />
     <div data-roll class="flex flex-wrap items-end justify-between gap-6 pt-8 pb-16">
-      <h2 class="text-section font-medium text-balance">Bring the agents you have.</h2>
+      <div>
+        <h2 class="text-section font-medium text-balance">Nok {latest.data.version} is out</h2>
+        <a class="mt-4 inline-block underline underline-offset-3" href={`/changelog#v${latest.data.version}`}>See what's new</a>
+      </div>
       <Button href="/download">Download for Mac</Button>
     </div>
   </section>
