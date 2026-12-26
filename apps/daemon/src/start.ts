@@ -16,7 +16,6 @@ import { createProfileStore } from "./profiles/store.ts";
 import { spawnNodePty } from "./pty/node-pty.ts";
 import { createTerminals } from "./pty/terminals.ts";
 import { startServer } from "./server.ts";
-import { findMemoryFiles } from "./setup/memory-files.ts";
 import { importSkills, listSkills } from "./setup/skills.ts";
 import { labelRepos } from "./spaces/labels.ts";
 import { createSpaceStore } from "./spaces/store.ts";
@@ -106,7 +105,6 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
   // Ask early so the first status check doesn't wait on the agents.
   agents.warm();
   const skillOptions = { sources: agents.skillDirs };
-  const recentRepos = () => suggestRepos({ otherSessions: agents.history.sessions });
   const handle = createHandler({
     threads,
     spaces,
@@ -115,18 +113,10 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
     terminals,
     browser,
     agentStatus: agents.status,
-    suggestRepos: recentRepos,
+    suggestRepos: () => suggestRepos({ otherSessions: agents.history.sessions }),
     history: agents.history,
     setup: {
-      scan: async () => {
-        const [repos, known, skills] = await Promise.all([
-          recentRepos(),
-          spaces.list(),
-          listSkills(skillOptions),
-        ]);
-        const paths = [...known.flatMap((s) => s.repos), ...repos].map((r) => r.path);
-        return { memory: await findMemoryFiles(paths), skills };
-      },
+      scan: async () => ({ skills: await listSkills(skillOptions) }),
       importSkills: (paths) => importSkills(paths, skillOptions),
     },
     broadcast: hub.broadcast,

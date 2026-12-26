@@ -18,7 +18,14 @@ export const BackgroundTerminals = z.looseObject({
 });
 
 export const Item = z.discriminatedUnion("type", [
-  z.looseObject({ type: z.literal("agentMessage"), id: z.string(), text: z.string() }),
+  z.looseObject({
+    type: z.literal("agentMessage"),
+    id: z.string(),
+    text: z.string(),
+    questions: z
+      .array(z.looseObject({ title: z.string(), options: z.array(z.string()).nullish() }))
+      .nullish(),
+  }),
   z.looseObject({
     type: z.literal("commandExecution"),
     id: z.string(),
@@ -128,6 +135,21 @@ export const FileApproval = z.looseObject({
   threadId: z.string(),
   itemId: z.string(),
   reason: z.string().nullish(),
+});
+
+export const UserInputAsk = z.looseObject({
+  itemId: z.string(),
+  questions: z.array(
+    z.looseObject({
+      id: z.string(),
+      header: z.string().default(""),
+      question: z.string(),
+      isSecret: z.boolean().default(false),
+      options: z
+        .array(z.looseObject({ label: z.string(), description: z.string().default("") }))
+        .nullish(),
+    }),
+  ),
 });
 
 /** Only the account type and plan are read; the reply also carries an email and ids. */

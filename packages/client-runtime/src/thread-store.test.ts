@@ -6,6 +6,7 @@ import {
   emptyThreads,
   fromSnapshot,
   markRead,
+  openQuestions,
   pendingApproval,
   setChanges,
   type ThreadsState,
@@ -30,6 +31,7 @@ const approval: Approval = {
   input: { file_path: "a.ts" },
   toolCallId: "c1",
   requestedAt: 1,
+  remember: [],
 };
 
 describe("thread store", () => {
@@ -392,5 +394,66 @@ describe("rewinding and forking", () => {
     expect(state.byId.t2).toMatchObject({ title: "Fork: u1", status: "idle", plan: null });
     expect(ids(state, "t1")).toEqual(ids(before, "t1"));
     expect(state.order).toEqual(["t2", "t1"]);
+  });
+});
+
+describe("access", () => {
+  const permission = (mode: "plan" | "auto_edit", planning?: boolean) =>
+    applyPush(
+      emptyThreads,
+      sequencer()({ kind: "thread_permission", threadId: "t1", mode, planning }),
+      "t1",
+    ).byId.t1;
+
+  it("keeps Plan apart from the mode, and reads threads saved with Plan as their mode", () => {
+    expect(permission("auto_edit", true)).toMatchObject({
+      permission: "auto_edit",
+      planning: true,
+    });
+    expect(permission("plan")).toMatchObject({ permission: "supervised", planning: true });
+  });
+});
+
+describe("answers", () => {
+  const answered = (reply?: string) => {
+    const stamp = sequencer();
+    const asked = applyPush(
+      emptyThreads,
+      stamp({ kind: "approval_requested", threadId: "t1", approval }),
+      "t1",
+    );
+    const push = stamp({
+      kind: "approval_resolved",
+      threadId: "t1",
+      approvalId: "ap_1",
+      decision: "deny",
+      by: "user",
+      reply,
+    });
+    return applyPush(asked, push, "t1").byId.t1?.items;
+  };
+
+  it("leave the user's words where the approval was, if there are any", () => {
+    expect(answered("Use ls.")).toEqual([
+      { kind: "reply", id: "ap_1", text: "Use ls.", declined: true },
+    ]);
+    expect(answered()).toEqual([]);
+  });
+
+  it("are due for the questions the last turn ended on, until the next message", () => {
+    const questions = [
+      { id: "q0", header: "", question: "Tea?", options: [], multiple: false, secret: false },
+    ];
+    const asked = run([
+      { type: "message", messageId: "u1", role: "user", text: "go" },
+      { type: "message", messageId: "a1", role: "assistant", text: "Tea?", questions },
+    ]).byId.t1;
+    if (!asked) throw new Error("no thread");
+    expect(openQuestions({ ...asked, status: "running" })).toBeNull();
+    expect(openQuestions({ ...asked, status: "idle" })).toBe(
+      asked.items.find((it) => it.kind === "assistant")?.questions,
+    );
+    const next = { kind: "user" as const, id: "u2", text: "Yes", images: [], at: 1 };
+    expect(openQuestions({ ...asked, status: "idle", items: [...asked.items, next] })).toBeNull();
   });
 });

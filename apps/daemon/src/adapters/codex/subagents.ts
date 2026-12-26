@@ -66,6 +66,8 @@ export function createCodexSubagents(pool: AppServerPool) {
       createApprovalHandler({
         requestApproval: run.handle.requestApproval,
         inputFor: (itemId) => run.normalizer.inputFor(itemId),
+        // A sub-thread has no composer to say why in.
+        steer: () => {},
       }),
     );
   }

@@ -1,6 +1,7 @@
 {
   "name": "nok",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "packageManager": "pnpm@12.30.1",
   "engines": {
@@ -8,8 +9,9 @@
   },
   "scripts": {
     "nok": "node apps/daemon/bin/nok.mjs",
-    "dev": "NOK_DEV_DAEMON_URL=ws://127.0.0.1:${NOK_PORT:-4317} turbo run dev",
-    "dev:try": "NOK_HOME=$HOME/.nok-try NOK_USER_DATA=$HOME/.nok-try/electron NOK_PORT=4401 NOK_WEB_PORT=5191 VITE_NOK_DAEMON_URL=ws://127.0.0.1:4401 NOK_DEV_DAEMON_URL=ws://127.0.0.1:4401 turbo run dev",
+    "dev": "NOK_DEV_DAEMON_URL=ws://127.0.0.1:${NOK_PORT:-4317} turbo run dev --filter=!@nok/site",
+    "dev:try": "NOK_HOME=$HOME/.nok-try NOK_USER_DATA=$HOME/.nok-try/electron NOK_PORT=4401 NOK_WEB_PORT=5191 VITE_NOK_DAEMON_URL=ws://127.0.0.1:4401 NOK_DEV_DAEMON_URL=ws://127.0.0.1:4401 turbo run dev --filter=!@nok/site",
+    "dev:site": "pnpm --filter @nok/site dev",
     "build": "turbo run build",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",

@@ -1,4 +1,5 @@
 import {
+  AccessMode,
   AgentId,
   type AgentStatuses,
   type ApprovalDecision,
@@ -6,8 +7,9 @@ import {
   type Commit,
   DEFAULT_AGENT,
   Effort,
-  type PermissionMode,
   type Profile,
+  type QuestionAnswers,
+  type RememberScope,
   type RepoChanges,
   type RepoInfo,
   type RepoRules,
@@ -49,7 +51,19 @@ export interface SessionState {
   newThreadEffort: Effort | null;
   newThreadAgent: AgentId;
   newThreadModes: Record<string, ThreadMode>;
-  newThreadPermission: PermissionMode;
+  /** What new threads start with, unless their space has its own. */
+  defaultPermission: AccessMode;
+  spacePermissions: Record<string, AccessMode>;
+  /** Picked on the start screen, for the next thread only. */
+  nextPermission: AccessMode | null;
+  nextPlanning: boolean;
+}
+
+/** How the user answers an approval; see `thread.approve`. */
+export interface ApprovalReply {
+  remember?: RememberScope;
+  reason?: string;
+  answers?: QuestionAnswers;
 }
 
 export interface Session {
@@ -90,11 +104,14 @@ export interface Session {
   /** Hands the open thread to another agent (on its default model) and carries on. */
   continueWith(agent: AgentId, prompt: string): void;
   interrupt(): void;
-  /** `always` saves an allowed command as a rule in its repo. */
-  answerApproval(approvalId: string, decision: ApprovalDecision, always?: boolean): void;
-  /** For new threads and the open one, from its next turn. */
-  setPermission(mode: PermissionMode): void;
-  approvePlan(mode: "supervised" | "auto_edit"): void;
+  answerApproval(approvalId: string, decision: ApprovalDecision, reply?: ApprovalReply): void;
+  /** For the open thread, from its next turn, or else the next new one. */
+  setPermission(mode: AccessMode): void;
+  setPlanning(on: boolean): void;
+  setDefaultPermission(mode: AccessMode): void;
+  /** Null goes back to the default. */
+  setSpacePermission(spaceId: string, mode: AccessMode | null): void;
+  approvePlan(): void;
   listRules(spaceId: string): Promise<RepoRules[]>;
   removeRule(params: RpcInput<"rule.remove">): Promise<void>;
   trustRepo(path: string, trusted: boolean): Promise<void>;
@@ -116,9 +133,10 @@ const MODEL_KEY = "nok.model";
 const EFFORT_KEY = "nok.effort";
 const AGENT_KEY = "nok.agent";
 const PROFILE_KEY = "nok.activeProfile";
-const PERMISSION_KEY = "nok.permission";
+const DEFAULT_PERMISSION_KEY = "nok.defaultPermission";
 const DEFAULT_PROFILE = "pr_personal";
 const FIRST_MODEL = "sonnet";
+const permissionKey = (spaceId: string) => `nok.permission.${spaceId}`;
 const modeKey = (spaceId: string) => `nok.threadMode.${spaceId}`;
 
 const offline = () => Promise.reject(new Error("Not connected to the Nok daemon."));
@@ -148,14 +166,15 @@ export function activeSpace(state: SessionState): Space | null {
 /** Worktrees need git in every folder. */
 export const hasGit = (space: Space) => space.repos.every((r) => r.git);
 
-/** Full access only where every repo is trusted; elsewhere new threads start supervised. */
-export function newThreadPermission(state: SessionState): PermissionMode {
-  const mode = state.newThreadPermission;
-  if (mode !== "full_access") return mode;
+/** Full access only where every repo is trusted; elsewhere new threads start in Auto. */
+export function newThreadPermission(state: SessionState): AccessMode {
   const space = activeSpace(state);
-  return space && space.repos.length > 0 && space.repos.every((r) => r.trusted)
-    ? mode
-    : "supervised";
+  const mode =
+    state.nextPermission ??
+    (space ? state.spacePermissions[space.id] : undefined) ??
+    state.defaultPermission;
+  if (mode !== "full_access") return mode;
+  return space && space.repos.length > 0 && space.repos.every((r) => r.trusted) ? mode : "auto";
 }
 
 /** The same effort on another model, or that model's own default where it has no such level. */
@@ -169,10 +188,6 @@ export function fitEffort(
   if (!effort || !found || found.efforts?.includes(effort)) return effort;
   return found.defaultEffort ?? null;
 }
-
-const PERMISSIONS: PermissionMode[] = ["plan", "supervised", "auto_edit", "auto", "full_access"];
-const storedPermission = (value: string | null): PermissionMode =>
-  PERMISSIONS.find((m) => m === value) ?? "supervised";
 
 export function newThreadMode(state: SessionState): ThreadMode {
   const space = activeSpace(state);
@@ -199,14 +214,20 @@ export function createSession({
     newThreadEffort: Effort.safeParse(storage.getItem(EFFORT_KEY)).data ?? null,
     newThreadAgent: AgentId.safeParse(storage.getItem(AGENT_KEY)).data ?? DEFAULT_AGENT,
     newThreadModes: {},
-    newThreadPermission: storedPermission(storage.getItem(PERMISSION_KEY)),
+    defaultPermission: AccessMode.safeParse(storage.getItem(DEFAULT_PERMISSION_KEY)).data ?? "auto",
+    spacePermissions: {},
+    nextPermission: null,
+    nextPlanning: false,
   };
   const listeners = new Set<() => void>();
   const terminalListeners = new Set<(msg: TerminalPush) => void>();
   const browserListeners = new Set<(msg: BrowserPush) => void>();
   const set = (patch: Partial<SessionState>) => {
-    const { activeThreadId } = state;
+    const { activeThreadId, activeSpaceId } = state;
     state = { ...state, ...patch };
+    if (state.activeSpaceId !== activeSpaceId) {
+      state = { ...state, nextPermission: null, nextPlanning: false };
+    }
     if (state.activeThreadId !== activeThreadId) {
       storage.setItem(ACTIVE_THREAD_KEY, state.activeThreadId ?? "");
     }
@@ -291,7 +312,13 @@ export function createSession({
   };
 
   const checkAgents = async () => {
-    set({ agents: await request("agents.status", {}) });
+    const agents = await request("agents.status", {});
+    set({ agents });
+    // New threads can't start on an agent that isn't here. The user's own choice stays saved.
+    const ready = Object.keys(agents).find((id) => agents[id]?.installed && agents[id].signedIn);
+    if (ready && !agents[state.newThreadAgent]?.installed) {
+      set({ newThreadAgent: ready, newThreadModel: "default" });
+    }
   };
 
   const selectSpace = (spaceId: string) => {
@@ -349,8 +376,12 @@ export function createSession({
   listeners.add(() => {
     for (const space of state.spaces ?? []) {
       if (space.id in state.newThreadModes) continue;
+      const own = AccessMode.safeParse(storage.getItem(permissionKey(space.id))).data;
       const stored = storage.getItem(modeKey(space.id)) as ThreadMode | null;
-      set({ newThreadModes: { ...state.newThreadModes, [space.id]: stored ?? "local" } });
+      set({
+        newThreadModes: { ...state.newThreadModes, [space.id]: stored ?? "local" },
+        ...(own && { spacePermissions: { ...state.spacePermissions, [space.id]: own } }),
+      });
     }
   });
 
@@ -436,9 +467,13 @@ export function createSession({
           effort: fitEffort(state.agents, agent, model, state.newThreadEffort),
           agent,
           permission: newThreadPermission(state),
+          planning: state.nextPlanning,
           resume,
         }),
-        (r) => openThread(r.threadId),
+        (r) => {
+          set({ nextPermission: null, nextPlanning: false });
+          openThread(r.threadId);
+        },
       );
     },
     continueWith(agent, prompt) {
@@ -454,17 +489,28 @@ export function createSession({
     sendMessage: (prompt, images = []) =>
       withThread((threadId) => run(request("thread.send", { threadId, prompt, images }))),
     interrupt: () => withThread((threadId) => run(request("thread.interrupt", { threadId }))),
-    answerApproval: (approvalId, decision, always = false) =>
+    answerApproval: (approvalId, decision, reply) =>
       withThread((threadId) =>
-        run(request("thread.approve", { threadId, approvalId, decision, always })),
+        run(request("thread.approve", { threadId, approvalId, decision, ...reply })),
       ),
     setPermission(mode) {
-      storage.setItem(PERMISSION_KEY, mode);
-      set({ newThreadPermission: mode });
+      if (!state.activeThreadId) set({ nextPermission: mode });
       withThread((threadId) => run(request("thread.permission", { threadId, mode })));
     },
-    approvePlan: (mode) =>
-      withThread((threadId) => run(request("thread.approvePlan", { threadId, mode }))),
+    setPlanning(on) {
+      if (!state.activeThreadId) set({ nextPlanning: on });
+      withThread((threadId) => run(request("thread.planning", { threadId, on })));
+    },
+    setDefaultPermission(mode) {
+      storage.setItem(DEFAULT_PERMISSION_KEY, mode);
+      set({ defaultPermission: mode });
+    },
+    setSpacePermission(spaceId, mode) {
+      storage.setItem(permissionKey(spaceId), mode ?? "");
+      const { [spaceId]: _, ...others } = state.spacePermissions;
+      set({ spacePermissions: mode ? { ...others, [spaceId]: mode } : others });
+    },
+    approvePlan: () => withThread((threadId) => run(request("thread.approvePlan", { threadId }))),
     listRules: (spaceId) => request("rules.list", { spaceId }).then((r) => r.repos),
     removeRule: (params) => request("rule.remove", params).then(() => {}),
     trustRepo: (path, trusted) => request("repo.trust", { path, trusted }).then(() => {}),

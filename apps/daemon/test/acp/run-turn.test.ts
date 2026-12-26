@@ -99,6 +99,60 @@ describe("ACP adapter with Antigravity", () => {
     expect(ofType(events, "tool_result")).toMatchObject([{ denied: true, isError: false }]);
   });
 
+  it("sends the reason for a no as the next message, in the same turn", async () => {
+    const { turn, sent } = setUp("denied.jsonl", (text) => {
+      const lines = text.trim().split("\n");
+      return [
+        ...lines,
+        lines.findLast(
+          (l) => l.includes('"_for": "session/prompt"') || l.includes('"_for":"session/prompt"'),
+        ),
+      ].join("\n");
+    });
+    const events = await turn({
+      requestApproval: async () => ({ allow: false, reason: "Use ls instead." }),
+    });
+    const prompts = sent().filter((m) => m.method === "session/prompt");
+    expect(prompts.map((m) => (m.params as { prompt: unknown }).prompt)).toEqual([
+      [{ type: "text", text: "Go on" }],
+      [{ type: "text", text: "Use ls instead." }],
+    ]);
+    expect(ofType(events, "done")).toEqual([{ type: "done", reason: "completed" }]);
+  });
+
+  it("asks its questions even with Full access, and sends back the option", async () => {
+    const { turn, sent } = setUp("denied.jsonl", (text) =>
+      text
+        .trim()
+        .split("\n")
+        .map((line) => {
+          const msg = JSON.parse(line);
+          if (msg.method !== "session/request_permission") return line;
+          msg.params.toolCall = { toolCallId: "interaction_1", title: "Tea or coffee?" };
+          msg.params.options = [
+            { optionId: "a", kind: "allow_once", name: "Tea" },
+            { optionId: "b", kind: "allow_once", name: "Coffee" },
+          ];
+          return JSON.stringify(msg);
+        })
+        .join("\n"),
+    );
+    const asked: ApprovalRequest[] = [];
+    await turn({
+      permission: "full_access",
+      requestApproval: async (request) => {
+        asked.push(request);
+        return { allow: true, answers: { interaction_1: ["Coffee"] } };
+      },
+    });
+    expect(asked[0]?.questions).toMatchObject([
+      { question: "Tea or coffee?", options: [{ label: "Tea" }, { label: "Coffee" }] },
+    ]);
+    expect(sent().find((m) => m.method === undefined)?.result).toEqual({
+      outcome: { outcome: "selected", optionId: "b" },
+    });
+  });
+
   it("shows its steps as the plan, and a new file with its lines", async () => {
     const { turn, params } = setUp("plan-and-new-file.jsonl");
     const events = await turn({ permission: "auto_edit", requestApproval: allow });

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import {
   type AgentSkill,
   type AgentStatuses,
@@ -53,7 +54,7 @@ export function createHandler({
   suggestRepos,
   history = { summary: async () => ({ agents: [] }), sessions: async () => [] },
   setup = {
-    scan: async () => ({ memory: [], skills: [] }),
+    scan: async () => ({ skills: [] }),
     importSkills: async () => [],
   },
   log,
@@ -106,6 +107,7 @@ export function createHandler({
             req.params.permission,
             req.params.images,
             req.params.effort,
+            req.params.planning,
           ),
         };
       case "thread.changes":
@@ -133,13 +135,24 @@ export function createHandler({
       case "history.summary":
         return history.summary();
       case "history.sessions": {
-        const repos = spaces.repoPaths(req.params.spaceId);
+        const { spaceId } = req.params;
+        const repos = spaceId === undefined ? null : spaces.repoPaths(spaceId);
         const sessions = (await history.sessions()).filter(
           (s) =>
-            repos.some((r) => s.cwd === r || s.cwd.startsWith(`${r}/`)) &&
-            !threads.hasSession(s.id),
+            !threads.hasSession(s.id) &&
+            (repos
+              ? repos.some((r) => s.cwd === r || s.cwd.startsWith(`${r}/`))
+              : existsSync(s.cwd)),
         );
-        return { sessions: sessions.slice(0, 8) };
+        if (repos) return { sessions: sessions.slice(0, 8) };
+        // Some from each agent, so the one used most doesn't hide the others.
+        const taken = new Map<string, number>();
+        const latest = sessions.filter(({ agent }) => {
+          const n = taken.get(agent) ?? 0;
+          taken.set(agent, n + 1);
+          return n < 5;
+        });
+        return { sessions: latest };
       }
       case "setup.scan":
         return setup.scan();
@@ -164,18 +177,16 @@ export function createHandler({
         threads.interrupt(req.params.threadId);
         return { ok: true };
       case "thread.approve":
-        threads.approve(
-          req.params.threadId,
-          req.params.approvalId,
-          req.params.decision,
-          req.params.always,
-        );
+        threads.approve(req.params.threadId, req.params.approvalId, req.params);
         return { ok: true };
       case "thread.permission":
         threads.setPermission(req.params.threadId, req.params.mode);
         return { ok: true };
+      case "thread.planning":
+        threads.setPlanning(req.params.threadId, req.params.on);
+        return { ok: true };
       case "thread.approvePlan":
-        threads.approvePlan(req.params.threadId, req.params.mode);
+        threads.approvePlan(req.params.threadId);
         return { ok: true };
       case "profiles.list":
         return { profiles: profiles.list() };
@@ -273,6 +284,7 @@ export function createHandler({
       case "attachment.read":
         return attachments.read(req.params.id);
       case "terminal.open":
+      case "terminal.run":
       case "terminal.list":
       case "terminal.attach":
       case "terminal.input":

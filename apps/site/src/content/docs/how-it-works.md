@@ -1,0 +1,24 @@
+---
+title: How it works
+description: How Nok is built.
+group: Reference
+order: 11
+---
+
+Nok runs one background program, the daemon. The daemon starts the agents and stores your threads. The app shows them.
+
+| Part | Job |
+| --- | --- |
+| Adapters | Talk to each agent |
+| Orchestrator | Runs threads |
+| Permissions | Decides when to ask you |
+| MCP server | Gives agents search, terminals and the browser |
+| Database | Stores threads, in SQLite |
+
+## Rules
+
+- Nok has no AI model. The agents do the work.
+- Nok starts only the official agent apps, and never touches your sign-in.
+- Code for one agent stays in that agent's adapter.
+
+To change the code, start with the [readme](https://github.com/Kno-Studio/nok#develop).

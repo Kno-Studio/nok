@@ -51,6 +51,39 @@ describe("approve tool", () => {
   });
 });
 
+describe("Claude's questions", () => {
+  // As claude 2.1.357 sends them.
+  const raw = {
+    tool_name: "AskUserQuestion",
+    input: {
+      questions: [
+        {
+          question: "Do you prefer tea or coffee?",
+          header: "Drink",
+          options: [
+            { label: "Tea", description: "Reply with tea as your answer." },
+            { label: "Coffee", description: "Reply with coffee as your answer." },
+          ],
+          multiSelect: false,
+        },
+      ],
+    },
+    tool_use_id: "toolu_01QLtFPA1fdqiS4RVPa95Y2T",
+  };
+
+  it("are read, and answered in the tool's own input", () => {
+    const request = parseApprovalRequest(raw);
+    expect(request.questions).toMatchObject([
+      { id: "q0", header: "Drink", question: "Do you prefer tea or coffee?", multiple: false },
+    ]);
+    const { content } = formatDecision({ allow: true, answers: { q0: ["Coffee"] } }, request);
+    expect(JSON.parse(content[0]?.text ?? "")).toEqual({
+      behavior: "allow",
+      updatedInput: { ...raw.input, answers: { "Do you prefer tea or coffee?": "Coffee" } },
+    });
+  });
+});
+
 describe("writeMcpConfig", () => {
   it("writes a private config file and removes it", () => {
     const dir = mkdtempSync(join(tmpdir(), "nok-run-"));

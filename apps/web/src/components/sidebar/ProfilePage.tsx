@@ -2,11 +2,11 @@ import type { ThreadState } from "@nok/client-runtime";
 import type { Space } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { SidebarRow } from "@nok/ui/components/sidebar-row";
-import { FolderPlus, SquarePen } from "lucide-react";
+import { FolderPlus, ListFilter, SquarePen } from "lucide-react";
 import { Keys } from "@/shortcuts/Keys";
 import { openFolder } from "@/state/projects";
 import { getSession } from "@/state/session";
-import { showNewThread } from "@/state/ui";
+import { openProjects, showNewThread } from "@/state/ui";
 import { SpaceGroup } from "./SpaceGroup";
 
 interface ProfilePageProps {
@@ -40,6 +40,16 @@ export function ProfilePage({
       </div>
       <div className="flex shrink-0 items-center justify-between pt-3 pr-3 pb-1 pl-5">
         <h2 className="text-xs text-fg-3">Projects</h2>
+        <Button
+          variant="quiet"
+          size="icon-sm"
+          aria-label="Manage projects"
+          title="Manage projects"
+          className="ml-auto"
+          onClick={openProjects}
+        >
+          <ListFilter className="size-3.5" strokeWidth={1.75} />
+        </Button>
         <Button
           variant="quiet"
           size="icon-sm"

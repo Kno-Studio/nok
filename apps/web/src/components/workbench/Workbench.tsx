@@ -2,24 +2,27 @@ import { activeSpace, changeCount, type ThreadState } from "@nok/client-runtime"
 import { EmptyState } from "@nok/ui/components/empty-state";
 import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { Tabs, TabsContent } from "@nok/ui/components/tabs";
-import { useEffect } from "react";
-import { type Tab, tabId } from "@/lib/workbench-tabs";
+import type { ToolPane } from "@/lib/layout";
+import { paneName } from "@/lib/tools";
+import { activeIn, type Tab, tabId } from "@/lib/workbench-tabs";
 import { useNok } from "@/state/session";
-import { useTerminals } from "@/state/terminals";
-import { type Scope, selectTab, syncTabs, useTabs } from "@/state/workbench";
+import { type Scope, selectTab, useTabs } from "@/state/workbench";
 import { BrowserPane } from "./BrowserPane";
 import { Changes } from "./Changes";
 import { CommitsPane } from "./commits/CommitsPane";
+import { EmptyPane } from "./EmptyPane";
 import { FilesPane } from "./files/FilesPane";
 import { FileView } from "./files/FileView";
 import { PullsPane } from "./pulls/PullsPane";
 import { TerminalView } from "./terminal/TerminalView";
 import { WorkbenchHeader } from "./WorkbenchHeader";
 
-/** Changes, terminals and files of the open thread (or the space, before one starts). */
-export function Workbench({ thread }: { thread?: ThreadState }) {
+/**
+ * One pane of tools: the open thread's tabs of those kinds (or the space's, before a thread
+ * starts).
+ */
+export function Workbench({ pane, thread }: { pane: ToolPane; thread?: ThreadState }) {
   const set = useTabs();
-  const terminals = useTerminals();
   const selected = useNok(activeSpace);
   const spaces = useNok((s) => s.spaces);
   // After a reload the open thread is known by id before it arrives.
@@ -28,11 +31,9 @@ export function Workbench({ thread }: { thread?: ThreadState }) {
   const spaceId = settled ? space?.id : undefined;
   const threadId = thread?.id ?? null;
   const count = thread ? changeCount(thread) : 0;
-  const active = set.tabs.find((t) => tabId(t) === set.active);
-
-  useEffect(() => {
-    if (spaceId && terminals) syncTabs({ spaceId, threadId }, terminals);
-  }, [spaceId, threadId, terminals]);
+  const tabs = set.tabs.filter((tab) => pane.tools.includes(tab.kind));
+  const active = activeIn(set, pane.tools);
+  const activeId = active ? tabId(active) : null;
 
   const content = (tab: Tab, scope: Scope) => {
     switch (tab.kind) {
@@ -55,17 +56,23 @@ export function Workbench({ thread }: { thread?: ThreadState }) {
 
   return (
     <Tabs
-      value={set.active}
+      value={activeId}
       onValueChange={selectTab}
-      aria-label="Workbench"
+      aria-label={paneName(pane)}
       className="h-full min-w-0 bg-raised"
       render={<section />}
     >
-      <WorkbenchHeader set={set} scope={`${spaceId}:${threadId}`} changes={count} />
-      {active && set.active ? (
+      <WorkbenchHeader
+        pane={pane}
+        tabs={tabs}
+        active={active}
+        scope={`${spaceId}:${threadId}`}
+        changes={count}
+      />
+      {active && activeId ? (
         <TabsContent
-          key={`${spaceId}:${threadId}:${set.active}`}
-          value={set.active}
+          key={`${spaceId}:${threadId}:${activeId}`}
+          value={activeId}
           className="flex flex-col"
         >
           {spaceId ? (
@@ -79,9 +86,7 @@ export function Workbench({ thread }: { thread?: ThreadState }) {
           )}
         </TabsContent>
       ) : (
-        <EmptyState title="No open tabs">
-          Open a terminal, browser, files, changes, commits or pull requests with +.
-        </EmptyState>
+        <EmptyPane pane={pane} />
       )}
     </Tabs>
   );

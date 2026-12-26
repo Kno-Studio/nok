@@ -1,0 +1,16 @@
+---
+interface Props {
+  href: string;
+}
+---
+
+<a
+  href={Astro.props.href}
+  data-pull
+  class="pull inline-block px-5 py-3 font-medium whitespace-nowrap"
+  ><slot /></a
+>
+
+<script>
+  import "../pull/index.ts";
+</script>

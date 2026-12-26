@@ -1,6 +1,6 @@
 import { type Oklch, oklch, toHex } from "./color.ts";
 import type { ThemeName } from "./palette.ts";
-import { type PaletteName, palettes } from "./themes.ts";
+import { defaultPalette, type PaletteName, palettes } from "./themes.ts";
 
 const HUES = { red: 25, green: 150, yellow: 85, blue: 255, magenta: 320, cyan: 200 } as const;
 type Hue = keyof typeof HUES;
@@ -9,7 +9,7 @@ type Hue = keyof typeof HUES;
  * Programs in the terminal still print colour; keep it, but muted so it sits in a monochrome
  * app. Red and green reuse the diff colours.
  */
-export function terminalAnsi(theme: ThemeName, palette: PaletteName = "nok") {
+export function terminalAnsi(theme: ThemeName, palette: PaletteName = defaultPalette) {
   const p = palettes[palette][theme];
   const dark = theme === "dark";
   const colour = (hue: Hue, bright: boolean): Oklch =>

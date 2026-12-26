@@ -28,12 +28,12 @@ describe("Codex permission modes", () => {
     expect(turn("supervised")).toMatchObject({
       approvalPolicy: "untrusted",
       approvalsReviewer: "user",
-      sandboxPolicy: { type: "workspaceWrite", writableRoots: ["/r/shop-web"] },
+      sandboxPolicy: { type: "readOnly" },
     });
     expect(turn("auto_edit")).toMatchObject({
       approvalPolicy: "on-request",
       approvalsReviewer: "user",
-      sandboxPolicy: { type: "workspaceWrite" },
+      sandboxPolicy: { type: "workspaceWrite", writableRoots: ["/r/shop-web"] },
     });
     expect(turn("auto")).toMatchObject({
       approvalPolicy: "on-request",

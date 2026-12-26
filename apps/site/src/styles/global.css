@@ -1,0 +1,266 @@
+@import "tailwindcss";
+@import "@nok/tokens/site.css";
+@import "@fontsource-variable/inter-tight";
+@import "@fontsource/geist-mono/400.css";
+
+@custom-variant dark (&:where([data-theme="dark"] *));
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 12px;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-ink);
+    color: var(--color-paper);
+  }
+
+  button,
+  summary {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+@utility marks {
+  --cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M4.5 0v9M0 4.5h9' stroke='black'/%3E%3C/svg%3E");
+  height: 9px;
+  margin-inline: -4px;
+  background-color: var(--color-ink);
+  mask-image: var(--cross), var(--cross), var(--cross), var(--cross);
+  mask-position:
+    0 0,
+    50% 0,
+    75% 0,
+    100% 0;
+  mask-repeat: no-repeat;
+
+  @media (width < 48rem) {
+    mask-position:
+      0 0,
+      0 0,
+      100% 0,
+      100% 0;
+  }
+}
+
+/* A solid button. While src/pull draws its lines, it draws the button too. */
+@utility pull {
+  background-color: var(--color-ink);
+  color: var(--color-paper);
+  user-select: none;
+  -webkit-touch-callout: none;
+
+  &:hover {
+    background-color: var(--color-ink-hover);
+  }
+
+  &[data-live] {
+    background-color: transparent;
+  }
+}
+
+@utility prose-nok {
+  & > ul {
+    display: grid;
+    gap: 12px;
+  }
+
+  & li {
+    padding-left: 20px;
+    text-indent: -20px;
+  }
+
+  & li::before {
+    content: "+";
+    display: inline-block;
+    width: 20px;
+    font-family: var(--font-mono);
+    text-indent: 0;
+  }
+
+  & strong {
+    font-weight: 600;
+  }
+
+  & a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  & code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+  }
+}
+
+/* Long pages: the docs and the roadmap. */
+@utility prose-page {
+  overflow-wrap: break-word;
+
+  & > * + * {
+    margin-top: 16px;
+  }
+
+  & > h2 {
+    margin-top: 56px;
+    border-top: 1px solid var(--color-line);
+    padding-top: 16px;
+    font-size: var(--text-title);
+    font-weight: 500;
+    line-height: var(--text-title--line-height);
+    letter-spacing: var(--text-title--letter-spacing);
+  }
+
+  & ul,
+  & ol {
+    display: grid;
+    gap: 10px;
+    padding-left: 24px;
+  }
+
+  & ul {
+    list-style: "+  ";
+  }
+
+  & ol {
+    list-style: decimal;
+  }
+
+  & li::marker {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+  }
+
+  & strong {
+    font-weight: 600;
+  }
+
+  & a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  & code {
+    background-color: var(--color-wash);
+    padding: 1px 5px;
+    font-family: var(--font-mono);
+    font-size: 0.82em;
+  }
+
+  & pre {
+    overflow-x: auto;
+    border: 1px solid var(--color-line);
+    padding: 14px 16px;
+  }
+
+  & pre code {
+    background-color: transparent;
+    padding: 0;
+  }
+
+  & table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  & th {
+    border-bottom: 1px solid var(--color-ink);
+    padding: 0 20px 8px 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    font-weight: 400;
+  }
+
+  & td {
+    border-bottom: 1px solid var(--color-line);
+    padding: 12px 20px 12px 0;
+    vertical-align: top;
+  }
+
+  & td:first-child {
+    min-width: 8em;
+  }
+}
+
+/* The page curves while it scrolls: see src/roll. */
+[data-roll],
+[data-strips] > div {
+  transform-origin: 0 0;
+}
+
+[data-strips] {
+  visibility: hidden;
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+[data-strips] > div {
+  position: absolute;
+  left: 0;
+  background-color: var(--color-paper);
+}
+
+[data-rolling] {
+  & [data-rolled] {
+    opacity: 0;
+  }
+
+  & [data-strips] {
+    visibility: visible;
+  }
+
+  & [data-strips] > div {
+    will-change: transform;
+  }
+}
+
+.smear {
+  display: none;
+  position: fixed;
+  left: 0;
+  z-index: 5;
+  width: 100%;
+  height: 42vh;
+  pointer-events: none;
+  backdrop-filter: url("#smear");
+  mask-image: linear-gradient(black 20%, transparent);
+
+  [data-rolling] & {
+    display: block;
+  }
+}
+
+.smear-light {
+  top: 0;
+  height: 100%;
+  backdrop-filter: url("#smear-light");
+  mask-image: none;
+}
+
+/* Blurring in linear light rounds off the darkest colours and tints them. */
+[data-theme="dark"] :is(#smear, #smear-light) {
+  color-interpolation-filters: srgb;
+}

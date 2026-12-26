@@ -1,13 +1,14 @@
 import { hasGit, newThreadPermission } from "@nok/client-runtime";
 import type { AgentSession, Space } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
-import { NoticeRow } from "@nok/ui/components/notice-row";
 import { FolderOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useProfileSpaces } from "@/hooks/useProfileSpaces";
-import { openFolder } from "@/state/projects";
+import { repoHolding } from "@/lib/paths";
+import { openFolder, pickUp } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
 import { ui, useUi } from "@/state/ui";
+import { type Blocked, BlockedNotice } from "./BlockedNotice";
 import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
 import { PickUp, ResumeChip } from "./PickUp";
@@ -15,7 +16,7 @@ import { StartLayout } from "./StartLayout";
 
 interface NewThreadProps {
   space: Space | null;
-  notice: string | null;
+  notice: Blocked | null;
   canSend: boolean;
 }
 
@@ -28,6 +29,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
   const effort = useNok((s) => s.newThreadEffort);
   const agent = useNok((s) => s.newThreadAgent);
   const permission = useNok(newThreadPermission);
+  const planning = useNok((s) => s.nextPlanning);
   const worktree = useNok((s) => (space ? s.newThreadModes[space.id] === "worktree" : false));
   const resume = useUi((s) => s.resume);
   const [sessions, setSessions] = useState<AgentSession[] | null>(null);
@@ -36,7 +38,6 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
   const spaceId = space?.id;
   useEffect(() => {
     setSessions(null);
-    ui.set({ resume: null });
     if (!connected || !spaceId) return;
     session.request("history.sessions", { spaceId }).then(
       (r) => setSessions(r.sessions),
@@ -44,10 +45,10 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
     );
   }, [connected, spaceId, session]);
 
-  const pickUp = (picked: AgentSession) => {
-    if (picked.agent !== agent) session.setModel("default", picked.agent);
-    ui.set({ resume: picked });
-  };
+  // A session belongs to its folder, so moving to another space means starting fresh.
+  useEffect(() => {
+    if (resume && !(space && repoHolding(space, resume.cwd))) ui.set({ resume: null });
+  }, [resume, space]);
 
   // Choosing another agent means starting fresh: it can't open the first one's session.
   useEffect(() => {
@@ -78,7 +79,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
           <h1 className="text-xl font-semibold text-fg">
             {needsSpace ? "Open a folder to start" : "What should we work on?"}
           </h1>
-          {notice && <NoticeRow tone="danger">{notice}</NoticeRow>}
+          {notice && <BlockedNotice {...notice} />}
         </>
       }
       below={space && !resume && <PickUp sessions={sessions} space={space} onPick={pickUp} />}
@@ -113,6 +114,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
                 effort={effort}
                 agent={agent}
                 permission={permission}
+                planning={planning}
                 worktree={
                   resume || !space || !hasGit(space)
                     ? null

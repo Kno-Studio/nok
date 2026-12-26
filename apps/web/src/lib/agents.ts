@@ -3,6 +3,7 @@ import {
   type AgentModel,
   type AgentStatus,
   type AgentStatuses,
+  agentApp,
   agentName,
   BUILT_IN_AGENTS,
   type Effort,
@@ -15,6 +16,18 @@ export const agentIds = (agents: AgentStatuses | null): readonly AgentId[] =>
 
 export const isReady = (status: AgentStatus | null | undefined) =>
   Boolean(status?.installed && status.signedIn);
+
+/** What an agent's `fix` does. */
+export const fixTitle = (id: AgentId, status: AgentStatus) =>
+  `${status.installed ? "Sign in to" : "Install"} ${agentApp(id)}`;
+
+/** How far along the agents are as a whole; null until the daemon answers. */
+export function agentsStage(agents: AgentStatuses | null): "none" | "signed-out" | "ready" | null {
+  if (!agents) return null;
+  const all = Object.values(agents);
+  if (all.some(isReady)) return "ready";
+  return all.some((a) => a.installed) ? "signed-out" : "none";
+}
 
 /** Another agent that's ready to take over a thread. */
 export function otherReady(agents: AgentStatuses | null, agent: AgentId): AgentId | null {
@@ -51,4 +64,22 @@ export function effortStops({ efforts = [], defaultEffort }: AgentModel, effort:
   const stops: (Effort | null)[] = known ? efforts : [null, ...efforts];
   const at = stops.indexOf(known ? (effort ?? defaultEffort) : effort);
   return { stops, at: Math.max(at, 0) };
+}
+
+/** "Claude · Sonnet · High", leaving out what the agent decides by itself. */
+export function pickerLabel(
+  agent: AgentId,
+  model: string,
+  current: AgentModel | undefined,
+  effort: Effort | null,
+): string {
+  const { stops, at } = current ? effortStops(current, effort) : { stops: [], at: 0 };
+  const level = current?.efforts?.length ? stops[at] : null;
+  return [
+    agentName(agent),
+    model !== "default" && (current?.label ?? model),
+    level && effortName(level),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

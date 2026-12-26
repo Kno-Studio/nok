@@ -1,0 +1,32 @@
+---
+title: Privacy and data
+description: Where your code and data go, and how to back up.
+group: Reference
+order: 9
+---
+
+- Your code goes only to the agent's provider.
+- Nok has no server, no account and no tracking.
+- Nok never reads your passwords or tokens.
+- Your data is in `~/.nok`. Deleting the app doesn't delete it.
+
+## Back up
+
+You need [Nok's code](https://github.com/Kno-Studio/nok), Node and pnpm. In that folder, run:
+
+```
+pnpm install
+pnpm nok export nok-backup.tar.gz
+```
+
+The backup has your full conversations. Keep it private.
+
+## Restore
+
+Quit Nok, then run:
+
+```
+pnpm nok import nok-backup.tar.gz
+```
+
+This replaces your current data. Nok saves a copy of it first.

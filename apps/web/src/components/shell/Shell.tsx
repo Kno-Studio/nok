@@ -1,29 +1,30 @@
 import { Toaster } from "@nok/ui/components/sonner";
 import { CommandPalette } from "@/components/palette/CommandPalette";
-import { SetupScreen } from "@/components/setup/SetupScreen";
 import { Sidebar } from "@/components/sidebar/Sidebar";
+import { WelcomeScreen } from "@/components/welcome/WelcomeScreen";
 import { Workbench } from "@/components/workbench/Workbench";
 import { useAttention } from "@/hooks/useAttention";
 import { useFreshAgents } from "@/hooks/useFreshAgents";
 import { useRevealChanges } from "@/hooks/useRevealChanges";
+import { useSyncedTabs } from "@/hooks/useSyncedTabs";
 import { useSystemNotifications } from "@/hooks/useSystemNotifications";
 import { useTheme } from "@/hooks/useTheme";
 import { useThreadToasts } from "@/hooks/useThreadToasts";
+import { anyDialogOpen } from "@/lib/dialogs";
 import { digitIndex } from "@/shortcuts/registry";
 import { useShortcuts } from "@/shortcuts/useShortcuts";
 import { useBrowserFeed } from "@/state/browser";
+import { toggleSidebar } from "@/state/layout";
 import { openFolder } from "@/state/projects";
 import { usePullFeed } from "@/state/pulls";
 import { getSession, useNok } from "@/state/session";
 import { useTerminalFeed } from "@/state/terminals";
-import { openSettings, showNewThread, showThread, toggleSidebar, ui, useUi } from "@/state/ui";
-import { findFile, showTerminal, toggleWorkbench } from "@/state/workbench";
+import { openSettings, showNewThread, showThread, ui, useUi } from "@/state/ui";
+import { findFile, toggleTerminal, toggleWorkbench } from "@/state/workbench";
 import { Dialogs } from "./Dialogs";
 import { MainPane } from "./MainPane";
 import { PaneFrame } from "./PaneFrame";
 import { ShortcutSheet } from "./ShortcutSheet";
-
-const anyDialogOpen = () => document.querySelector("[role=dialog], [role=alertdialog]") !== null;
 
 export function Shell() {
   const session = getSession();
@@ -39,6 +40,7 @@ export function Shell() {
   useThreadToasts();
   useSystemNotifications();
   useRevealChanges(thread);
+  useSyncedTabs(thread);
   useTerminalFeed();
   useBrowserFeed();
   usePullFeed();
@@ -55,7 +57,7 @@ export function Shell() {
     "open-folder": () => void openFolder(),
     sidebar: toggleSidebar,
     workbench: toggleWorkbench,
-    terminal: () => void showTerminal(),
+    terminal: () => void toggleTerminal(),
     "find-file": findFile,
     "switch-profile": (e) => {
       const profile = e ? session.getState().profiles?.[digitIndex(e)] : undefined;
@@ -71,19 +73,19 @@ export function Shell() {
 
   return (
     <>
-      {view === "setup" ? (
-        // Setup stands alone: no panes until there's something to put in them.
+      {view === "welcome" ? (
+        // The welcome stands alone: no panes until there's something to put in them.
         <main className="flex h-full flex-col bg-canvas">
           <div className="app-drag h-header shrink-0" />
           <div className="min-h-0 flex-1">
-            <SetupScreen />
+            <WelcomeScreen />
           </div>
         </main>
       ) : (
         <PaneFrame
           sidebar={<Sidebar />}
           main={<MainPane />}
-          workbench={<Workbench thread={thread} />}
+          tools={(pane) => <Workbench pane={pane} thread={thread} />}
         />
       )}
       <CommandPalette />

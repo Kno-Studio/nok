@@ -7,9 +7,9 @@ import {
 } from "@nok/contracts";
 import type { ApprovalRequest, ApprovalDecision as TurnDecision } from "../adapters/types.ts";
 import { commandOf, isAllowed } from "../permissions/rules.ts";
+import { allowedInSession, COMMAND_TOOL, type SessionAllows } from "../permissions/session.ts";
 
 export const EXIT_PLAN_TOOL = "ExitPlanMode";
-export const COMMAND_TOOL = "Bash";
 
 export const PLAN_HOLD =
   "The user reviews this plan in Nok and approves it there. Stop here and don't start on it.";
@@ -34,23 +34,27 @@ export function repoForCommand(repos: ThreadRepo[], input: unknown): ThreadRepo 
 
 /**
  * Answers a request without asking the user, or returns null to ask. Plan mode holds the
- * plan for review in Nok; elsewhere a command matching an always-allow rule of its repo runs.
+ * plan for review in Nok; elsewhere what the user allowed for the session or the repo runs.
  */
 export async function preAnswer({
   permission,
   request,
   repos,
   rules,
+  allows,
 }: {
   permission: PermissionMode;
   request: ApprovalRequest;
   repos: ThreadRepo[];
   rules?: RuleStore;
+  allows: SessionAllows;
 }): Promise<TurnDecision | null> {
   if (request.toolName === EXIT_PLAN_TOOL && permission === "plan") {
     return { allow: false, message: PLAN_HOLD };
   }
-  if (permission === "plan" || !rules || request.toolName !== COMMAND_TOOL) return null;
+  if (permission === "plan") return null;
+  if (await allowedInSession(allows, request, repos)) return { allow: true };
+  if (!rules || request.toolName !== COMMAND_TOOL) return null;
   const command = commandOf(request.input);
   const repo = repoForCommand(repos, request.input);
   if (!command || !repo) return null;

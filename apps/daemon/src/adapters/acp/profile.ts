@@ -31,6 +31,8 @@ export interface AcpProfile {
   mapTool?: (call: ToolCall) => MappedTool | undefined;
   /** This call is only announced so far; an update with the details follows at once. */
   isStub?: (call: ToolCall) => boolean;
+  /** Asks the user to choose through the permission request; its options are the choices. */
+  isQuestion?: (call: ToolCall) => boolean;
   /** The steps, when this call is the agent's plan rather than a tool. */
   planSteps?: (call: ToolCall) => PlanStep[] | undefined;
   /** Drops what the agent wraps around a command's output. */

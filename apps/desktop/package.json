@@ -1,6 +1,6 @@
 {
   "name": "@nok/desktop",
-  "version": "0.2.3",
+  "version": "0.2.5",
   "private": true,
   "description": "Nok desktop app",
   "type": "module",

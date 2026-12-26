@@ -13,14 +13,14 @@ interface CodexMode {
 }
 
 /**
- * Supervised asks before anything not known to be read-only. Auto-edit and Auto let Codex work
+ * Supervised can only read until the user allows more. Auto-edit and Auto let Codex work
  * inside the sandbox and ask to leave it: the user in Auto-edit, Codex's own reviewer in Auto.
  */
 export const CODEX_MODES: Record<PermissionMode, CodexMode> = {
   plan: { approvalPolicy: "untrusted", sandbox: "read-only", approvalsReviewer: "user" },
   supervised: {
     approvalPolicy: "untrusted",
-    sandbox: "workspace-write",
+    sandbox: "read-only",
     approvalsReviewer: "user",
   },
   auto_edit: {

@@ -31,6 +31,12 @@ describe("shortcuts", () => {
     expect(matches(palette, key("k", { metaKey: true, shiftKey: true }), true)).toBe(false);
   });
 
+  it("toggle the sidebar, the work panes and the terminal", () => {
+    const pressed = (k: string) =>
+      SHORTCUTS.find((s) => matches(s, key(k, { metaKey: true }), true))?.id;
+    expect(["b", "l", "j"].map(pressed)).toEqual(["sidebar", "workbench", "terminal"]);
+  });
+
   it("match named keys", () => {
     expect(matches(shortcut("stop"), key("Escape"), true)).toBe(true);
     expect(matches(shortcut("allow"), key("Enter", { metaKey: true }), true)).toBe(true);

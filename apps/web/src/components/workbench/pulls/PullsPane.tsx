@@ -4,7 +4,7 @@ import { EmptyState } from "@nok/ui/components/empty-state";
 import { NoticeRow } from "@nok/ui/components/notice-row";
 import { Loading, SkeletonRows } from "@nok/ui/components/skeleton";
 import { useEffect, useState } from "react";
-import { CopyCommand } from "@/components/setup/CopyCommand";
+import { CopyCommand } from "@/components/welcome/CopyCommand";
 import { useProfileSpaces } from "@/hooks/useProfileSpaces";
 import { filterPulls, threadPulls } from "@/lib/pulls";
 import { loadPulls, usePulls } from "@/state/pulls";
@@ -65,7 +65,13 @@ export function PullsPane({ space, thread }: { space?: Space; thread?: ThreadSta
       />
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pb-3">
         {[...problems.values()].map(({ message, fix }) => (
-          <NoticeRow key={message} className="mx-1" actions={fix && <CopyCommand command={fix} />}>
+          <NoticeRow
+            key={message}
+            className="mx-1"
+            actions={
+              fix && <CopyCommand title="Set up GitHub" command={fix} onDone={() => load(true)} />
+            }
+          >
             {message}
           </NoticeRow>
         ))}

@@ -1,6 +1,6 @@
 import type { LineCount } from "@nok/contracts";
 import { committedText, countLines, type DirtyFile, dirtyFiles } from "../git/dirty.ts";
-import { COMMAND_TOOL } from "./permissions.ts";
+import { COMMAND_TOOL } from "../permissions/session.ts";
 
 export interface CommandEdit {
   path: string;

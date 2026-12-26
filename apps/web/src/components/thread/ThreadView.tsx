@@ -1,12 +1,13 @@
-import { subthreadsOf, type ThreadState } from "@nok/client-runtime";
-import type { Space } from "@nok/contracts";
+import { openQuestions, subthreadsOf, type ThreadState } from "@nok/client-runtime";
+import type { Approval, Space } from "@nok/contracts";
 import { EdgeFade } from "@nok/ui/components/edge-fade";
-import { NoticeRow } from "@nok/ui/components/notice-row";
 import { useMemo, useRef } from "react";
 import { useHeight } from "@/hooks/useHeight";
 import { otherReady, planName } from "@/lib/agents";
+import { typedAnswer } from "@/lib/questions";
 import { messageActions } from "@/state/messages";
 import { getSession, useNok } from "@/state/session";
+import { type Blocked, BlockedNotice } from "./BlockedNotice";
 import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
 import { LimitNotice } from "./LimitNotice";
@@ -21,7 +22,7 @@ const RESUME_PROMPT = "Continue.";
 interface ThreadViewProps {
   thread: ThreadState;
   space: Space;
-  notice: string | null;
+  notice: Blocked | null;
   canSend: boolean;
 }
 
@@ -45,9 +46,17 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
   const running = thread.status === "running" || thread.status === "waiting";
   const planReady =
     isMain &&
-    thread.permission === "plan" &&
+    thread.planning &&
     thread.status === "idle" &&
     thread.items.some((it) => it.kind === "assistant" || it.kind === "tools");
+
+  const asking = isMain && canSend ? openQuestions(thread) : null;
+  const waiting = thread.items.find((it) => it.kind === "approval")?.approval;
+  const respond = ({ id, questions }: Approval, text: string) => {
+    const answers = questions && typedAnswer(questions, text);
+    if (answers) session.answerApproval(id, "allow", { answers });
+    else session.answerApproval(id, "deny", { reason: text });
+  };
 
   return (
     <div className="relative flex h-full flex-col">
@@ -61,7 +70,10 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
         running={running}
         startedAt={running ? thread.turnStartedAt : null}
         actions={actions}
+        asking={asking}
         onAnswer={session.answerApproval}
+        onReply={session.sendMessage}
+        onStop={session.interrupt}
       />
       <EdgeFade side="top" />
       <EdgeFade side="bottom" style={{ height: dockHeight }} />
@@ -89,8 +101,10 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
               }
             />
           )}
-          {notice && <NoticeRow tone="danger">{notice}</NoticeRow>}
-          {planReady && canSend && <PlanApproval onApprove={session.approvePlan} />}
+          {notice && <BlockedNotice {...notice} />}
+          {planReady && canSend && !asking && (
+            <PlanApproval permission={thread.permission} onApprove={session.approvePlan} />
+          )}
           <div className="rounded-row glass px-1 empty:hidden">
             <StatusLine thread={thread} />
           </div>
@@ -103,9 +117,17 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
               draft={thread.id}
               size="reply"
               label="Reply"
-              placeholder="Reply, or steer the agent"
+              placeholder={
+                waiting
+                  ? waiting.questions
+                    ? "Or answer here"
+                    : "Reply to decline and say what to do instead"
+                  : "Reply, or steer the agent"
+              }
               running={running}
               onStop={session.interrupt}
+              onRespond={waiting && canSend ? (text) => respond(waiting, text) : undefined}
+              enterDoes={waiting ? (waiting.questions ? "answer" : "decline") : undefined}
               onSubmit={canSend ? session.sendMessage : undefined}
               files={() =>
                 session.request("repo.files", { spaceId: space.id }).then((r) => r.files)
@@ -118,6 +140,7 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
                   effort={thread.effort}
                   agent={thread.agent}
                   permission={thread.permission}
+                  planning={thread.planning}
                   worktree={thread.mode === "worktree" ? { on: true } : null}
                 />
               }

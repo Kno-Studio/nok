@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-const ROOTS = ["apps/web/src", "packages/ui/src"];
+const ROOTS = ["apps/web/src", "apps/site/src", "packages/ui/src"];
 const SPACING =
   /^-?(?:p[xytblr]?|m[xytblr]?|gap(?:-[xy])?|space-[xy]|w|h|min-[wh]|max-[wh]|size|top|left|right|bottom|inset(?:-[xy])?|translate-[xy]|scroll-m[tb]?)-(\d+)\.(\d+)$/;
 const COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|oklch|oklab)\(/i;
@@ -13,7 +13,7 @@ function* files(dir) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) yield* files(path);
-    else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) yield path;
+    else if (/\.(?:tsx?|astro)$/.test(name) && !/\.test\.tsx?$/.test(name)) yield path;
   }
 }
 

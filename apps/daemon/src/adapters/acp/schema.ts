@@ -50,7 +50,9 @@ export const SessionUpdate = z.object({ sessionId: z.string(), update: z.unknown
 export const PermissionAsk = z.object({
   sessionId: z.string(),
   toolCall: ToolCall,
-  options: z.array(z.object({ optionId: z.string(), kind: z.string() })),
+  options: z.array(
+    z.object({ optionId: z.string(), kind: z.string(), name: z.string().default("") }),
+  ),
 });
 
 export type PermissionAsk = z.infer<typeof PermissionAsk>;

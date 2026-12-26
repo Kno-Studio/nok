@@ -1,0 +1,29 @@
+---
+interface Props {
+  /** The first half goes in the left column. */
+  items: { title: string; text: string; link?: { href: string; text: string } }[];
+}
+const { items } = Astro.props;
+---
+
+<dl
+  data-roll
+  class="grid border-t border-line md:grid-flow-col md:grid-cols-2 md:grid-rows-(--rows) md:gap-x-7"
+  style={`--rows: repeat(${Math.ceil(items.length / 2)}, auto)`}
+>
+  {
+    items.map(({ title, text, link }) => (
+      <div class="grid grid-cols-[2fr_3fr] gap-x-5 border-b border-line py-4 md:gap-x-7 xl:grid-cols-2">
+        <dt class="font-medium">{title}</dt>
+        <dd class="text-pretty text-soft">
+          {text}{" "}
+          {link && (
+            <a class="text-ink underline underline-offset-3" href={link.href}>
+              {link.text}
+            </a>
+          )}
+        </dd>
+      </div>
+    ))
+  }
+</dl>

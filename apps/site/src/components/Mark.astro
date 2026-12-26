@@ -1,0 +1,7 @@
+---
+import { MARK } from "../figures/mark.ts";
+
+const { class: className } = Astro.props;
+---
+
+<svg viewBox="20 20 80 80" class={className} aria-hidden="true"><path fill="currentColor" d={MARK} /></svg>

@@ -17,6 +17,7 @@ import { useFolderDrop } from "@/hooks/useFolderDrop";
 import { Keys } from "@/shortcuts/Keys";
 import type { ShortcutId } from "@/shortcuts/registry";
 import { useAppearance } from "@/state/appearance";
+import { useLayout } from "@/state/layout";
 import { getSession, useNok } from "@/state/session";
 import { openSettings, showThread, ui } from "@/state/ui";
 import { ProfilePage } from "./ProfilePage";
@@ -65,7 +66,7 @@ export function Sidebar() {
   useEffect(() => setNear(current), [current]);
 
   const drop = useFolderDrop();
-  const flipped = useAppearance((a) => a.sidebarSide === "right");
+  const flipped = useLayout((s) => s.current.sidebar.side === "right");
   const treeLines = useAppearance((a) => a.treeLines);
   const swipeProfiles = useAppearance((a) => a.swipeProfiles);
 

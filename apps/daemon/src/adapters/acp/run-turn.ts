@@ -3,9 +3,10 @@ import type { AgentEvent } from "@nok/contracts";
 import { createAsyncQueue } from "../../lib/async-queue.ts";
 import { type RpcFailure, rpcFailure } from "../../lib/json-rpc.ts";
 import { MCP_SERVER_NAME } from "../../mcp/host.ts";
-import type { RunTurn, TurnInput } from "../types.ts";
+import { editsStayInRepos } from "../../permissions/edits.ts";
+import { QUESTION_TOOL } from "../../permissions/questions.ts";
+import type { ApprovalDecision, RunTurn, TurnInput } from "../types.ts";
 import { acpCopy } from "./copy.ts";
-import { editsStayInRepos } from "./edits.ts";
 import { createAcpNormalizer } from "./normalize.ts";
 import type { AcpProfile } from "./profile.ts";
 import { PermissionAsk, PromptReply, SessionUpdate, ToolCall } from "./schema.ts";
@@ -81,6 +82,8 @@ export function createAcpAdapter({
   function takeTurn(session: AcpSession, input: TurnInput, prompt: object[], cwd: string) {
     const { rpc, sessionId } = session;
     const queue = createAsyncQueue<AgentEvent>();
+    /** What the user said with a no. The protocol's answer can't carry it, so it goes next. */
+    let reasons: string[] = [];
     const normalizer = createAcpNormalizer({ profile, sessionId, cwd });
     const emit = (events: AgentEvent[]) => {
       for (const event of events) queue.push(event);
@@ -93,7 +96,9 @@ export function createAcpAdapter({
       if (method !== "session/request_permission") {
         return Promise.reject(rpcFailure(`Nok doesn't support ${method}.`, -32601));
       }
-      return answer(PermissionAsk.parse(params), input, normalizer, emit);
+      return answer(PermissionAsk.parse(params), input, normalizer, emit, (reason) =>
+        reasons.push(reason),
+      );
     });
 
     let forced: ReturnType<typeof setTimeout> | undefined;
@@ -118,9 +123,8 @@ export function createAcpAdapter({
       queue.end();
     };
 
-    rpc
-      .request("session/prompt", { sessionId, prompt })
-      .then((reply) => {
+    const send = (blocks: object[]): Promise<void> =>
+      rpc.request("session/prompt", { sessionId, prompt: blocks }).then((reply) => {
         const { stopReason, usage, _meta } = PromptReply.parse(reply);
         const own = usage ? undefined : profile.usage?.(_meta);
         if (own) emit([{ type: "usage", ...own }]);
@@ -134,23 +138,36 @@ export function createAcpAdapter({
             },
           ]);
         }
+        // Some agents end the turn on a no, others carry on; either way the reason is still due.
+        const said = reasons.join("\n");
+        reasons = [];
+        if (
+          said &&
+          !input.signal?.aborted &&
+          (stopReason === "end_turn" || stopReason === "cancelled")
+        ) {
+          return send([{ type: "text", text: said }]);
+        }
         if (stopReason === "end_turn") finish("completed");
         else if (stopReason === "cancelled") finish("interrupted");
         else finish("failed", copy.cutShort(stopReason));
-      })
-      .catch((err) => {
-        if (input.signal?.aborted) finish("interrupted");
-        else finish("failed", messageOf(err));
+        return undefined;
       });
+    send(prompt).catch((err) => {
+      if (input.signal?.aborted) finish("interrupted");
+      else finish("failed", messageOf(err));
+    });
     return queue;
   }
 
   async function answer(
-    { toolCall, options }: PermissionAsk,
+    { toolCall, options }: Omit<PermissionAsk, "sessionId">,
     input: TurnInput,
     normalizer: Normalizer,
     emit: (events: AgentEvent[]) => void,
+    onReason: (reason: string) => void,
   ) {
+    if (profile.isQuestion?.(toolCall)) return choose({ toolCall, options }, input, onReason);
     const { tool, edits, events } = normalizer.ask(toolCall);
     emit(events);
     const { toolCallId } = toolCall;
@@ -161,11 +178,12 @@ export function createAcpAdapter({
       (profile.nokAcceptsEdits &&
         (input.permission === "auto_edit" || input.permission === "auto") &&
         (await editsStayInRepos(edits, input.repos)));
-    const decision = preApproved
+    const decision: ApprovalDecision | undefined = preApproved
       ? { allow: true }
       : await input.requestApproval?.({ toolName: tool.name, input: tool.input, toolCallId });
     if (input.signal?.aborted) return { outcome: { outcome: "cancelled" } };
     if (!decision?.allow) normalizer.deny(toolCallId);
+    if (!decision?.allow && decision?.reason) onReason(decision.reason);
     // Only ever "once": what may run without asking is Nok's setting, not the agent's.
     const option = options.find((o) => o.kind === (decision?.allow ? "allow_once" : "reject_once"));
     return {
@@ -173,6 +191,34 @@ export function createAcpAdapter({
         ? { outcome: "selected", optionId: option.optionId }
         : { outcome: "cancelled" },
     };
+  }
+
+  /** One of the agent's options, or nothing: the user's own words go in the next message. */
+  async function choose(
+    { toolCall: { toolCallId, title }, options }: Omit<PermissionAsk, "sessionId">,
+    input: TurnInput,
+    onReason: (reason: string) => void,
+  ) {
+    const labelOf = (o: (typeof options)[number]) => o.name || o.optionId;
+    const question = {
+      id: toolCallId,
+      header: "",
+      question: title ?? "Choose an option.",
+      options: options.map((o) => ({ label: labelOf(o), description: "" })),
+      multiple: false,
+      secret: false,
+    };
+    const decision = await input.requestApproval?.({
+      toolName: QUESTION_TOOL,
+      input: { questions: [question] },
+      toolCallId,
+      questions: [question],
+    });
+    const said = decision?.answers?.[toolCallId]?.[0] ?? decision?.reason;
+    const option = decision?.allow && options.find((o) => labelOf(o) === said);
+    if (option) return { outcome: { outcome: "selected", optionId: option.optionId } };
+    if (said) onReason(said);
+    return { outcome: { outcome: "cancelled" } };
   }
 
   /** The agent can't stop one command by itself, so stopping a job closes its process. */

@@ -4,6 +4,7 @@ import {
   Bot,
   Gauge,
   Keyboard,
+  LayoutPanelLeft,
   type LucideIcon,
   Palette,
   ShieldCheck,
@@ -11,10 +12,12 @@ import {
   UserRound,
 } from "lucide-react";
 import type { ComponentType } from "react";
+import { CommandRunDialog } from "@/components/shell/CommandRunDialog";
 import { type SettingsSection, ui, useUi } from "@/state/ui";
 import { AgentsSettings } from "./AgentsSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { GeneralSettings } from "./GeneralSettings";
+import { LayoutSettings } from "./LayoutSettings";
 import { PermissionsSettings } from "./PermissionsSettings";
 import { ProfilesSettings } from "./ProfilesSettings";
 import { ShortcutsSettings } from "./ShortcutsSettings";
@@ -36,9 +39,15 @@ const SECTIONS: Record<SettingsSection, Section> = {
   },
   appearance: {
     label: "Appearance",
-    hint: "Colours, and where things go.",
+    hint: "Colours, and how the sidebar looks.",
     icon: Palette,
     Content: AppearanceSettings,
+  },
+  layout: {
+    label: "Layout",
+    hint: "Where the chat, terminal, browser and files go. Drag tabs in the app to move them too.",
+    icon: LayoutPanelLeft,
+    Content: LayoutSettings,
   },
   profiles: {
     label: "Profiles",
@@ -54,7 +63,7 @@ const SECTIONS: Record<SettingsSection, Section> = {
   },
   agents: {
     label: "Agents",
-    hint: "The Claude Code and Codex apps Nok works through.",
+    hint: "The coding agents Nok works through.",
     icon: Bot,
     Content: AgentsSettings,
   },
@@ -103,6 +112,7 @@ export function SettingsDialog() {
           </header>
           <Content />
         </div>
+        <CommandRunDialog />
       </DialogContent>
     </Dialog>
   );

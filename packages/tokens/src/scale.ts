@@ -16,7 +16,7 @@ export const fonts = {
 
 export const blur = { glass: 16 } as const;
 
-export const radius = { control: 6, row: 8, panel: 10, full: 9999 } as const;
+export const radius = { control: 6, row: 8, panel: 10, composer: 16, full: 9999 } as const;
 
 /** Fixed sizes for repeated controls, usable as h-*, w-*, size-*. */
 export const sizes = { control: 26, row: 28, send: 34, header: 44 } as const;

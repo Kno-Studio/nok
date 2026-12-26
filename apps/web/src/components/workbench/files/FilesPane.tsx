@@ -96,6 +96,8 @@ export function FilesPane({ space, threadId, version }: FilesPaneProps) {
               ))}
             </ul>
           )
+        ) : files.length === 0 ? (
+          <EmptyState title="No files">This folder is empty, or git ignores all of it.</EmptyState>
         ) : (
           <FileTree
             files={files}

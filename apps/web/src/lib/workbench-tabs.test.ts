@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeIn,
   addTerminal,
   closeTab,
   DEFAULT_TABS,
@@ -8,8 +9,11 @@ import {
   openBrowser,
   openFile,
   openTab,
+  remember,
   replaceTerminal,
   syncTerminals,
+  type Tab,
+  type TabSet,
   tabId,
 } from "./workbench-tabs";
 
@@ -87,5 +91,29 @@ describe("the Browser tab", () => {
 
   it("can open behind the tab on screen", () => {
     expect(openBrowser(DEFAULT_TABS, "http://localhost:3000/", true).active).toBe("changes");
+  });
+});
+
+describe("tabs over several panes", () => {
+  const panes: Tab["kind"][][] = [["changes", "files"], ["terminal"]];
+  const together = (kind: Tab["kind"]) => panes.find((p) => p.includes(kind)) ?? [];
+  const change = (before: TabSet, after: TabSet) => remember(before, after);
+  const withTerminal = change(DEFAULT_TABS, {
+    ...addTerminal(DEFAULT_TABS, "t1", false),
+    active: "terminal:t1",
+  });
+
+  it("shows each pane's latest tab", () => {
+    expect(activeIn(withTerminal, ["terminal"])?.kind).toBe("terminal");
+    expect(activeIn(withTerminal, ["changes", "files"])?.kind).toBe("changes");
+    expect(activeIn(withTerminal, ["browser"])).toBeUndefined();
+  });
+
+  it("leaves the other pane's tab alone when a pane's last one closes", () => {
+    const files = change(withTerminal, { ...withTerminal, active: "files" });
+    const back = change(files, { ...files, active: "terminal:t1" });
+    const closed = change(back, closeTab(back, "terminal:t1", together));
+    expect(closed.active).toBe("files");
+    expect(activeIn(closed, ["terminal"])).toBeUndefined();
   });
 });

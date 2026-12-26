@@ -8,6 +8,7 @@ import {
   AlertDialogFooter,
   AlertDialogTitle,
 } from "@nok/ui/components/alert-dialog";
+import { ProjectsDialog } from "@/components/projects/ProjectsDialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { FolderDialog } from "@/components/spaces/FolderDialog";
 import { RemoveSpaceDialog } from "@/components/spaces/RemoveSpaceDialog";
@@ -16,9 +17,11 @@ import { TrustDialog } from "@/components/spaces/TrustDialog";
 import { openProject } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
 import { ui, useUi } from "@/state/ui";
+import { CommandRunDialog } from "./CommandRunDialog";
 
 /** Every dialog the shell can open, driven by the UI store. */
 export function Dialogs() {
+  const settingsOpen = useUi((s) => s.settingsOpen);
   const spaceDialog = useUi((s) => s.spaceDialog);
   const folderDialog = useUi((s) => s.folderDialog);
   const removing = useUi((s) => s.removingSpace);
@@ -31,6 +34,9 @@ export function Dialogs() {
   return (
     <>
       <SettingsDialog />
+      <ProjectsDialog />
+      {/* Settings has its own, so that closing one leaves the other open. */}
+      {!settingsOpen && <CommandRunDialog />}
       <FolderDialog
         open={folderDialog}
         onOpenChange={(open) => ui.set({ folderDialog: open })}

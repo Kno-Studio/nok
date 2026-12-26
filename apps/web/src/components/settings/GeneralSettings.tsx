@@ -83,11 +83,11 @@ export function GeneralSettings() {
       </SettingGroup>
       <SettingGroup title="Help">
         <SettingRow
-          label="Setup"
-          hint="See recent sessions, repo instructions and skills again."
+          label="Welcome"
+          hint="Agents, theme, layout and recent sessions, page by page."
           control={
-            <Button variant="soft" onClick={() => ui.set({ view: "setup", settingsOpen: false })}>
-              Open setup
+            <Button variant="soft" onClick={() => ui.set({ view: "welcome", settingsOpen: false })}>
+              Show again
             </Button>
           }
         />

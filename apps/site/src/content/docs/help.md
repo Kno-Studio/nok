@@ -1,0 +1,33 @@
+---
+title: Fix a problem
+description: Common problems and how to fix them.
+group: Reference
+order: 10
+---
+
+## macOS won't open Nok
+
+Open **System Settings > Privacy & Security** and click **Open Anyway**.
+
+## An agent is missing or signed out
+
+Open **Settings > Agents** and run the command it shows.
+
+## Nok says a folder is too broad
+
+You picked your home folder or one above it. Pick a folder inside it.
+
+## A worktree won't start
+
+Make one commit in the repo first.
+
+## Pull requests don't show
+
+```
+brew install gh
+gh auth login
+```
+
+## Something else
+
+[Open an issue](https://github.com/Kno-Studio/nok/issues). Add the debug info from **Settings > General**.

@@ -137,7 +137,8 @@ describe("createSession", () => {
       model: "opus",
       effort: null,
       agent: "claude",
-      permission: "supervised",
+      permission: "auto",
+      planning: false,
       resume: undefined,
     });
     expect(session.getState().activeThreadId).toBe("t9");
@@ -251,6 +252,19 @@ describe("continueWith", () => {
     ]);
   });
 
+  it("starts new threads on an agent that's here when the chosen one isn't installed", async () => {
+    const status = (installed: boolean) => ({ installed, signedIn: installed });
+    const storage = memoryStorage();
+    const daemon = fakeDaemon({
+      "agents.status": { claude: status(false), codex: status(true) },
+    });
+    const session = createSession({ url: "ws://x", storage, connect: daemon.connect });
+    daemon.open();
+    await flush();
+    expect(session.getState().newThreadAgent).toBe("codex");
+    expect([...storage.map.values()]).not.toContain("codex");
+  });
+
   it("shows the active profile's spaces and starts on its preferred agent", async () => {
     const storage = memoryStorage();
     const daemon = fakeDaemon({
@@ -313,7 +327,7 @@ describe("continueWith", () => {
     expect((await load("t1")).getState().activeThreadId).toBeNull();
   });
 
-  it("starts threads in the chosen mode, but Full access only in a trusted space", async () => {
+  it("starts threads in Auto until told otherwise, and Full access only in a trusted space", async () => {
     const daemon = fakeDaemon({
       "spaces.list": { spaces: [space("a"), space("t", "pr_personal", true)] },
       "thread.start": { threadId: "t1" },
@@ -322,9 +336,9 @@ describe("continueWith", () => {
     const session = createSession({ url: "ws://x", storage, connect: daemon.connect });
     daemon.open();
     await flush();
-    session.setPermission("full_access");
-    expect(storage.map.get("nok.permission")).toBe("full_access");
-    expect(newThreadPermission(session.getState())).toBe("supervised");
+    expect(newThreadPermission(session.getState())).toBe("auto");
+    session.setDefaultPermission("full_access");
+    expect(newThreadPermission(session.getState())).toBe("auto");
     session.selectSpace("t");
     expect(newThreadPermission(session.getState())).toBe("full_access");
     session.startThread("go");
@@ -335,7 +349,43 @@ describe("continueWith", () => {
     });
   });
 
-  it("answers an approval with Always allow, and approves a plan", async () => {
+  it("puts a space's own mode over the default, and the start screen's over both, once", async () => {
+    const daemon = fakeDaemon({
+      "spaces.list": { spaces: [space("a", "pr_personal", true)] },
+      "thread.start": { threadId: "t1" },
+      "thread.changes": { repos: [] },
+    });
+    const storage = memoryStorage();
+    const session = createSession({ url: "ws://x", storage, connect: daemon.connect });
+    const mode = () => newThreadPermission(session.getState());
+    daemon.open();
+    await flush();
+    session.setDefaultPermission("auto");
+    expect(mode()).toBe("auto");
+    session.setSpacePermission("a", "auto_edit");
+    expect(mode()).toBe("auto_edit");
+    session.setPermission("supervised");
+    session.setPlanning(true);
+    expect(mode()).toBe("supervised");
+    session.startThread("go");
+    await flush();
+    expect(daemon.calls.find((c) => c.method === "thread.start")?.params).toMatchObject({
+      permission: "supervised",
+      planning: true,
+    });
+    expect(mode()).toBe("auto_edit");
+    expect(session.getState().nextPlanning).toBe(false);
+
+    const again = fakeDaemon({ "spaces.list": { spaces: [space("a", "pr_personal", true)] } });
+    const reloaded = createSession({ url: "ws://x", storage, connect: again.connect });
+    again.open();
+    await flush();
+    expect(newThreadPermission(reloaded.getState())).toBe("auto_edit");
+    reloaded.setSpacePermission("a", null);
+    expect(newThreadPermission(reloaded.getState())).toBe("auto");
+  });
+
+  it("answers an approval for the session, and approves a plan", async () => {
     const daemon = fakeDaemon({
       "spaces.list": { spaces: [space("a")] },
       "thread.approve": { ok: true },
@@ -350,15 +400,15 @@ describe("continueWith", () => {
     daemon.open();
     await flush();
     session.openThread("t1");
-    session.answerApproval("ap_1", "allow", true);
-    session.approvePlan("auto_edit");
+    session.answerApproval("ap_1", "allow", { remember: "session" });
+    session.approvePlan();
     await flush();
     expect(daemon.calls.filter((c) => c.method.startsWith("thread.ap"))).toEqual([
       {
         method: "thread.approve",
-        params: { threadId: "t1", approvalId: "ap_1", decision: "allow", always: true },
+        params: { threadId: "t1", approvalId: "ap_1", decision: "allow", remember: "session" },
       },
-      { method: "thread.approvePlan", params: { threadId: "t1", mode: "auto_edit" } },
+      { method: "thread.approvePlan", params: { threadId: "t1" } },
     ]);
   });
 });

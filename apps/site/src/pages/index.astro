@@ -1,0 +1,229 @@
+---
+import Button from "../components/Button.astro";
+import Columns from "../components/Columns.astro";
+import Details from "../components/Details.astro";
+import Drawing from "../components/Drawing.astro";
+import Feature from "../components/Feature.astro";
+import Film from "../components/Film.astro";
+import Pair from "../components/Pair.astro";
+import Section from "../components/Section.astro";
+import Page from "../layouts/Page.astro";
+
+const panes = [
+  {
+    title: "Your threads",
+    text: "See which are working and which need you.",
+  },
+  {
+    title: "The conversation",
+    text: "Read the answer. Open the steps if you want them.",
+  },
+  {
+    title: "The work itself",
+    text: "Check the changes and commit them.",
+  },
+];
+
+const modes = [
+  { title: "Supervised", text: "Asks before it edits a file or runs a command." },
+  { title: "Auto-edit", text: "Edits files. Asks before it runs a command." },
+  { title: "Auto", text: "Does both, with the agent's own safety check. New threads start here." },
+  { title: "Full access", text: "Does both without asking. Only in folders you trust." },
+];
+
+const details = [
+  {
+    title: "Your accounts",
+    text: "Agents use your own sign-in. Nok never reads your passwords or tokens.",
+  },
+  {
+    title: "Your threads",
+    text: "They're saved on your Mac, in ~/.nok.",
+  },
+  {
+    title: "Your code",
+    text: "It goes only to the agent's provider.",
+  },
+  {
+    title: "Your editor",
+    text: "Open files in VS Code, Cursor or Zed.",
+  },
+  {
+    title: "Your limits",
+    text: "See how much of your Claude or Codex plan is left.",
+  },
+  {
+    title: "Terminal",
+    text: "Run your own commands in the thread's folder.",
+  },
+  {
+    title: "Browser",
+    text: "The agent can open your app and test it. You see the same page.",
+  },
+  {
+    title: "Background jobs",
+    text: "Servers keep running until you stop them.",
+  },
+  {
+    title: "Rewind and fork",
+    text: "Go back to a message, or start a new thread from it.",
+  },
+  {
+    title: "Commits and pull requests",
+    text: "See your git history and GitHub pull requests.",
+  },
+];
+
+const questions = [
+  {
+    ask: "What do I need?",
+    answer: "A Mac with an M1 chip or later, and Claude Code, Codex, Antigravity or Grok Build.",
+  },
+  {
+    ask: "What does it cost?",
+    answer: "Nok is free. You pay only for your agent, as you do now.",
+  },
+  {
+    ask: "Can I use or change the code?",
+    answer: "Yes. You can use, change, host and share it for free. You can't sell it.",
+  },
+  {
+    ask: "What happens when I change agents?",
+    answer: "The new agent gets the last ten messages, the plan and the list of changed files.",
+  },
+  {
+    ask: "Is Grok Build ready to use?",
+    answer: "Not fully. It's experimental.",
+  },
+  {
+    ask: "Why does macOS warn me when I open it?",
+    answer: "Apple hasn't checked Nok yet. The download page shows how to open it.",
+  },
+  {
+    ask: "Is there a Windows or Linux version?",
+    answer: "Not yet.",
+  },
+];
+---
+
+<Page
+  title="Nok: your coding agents, in one app"
+  description="Nok runs Claude Code, Codex, Antigravity and Grok Build on your Mac, with the accounts you already have."
+>
+  <section class="pt-6">
+    <div data-roll class="marks" aria-hidden="true"></div>
+    <h1 data-roll class="mt-3 -ml-0.5 text-hero font-medium text-balance md:whitespace-nowrap">
+      Your coding agents, <br class="max-md:hidden" />in one app.
+    </h1>
+    <div data-roll class="mt-7 mb-5 flex flex-wrap items-end justify-between gap-6">
+      <p class="max-w-lead text-lead text-pretty">
+        Nok runs Claude Code, Codex, Antigravity and Grok Build on your Mac, with the accounts you
+        already have.
+      </p>
+      <Button href="/download">Download for Mac</Button>
+    </div>
+    <div data-roll class="marks mb-6" aria-hidden="true"></div>
+  </section>
+
+  <div id="features">
+    <Pair>
+      <Feature
+        figure="spaces"
+        frame="Spaces"
+        label="Two linked rings of particles, changing places with each other"
+        title="One task, across every repo it needs"
+        tags={["shop-api", "shop-web"]}
+      >
+        Change your API and your web app in the same task.
+      </Feature>
+      <Feature
+        figure="agents"
+        frame="Agents"
+        label="Particles on fine lines, streaming from one solid shape into the next"
+        title="Change agents without starting again"
+        tags={["Claude Code", "Codex", "Antigravity", "Grok Build"]}
+      >
+        Pick another agent in the same thread. It carries on from there.
+      </Feature>
+    </Pair>
+  </div>
+
+  <section>
+    <div data-roll class="mb-10 border-t border-line md:mb-16"></div>
+    <Film />
+    <dl data-roll class="mt-6 grid gap-6 md:grid-cols-3">
+      {
+        panes.map(({ title, text }) => (
+          <div>
+            <dt class="font-medium">{title}</dt>
+            <dd class="mt-1 max-w-96 text-pretty text-soft">{text}</dd>
+          </div>
+        ))
+      }
+    </dl>
+  </section>
+
+  <Section title="You decide what runs">
+    <p slot="intro">
+      See the exact command or edit before you approve it.
+    </p>
+    <Columns items={modes} />
+  </Section>
+
+  <Pair>
+    <Feature
+      figure="worktrees"
+      frame="Worktrees"
+      label="Streams of particles leaving a main stream and coming back to it"
+      title="Give a task its own copy"
+      tags={["one branch per thread", "off by default"]}
+    >
+      Each thread can have its own branch and folder, so several can run at once.
+    </Feature>
+    <Feature
+      figure="memory"
+      frame="Memory"
+      label="A sheet of particle lines with two peaks, read from back to front"
+      title="Write your rules once"
+      tags={["GLOBAL.md", "MEMORY.md"]}
+    >
+      Every agent reads them when a thread starts.
+    </Feature>
+  </Pair>
+
+  <Section title="Yours, on your Mac">
+    <p slot="intro">No account, no server, no tracking. Your tools open next to the thread.</p>
+    <Details items={details} />
+  </Section>
+
+  <Section id="questions" title="Questions" beside>
+    <div>
+      <div data-roll class="border-t border-line"></div>
+      {
+        questions.map(({ ask, answer }) => (
+          <details data-roll class="group border-b border-line">
+            <summary class="flex items-baseline justify-between gap-4 py-4 text-title font-medium marker:content-none [&::-webkit-details-marker]:hidden">
+              {ask}
+              <span aria-hidden="true" class="font-mono font-normal group-open:rotate-45">
+                +
+              </span>
+            </summary>
+            <p class="max-w-xl pb-6 text-pretty text-soft">{answer}</p>
+          </details>
+        ))
+      }
+    </div>
+  </Section>
+
+  <section>
+    <Drawing name="mark" title="Nok" label="The Nok logo, trailing copies of itself that come apart into particles" wide />
+    <div data-roll class="flex flex-wrap items-end justify-between gap-6 pt-8 pb-16">
+      <h2 class="text-section font-medium text-balance">Bring the agents you have.</h2>
+      <Button href="/download">Download for Mac</Button>
+    </div>
+  </section>
+</Page>
+
+<script>
+  import "../roll/index.ts";
+</script>

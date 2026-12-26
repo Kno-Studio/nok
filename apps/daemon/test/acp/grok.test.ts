@@ -4,13 +4,13 @@ import { join } from "node:path";
 import type { AgentEvent } from "@nok/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { detectAcp } from "../../src/adapters/acp/detect.ts";
-import { editsStayInRepos } from "../../src/adapters/acp/edits.ts";
 import { grok } from "../../src/adapters/acp/profiles/grok.ts";
 import { createAcpAdapter } from "../../src/adapters/acp/run-turn.ts";
 import { createAcpSessions } from "../../src/adapters/acp/session.ts";
 import { mapTool } from "../../src/adapters/acp/tools.ts";
 import { parseFixture, replaySpawn } from "../../src/adapters/replay.ts";
 import type { TurnInput } from "../../src/adapters/types.ts";
+import { editsStayInRepos } from "../../src/permissions/edits.ts";
 import { collect, grokFixture } from "../helpers/fixtures.ts";
 
 const REPOS = [{ name: "shop-api", path: "/dev/shop-api" }];

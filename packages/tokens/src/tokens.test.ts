@@ -4,8 +4,9 @@ import { contrast, oklch, toHex } from "./color.ts";
 import { renderThemeCss, renderTokensCss } from "./css.ts";
 import type { ThemeName } from "./palette.ts";
 import { type } from "./scale.ts";
+import { renderSiteCss, siteColors, siteDarkColors } from "./site.ts";
 import { terminalAnsi, terminalTheme } from "./terminal.ts";
-import { paletteNames, palettes } from "./themes.ts";
+import { defaultPalette, paletteNames, palettes } from "./themes.ts";
 
 const read = (name: string) => readFileSync(new URL(`../css/${name}`, import.meta.url), "utf8");
 const themes: ThemeName[] = ["light", "dark"];
@@ -14,13 +15,25 @@ describe("generated css", () => {
   it("is up to date with the TS source (run pnpm --filter @nok/tokens build:css)", () => {
     expect(read("tokens.css")).toBe(renderTokensCss());
     expect(read("theme.css")).toBe(renderThemeCss());
+    expect(read("site.css")).toBe(renderSiteCss());
+  });
+});
+
+describe("the website's colours", () => {
+  it.each([siteColors, siteDarkColors])("keep text readable on both backgrounds", (colors) => {
+    for (const text of [colors.ink, colors.soft]) {
+      for (const back of [colors.paper, colors.wash]) {
+        expect(contrast(text, back)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });
 
 describe("names", () => {
   it("never reuse a text size for a colour, since both become text-* utilities", () => {
     const sizes = Object.keys(type);
-    for (const color of Object.keys(palettes.nok.light)) expect(sizes).not.toContain(color);
+    for (const color of Object.keys(palettes[defaultPalette].light))
+      expect(sizes).not.toContain(color);
   });
 });
 
@@ -68,6 +81,10 @@ describe.each(looks)("%s, %s", (name, theme) => {
 
   it("keeps ink and on-ink apart for solid buttons", () => {
     expect(contrast(p.ink, p["on-ink"])).toBeGreaterThanOrEqual(7);
+  });
+
+  it("keeps the text on action buttons readable", () => {
+    expect(contrast(p.action, p["on-action"])).toBeGreaterThanOrEqual(4.5);
   });
 });
 

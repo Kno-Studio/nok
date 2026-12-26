@@ -2,8 +2,10 @@ import { activeSpace, desktopBridge } from "@nok/client-runtime";
 import type { TerminalInfo } from "@nok/contracts";
 import { toast } from "@nok/ui/components/sonner";
 import { ancestors } from "@/lib/file-tree";
+import { paneOf } from "@/lib/layout";
 import { createStore, readJson, setRecent, useStore, writeJson } from "@/lib/store";
 import {
+  activeIn,
   addTerminal,
   closeTab,
   DEFAULT_TABS,
@@ -13,16 +15,18 @@ import {
   openBrowser,
   openFile,
   openTab,
+  remember,
   replaceTerminal,
   syncTerminals,
   type Tab,
   type TabSet,
   tabId,
 } from "@/lib/workbench-tabs";
+import { getExpanded, getLayout, showPane, showTool, toggleWork } from "./layout";
 import { pulls } from "./pulls";
 import { getSession, useNok } from "./session";
 import { addTerminalInfo, removeTerminalInfo } from "./terminals";
-import { setPanes, ui } from "./ui";
+import { ui } from "./ui";
 
 /** What the workbench belongs to: a thread, or a space before one starts. */
 export interface Scope {
@@ -61,8 +65,9 @@ const change = (scope: Scope, edit: (set: TabSet) => TabSet) => changeKey(scopeK
 
 function changeKey(key: string, edit: (set: TabSet) => TabSet) {
   const before = workbench.get().tabs[key] ?? DEFAULT_TABS;
-  const after = edit(before);
-  if (after === before) return;
+  const edited = edit(before);
+  if (edited === before) return;
+  const after = remember(before, edited);
   const tabs = setRecent(workbench.get().tabs, key, after);
   writeJson(TABS_KEY, tabs);
   workbench.set({ tabs });
@@ -72,8 +77,19 @@ function reveal(edit: (set: TabSet) => TabSet) {
   const scope = currentScope();
   if (!scope) return;
   change(scope, edit);
-  setPanes({ workbenchOpen: true });
+  const tab = activeTab(scope);
+  if (tab) showTool(tab.kind);
   ui.set({ settingsOpen: false });
+}
+
+/** The tools that share a pane with one. */
+const together = (kind: Tab["kind"]) => paneOf(getLayout(), kind)?.tools ?? [kind];
+
+/** Whether the open thread has no tab for any of these tools. */
+export function nothingOpen(tools: Tab["kind"][]): boolean {
+  const scope = currentScope();
+  const set = (scope && workbench.get().tabs[scopeKey(scope)]) ?? DEFAULT_TABS;
+  return !activeIn(set, tools);
 }
 
 const activeTab = (scope: Scope) => {
@@ -116,7 +132,7 @@ export function closeWorkbenchTab(tab: Tab) {
       .catch(() => {});
   }
   if (tab.kind === "browser") desktopBridge()?.browser.close(scopeKey(scope));
-  change(scope, (set) => closeTab(set, tabId(tab)));
+  change(scope, (set) => closeTab(set, tabId(tab), together));
 }
 
 /** Opens the Browser tab, on a page if one is given. */
@@ -137,11 +153,11 @@ export const keepPage = (key: string, url: string, title: string) =>
   changeKey(key, (set) => movedPage(set, url, title));
 
 export function toggleWorkbench() {
-  const workbenchOpen = !ui.get().workbenchOpen;
+  const opened = toggleWork();
   const scope = currentScope();
   const terminal = scope !== null && activeTab(scope)?.kind === "terminal";
-  setPanes({ workbenchOpen });
-  ui.set({ focusTerminal: workbenchOpen && terminal });
+  const pane = paneOf(getLayout(), "terminal");
+  ui.set({ focusTerminal: terminal && pane !== undefined && opened.includes(pane.id) });
 }
 
 export function showFile(file: FileTarget) {
@@ -168,7 +184,7 @@ const openShell = (scope: Scope) => getSession().request("terminal.open", { ...s
 export async function newTerminal() {
   const scope = currentScope();
   if (!scope) return;
-  setPanes({ workbenchOpen: true });
+  showTool("terminal");
   ui.set({ settingsOpen: false });
   const info = await openShell(scope).catch((e: Error) => {
     toast(e.message);
@@ -183,14 +199,29 @@ export async function newTerminal() {
   ui.set({ focusTerminal: true });
 }
 
-/** Goes to the thread's newest terminal, or starts its first. */
-export async function showTerminal() {
+let starting = false;
+
+/** Hides the terminal if it shows, else goes to the thread's newest one, or starts its first. */
+export async function toggleTerminal() {
   const scope = currentScope();
-  if (!scope) return;
-  const { tabs } = workbench.get().tabs[scopeKey(scope)] ?? DEFAULT_TABS;
-  const active = activeTab(scope);
-  const tab = active?.kind === "terminal" ? active : tabs.findLast((t) => t.kind === "terminal");
-  if (!tab) return newTerminal();
+  if (!scope || starting) return;
+  const set = workbench.get().tabs[scopeKey(scope)] ?? DEFAULT_TABS;
+  const pane = paneOf(getLayout(), "terminal");
+  const shown = pane && activeIn(set, pane.tools);
+  const expanded = getExpanded();
+  const covered = expanded !== null && expanded !== pane?.id;
+  if (pane?.open && !covered && shown?.kind === "terminal" && !ui.get().settingsOpen) {
+    showPane(pane.id, false);
+    return;
+  }
+  const tab = shown?.kind === "terminal" ? shown : set.tabs.findLast((t) => t.kind === "terminal");
+  if (!tab) {
+    starting = true;
+    await newTerminal().finally(() => {
+      starting = false;
+    });
+    return;
+  }
   showTab(tab);
   ui.set({ focusTerminal: true });
 }
@@ -218,6 +249,7 @@ export function syncTabs(scope: Scope, all: TerminalInfo[]) {
     syncTerminals(
       set,
       mine.map((t) => ({ terminalId: t.terminalId, job: t.job !== null })),
+      together,
     ),
   );
 }

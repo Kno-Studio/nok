@@ -1,0 +1,22 @@
+---
+title: Get started
+description: Install Nok and run your first task.
+group: Start
+order: 1
+---
+
+You need a Mac with an M1 chip or later, and one [agent](/docs/agents).
+
+## Install
+
+1. [Download Nok](/download) and drag it to Applications.
+2. Open it. macOS shows a warning. Click **Done**.
+3. Open **System Settings > Privacy & Security** and click **Open Anyway**.
+
+## Run a task
+
+1. Press `⌘O` and pick a folder.
+2. Choose an agent.
+3. Type what you want and press Enter.
+4. If the agent asks for permission, approve or decline.
+5. Check the changes and commit them.

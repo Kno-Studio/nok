@@ -83,7 +83,7 @@ describe("local mode", () => {
     const id = threads.start("fix a", "sp_1");
     await vi.waitFor(() => expect(last("approval_requested")).toBeDefined());
     writeFileSync(join(repo, "late.ts"), "mine too\n");
-    threads.approve(id, last("approval_requested").approval.id, "allow");
+    threads.approve(id, last("approval_requested").approval.id, { decision: "allow" });
     await settled();
 
     const files = last("thread_changes").repos[0]?.files ?? [];
