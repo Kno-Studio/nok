@@ -9,5 +9,7 @@ export default defineConfig({
   site: process.env.SITE_URL ?? (onVercel ? `https://${onVercel}` : "http://localhost:4321"),
   devToolbar: { enabled: false },
   integrations: [sitemap()],
+  markdown: { syntaxHighlight: false },
+  redirects: { "/docs": "/docs/start" },
   vite: { plugins: [tailwindcss()] },
 });

@@ -98,3 +98,94 @@
     font-size: 0.86em;
   }
 }
+
+/* Long pages: the docs and the roadmap. */
+@utility prose-page {
+  overflow-wrap: break-word;
+
+  & > * + * {
+    margin-top: 16px;
+  }
+
+  & > h2 {
+    margin-top: 56px;
+    border-top: 1px solid var(--color-line);
+    padding-top: 16px;
+    font-size: var(--text-title);
+    font-weight: 500;
+    line-height: var(--text-title--line-height);
+    letter-spacing: var(--text-title--letter-spacing);
+  }
+
+  & ul,
+  & ol {
+    display: grid;
+    gap: 10px;
+    padding-left: 24px;
+  }
+
+  & ul {
+    list-style: "+  ";
+  }
+
+  & ol {
+    list-style: decimal;
+  }
+
+  & li::marker {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+  }
+
+  & strong {
+    font-weight: 600;
+  }
+
+  & a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  & code {
+    background-color: var(--color-wash);
+    padding: 1px 5px;
+    font-family: var(--font-mono);
+    font-size: 0.82em;
+  }
+
+  & pre {
+    overflow-x: auto;
+    border: 1px solid var(--color-line);
+    padding: 14px 16px;
+  }
+
+  & pre code {
+    background-color: transparent;
+    padding: 0;
+  }
+
+  & table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  & th {
+    border-bottom: 1px solid var(--color-ink);
+    padding: 0 20px 8px 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    font-weight: 400;
+  }
+
+  & td {
+    border-bottom: 1px solid var(--color-line);
+    padding: 12px 20px 12px 0;
+    vertical-align: top;
+  }
+
+  & td:first-child {
+    min-width: 8em;
+  }
+}
