@@ -12,7 +12,10 @@ const quiet = `${tag} bg-wash hover:bg-ink hover:text-paper`;
 
 <header data-roll class="flex justify-between font-mono text-label">
   <nav aria-label="Main" class="flex gap-0.5">
-    <a href="/" class={quiet} aria-label="Nok home"><Mark class="size-3" /></a>
+    <a href="/" data-logo class={`${quiet} group relative overflow-hidden`} aria-label="Nok home">
+      <Mark class="size-4 group-data-turning:invisible" />
+      <canvas class="absolute inset-0 size-full not-group-data-turning:invisible" aria-hidden="true"></canvas>
+    </a>
     {
       Astro.url.pathname === "/" && (
         <button
@@ -44,7 +47,11 @@ const quiet = `${tag} bg-wash hover:bg-ink hover:text-paper`;
 
 <script>
   import "../pull/index.ts";
-  import { startTheme } from "../theme.ts";
+  import { playIntro } from "../figures/intro.ts";
+  import { startLogo } from "../figures/logo.ts";
+  import { siteColor, startTheme } from "../theme.ts";
 
+  startLogo();
+  playIntro(siteColor("ink"), siteColor("paper"));
   startTheme();
 </script>
