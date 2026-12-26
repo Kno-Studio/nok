@@ -31,7 +31,7 @@ export function strips(block: HTMLElement): HTMLElement[] {
     const copy = block.cloneNode(true) as HTMLElement;
     copy.removeAttribute("data-roll");
     copy.removeAttribute("data-rolled");
-    copy.style.cssText = `margin:0;width:${box.width}px;height:${box.height}px;max-width:none;transform:translateY(${-top}px)`;
+    copy.style.cssText += `;margin:0;width:${box.width}px;height:${box.height}px;max-width:none;transform:translateY(${-top}px)`;
     copy.querySelectorAll<Source>("canvas, video").forEach((canvas, n) => {
       const source = drawings[n];
       if (!source) return;

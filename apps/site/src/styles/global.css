@@ -90,7 +90,7 @@
   }
 
   & li::before {
-    content: "+";
+    content: "–";
     display: inline-block;
     width: 20px;
     font-family: var(--font-mono);

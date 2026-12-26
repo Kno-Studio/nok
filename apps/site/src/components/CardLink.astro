@@ -1,0 +1,23 @@
+---
+interface Props {
+  href: string;
+}
+---
+
+{/* Covers the closest `relative group` parent, so all of it can be clicked. */}
+<a
+  href={Astro.props.href}
+  class="flex items-baseline justify-between gap-3 underline-offset-4 group-hover:underline after:absolute after:inset-0"
+>
+  <slot />
+  <svg
+    viewBox="0 0 12 12"
+    class="size-3 shrink-0 text-soft transition-transform group-hover:translate-x-1 group-hover:text-ink motion-reduce:transition-none"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.5"
+    aria-hidden="true"
+  >
+    <path d="M0 6h11M6.500 1.500 11 6l-4.500 4.500" />
+  </svg>
+</a>
