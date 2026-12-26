@@ -24,11 +24,6 @@ const url = new URL(Astro.url.pathname, Astro.site);
       document.documentElement.dataset.theme =
         localStorage.getItem("nok-theme") ??
         (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-      // Once per visit, not on every page.
-      if (!sessionStorage.getItem("nok-intro") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        sessionStorage.setItem("nok-intro", "seen");
-        document.documentElement.dataset.intro = "";
-      }
     </script>
     <link rel="canonical" href={url} />
     <link rel="icon" sizes="32x32" href="/favicon.ico" />
@@ -52,7 +47,6 @@ const url = new URL(Astro.url.pathname, Astro.site);
       class="absolute left-3 z-10 -translate-y-20 bg-ink px-3 py-2 text-paper focus:translate-y-0"
       >Skip to content</a
     >
-    <canvas data-intro-logo class="intro" aria-hidden="true"></canvas>
     <Header />
     <main id="main"><slot /></main>
     <Footer />

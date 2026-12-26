@@ -156,7 +156,7 @@ export function startLetters() {
     }
   };
   document.fonts.ready.then(() => {
-    setTimeout(all, "intro" in page() ? 2600 : 1400);
+    setTimeout(all, 1400);
     setInterval(all, EVERY);
   });
   addEventListener("resize", stopAll);

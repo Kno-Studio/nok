@@ -50,15 +50,13 @@ const quiet = `${tag} bg-wash hover:bg-ink hover:text-paper`;
 
 <script>
   import "../pull/index.ts";
-  import { playIntro } from "../figures/intro.ts";
   import { startInfinity } from "../figures/infinity.ts";
   import { startLetters } from "../figures/letters.ts";
   import { startLogo } from "../figures/logo.ts";
-  import { siteColor, startTheme } from "../theme.ts";
+  import { startTheme } from "../theme.ts";
 
   startLogo();
   startInfinity();
   startLetters();
-  playIntro(siteColor("ink"), siteColor("paper"));
   startTheme();
 </script>
