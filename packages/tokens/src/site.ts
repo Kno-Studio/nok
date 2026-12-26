@@ -5,19 +5,19 @@ export const siteColors = {
   paper: oklch(0.948, 0.0095, 87),
   wash: oklch(0.902, 0.0126, 86),
   line: oklch(0.72, 0.014, 90),
-  soft: oklch(0.44, 0.01, 85),
-  ink: oklch(0.255, 0, 0),
-  "ink-hover": oklch(0.38, 0.006, 85),
+  soft: oklch(0.485, 0.01, 85),
+  ink: oklch(0.335, 0.004, 85),
+  "ink-hover": oklch(0.45, 0.006, 85),
 } satisfies Record<string, Oklch>;
 
-/** The same in dark mode: light ink on dark paper. */
+/** The same in dark mode: light ink on dark paper, in plain greys. */
 export const siteDarkColors: Record<keyof typeof siteColors, Oklch> = {
-  paper: oklch(0.195, 0.005, 85),
-  wash: oklch(0.262, 0.007, 85),
-  line: oklch(0.43, 0.009, 85),
-  soft: oklch(0.73, 0.01, 87),
-  ink: oklch(0.93, 0.0085, 87),
-  "ink-hover": oklch(0.82, 0.009, 87),
+  paper: oklch(0.178, 0, 0),
+  wash: oklch(0.25, 0, 0),
+  line: oklch(0.41, 0, 0),
+  soft: oklch(0.67, 0, 0),
+  ink: oklch(0.86, 0, 0),
+  "ink-hover": oklch(0.75, 0, 0),
 };
 
 const type: Record<string, [size: string, line: string, tracking: string]> = {
