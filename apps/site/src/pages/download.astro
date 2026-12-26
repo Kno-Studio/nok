@@ -1,6 +1,6 @@
 ---
 import Button from "../components/Button.astro";
-import { dmgUrl, RELEASES } from "../config.ts";
+import { dmgUrl } from "../config.ts";
 import Page from "../layouts/Page.astro";
 import { releases } from "../releases.ts";
 
@@ -8,15 +8,15 @@ const [{ data }] = await releases();
 const steps = [
   {
     title: "Install it",
-    text: `Open Nok-${data.version}-arm64.dmg and drag Nok to Applications. If you have an older version, quit it first and replace it.`,
+    text: "Open the .dmg and drag Nok to Applications.",
   },
   {
     title: "Open it once",
-    text: "macOS says it can't check the app, because Nok isn't notarised by Apple yet. Click Done.",
+    text: "macOS shows a warning. Click Done.",
   },
   {
     title: "Allow it",
-    text: "Go to System Settings > Privacy & Security, scroll down and click Open Anyway.",
+    text: "Open System Settings > Privacy & Security and click Open Anyway.",
   },
 ];
 ---
@@ -30,7 +30,7 @@ const steps = [
     <h1 class="mt-3 -ml-0.5 text-hero font-medium">Download Nok</h1>
     <div class="mt-7 mb-5 flex flex-wrap items-end justify-between gap-6">
       <p class="max-w-lead text-lead text-pretty">
-        For Macs with Apple silicon, M1 or later. Version {data.version}, {data.megabytes} MB.
+        For Macs with an M1 chip or later. Version {data.version}, {data.megabytes} MB.
       </p>
       <Button href={dmgUrl(data.version)}>Download the .dmg</Button>
     </div>
@@ -57,17 +57,13 @@ const steps = [
     <div class="border-t border-line pt-4">
       <h2 class="text-title font-medium">You also need an agent</h2>
       <p class="mt-3 max-w-lg text-pretty text-soft">
-        Nok runs Claude Code, Codex, Antigravity or Grok Build, so have at least one installed and
-        signed in. If something is missing, Nok's welcome screen shows the command for it.
+        Install Claude Code, Codex, Antigravity or Grok Build. <a class="underline underline-offset-3" href="/docs/agents">See how</a>.
       </p>
     </div>
     <div class="border-t border-line pt-4">
       <h2 class="text-title font-medium">Updating</h2>
       <p class="mt-3 max-w-lg text-pretty text-soft">
-        Nok doesn't update itself yet. Download the new version and replace the app; your threads and
-        settings stay. See{" "}
-        <a class="underline underline-offset-3" href="/changelog">what changed</a>{" "}
-        or <a class="underline underline-offset-3" href={RELEASES}>every release</a>.
+        Quit Nok, download the new version and replace the app. Your data stays. <a class="underline underline-offset-3" href="/changelog">See what's new</a>.
       </p>
     </div>
   </section>

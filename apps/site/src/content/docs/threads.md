@@ -1,34 +1,33 @@
 ---
 title: Threads
-description: Go back, fork, keep tasks apart with worktrees, and leave servers running.
+description: Go back, fork, plan and use worktrees.
 group: Use Nok
 order: 4
 ---
 
-A thread is one task. It runs on one agent at a time, and you can have as many threads as you like.
+A thread is one task.
 
-## Go back or try another way
+## Go back
 
-Each of your messages has these actions under it:
+These are under each message you sent:
 
-- **Edit** changes the message and runs it again.
-- **Rewind to here** puts the message back in the box and removes everything after it.
-- **Fork from here** starts a new thread from that point and leaves this one alone.
+- **Edit:** change the message and run it again.
+- **Rewind to here:** go back to before this message. Everything after it is removed.
+- **Fork from here:** start a new thread from this point.
 
-None of these undo changes to your files. Use the Changes pane or git for that.
+Your files don't change back. Undo those in the Changes pane or with git.
 
-## Worktrees
+## Plan
 
-By default an agent edits your checkout, on the branch you're on. Turn on **Worktree** before the first message, and the thread gets its own folder and a new `nok/` branch in each repo. Two threads can then work on one repo without getting in each other's way.
+Turn on **Plan** to see the agent's plan before it changes anything.
 
-- A worktree starts from your last commit, so changes you haven't committed aren't in it.
-- Deleting a thread leaves its worktree on disk, in `~/.nok/worktrees`. Remove it with `git worktree remove` when you're done.
+## Worktree
 
-## Plan first
+Turn on **Worktree** to give the thread its own copy of the code, on a new branch. Several threads can then work on one repo.
 
-Turn on **Plan** and the agent only reads and proposes. When you approve the plan, it starts work in the thread's normal [permission mode](/docs/permissions).
+- The copy starts from your last commit.
+- Deleting the thread doesn't delete the copy. It stays in `~/.nok/worktrees`.
 
-## Sub-agents and background jobs
+## Servers
 
-- When Claude Code or Codex starts a sub-agent, it opens as a thread of its own under the first one.
-- Servers and watchers an agent starts keep running between messages. Each has a row above the message box with **Stop**, and its output is in a terminal tab. Quitting Nok stops them.
+Servers an agent starts keep running until you click **Stop** or quit Nok.

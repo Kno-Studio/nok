@@ -13,102 +13,96 @@ import Page from "../layouts/Page.astro";
 const panes = [
   {
     title: "Your threads",
-    text: "Projects sit on the left with their threads. The ones waiting for you are marked, and so are the ones still working.",
+    text: "See which are working and which need you.",
   },
   {
     title: "The conversation",
-    text: "Read the answer first. The steps the agent took and the files it changed fold up underneath.",
+    text: "Read the answer. Open the steps if you want them.",
   },
   {
     title: "The work itself",
-    text: "Read the changes, open a file, or commit, without leaving the thread you're in.",
+    text: "Check the changes and commit them.",
   },
 ];
 
 const tools = [
   {
     title: "Terminal",
-    text: "A real shell in the thread's own folder, next to the one the agent uses.",
+    text: "Run your own commands in the thread's folder.",
   },
   {
     title: "Browser",
-    text: "The agent can open the app it's building, click through it and take screenshots. You see the same page.",
+    text: "The agent can open your app and test it. You see the same page.",
   },
   {
     title: "Background jobs",
-    text: "Dev servers keep running between messages, each with its own Stop button.",
+    text: "Servers keep running until you stop them.",
   },
   {
     title: "Rewind and fork",
-    text: "Go back to an earlier message, or start a new thread from it.",
+    text: "Go back to a message, or start a new thread from it.",
   },
   {
     title: "Commits and pull requests",
-    text: "Your history drawn as a graph, and your pull requests in a list, using the GitHub CLI.",
+    text: "See your git history and GitHub pull requests.",
   },
   {
     title: "Usage limits",
-    text: "See where you stand on your Claude and Codex plans before a limit stops you.",
+    text: "See how much of your Claude or Codex plan is left.",
   },
   {
     title: "Your editor",
-    text: "Open any file at the right line in VS Code, Cursor or Zed.",
+    text: "Open files in VS Code, Cursor or Zed.",
   },
   {
     title: "Keyboard",
-    text: "Press ⌘K to switch thread, change agent or run any command.",
+    text: "Press ⌘K to find any action.",
   },
 ];
 
 const local = [
   {
     title: "Your accounts",
-    text: "Nok starts the official command-line apps, and they use the sign-in you already have. It never reads your passwords or tokens.",
+    text: "Agents use your own sign-in. Nok never reads your passwords or tokens.",
   },
   {
     title: "Your threads",
-    text: "Threads, settings and memory are files in ~/.nok. They stay when you update or remove the app.",
+    text: "They're saved on your Mac, in ~/.nok.",
   },
   {
     title: "Your code",
-    text: "Code goes from your Mac to the agent's provider, just as it does when you run that agent in a terminal. Nok has no server in between.",
+    text: "It goes only to the agent's provider.",
   },
 ];
 
 const questions = [
   {
     ask: "What do I need?",
-    answer:
-      "A Mac with Apple silicon (M1 or later), and at least one of Claude Code, Codex, Antigravity or Grok Build, installed and signed in. If one is missing, Nok shows you the command to install it.",
+    answer: "A Mac with an M1 chip or later, and Claude Code, Codex, Antigravity or Grok Build.",
   },
   {
     ask: "What does it cost?",
-    answer:
-      "The app is free, and there's no Nok account to make. You keep paying your agent's provider the way you do now.",
+    answer: "Nok is free. You pay only for your agent, as you do now.",
   },
   {
     ask: "Can I use or change the code?",
-    answer:
-      "Yes. Use it at work, run it on your own servers, change it and share your version for free. You can't sell it, or charge for a product built mostly on it.",
+    answer: "Yes. You can use, change, host and share it for free. You can't sell it.",
   },
   {
     ask: "What happens when I change agents?",
-    answer:
-      "Nok gives the new agent the last ten messages, the current plan and the list of files changed. Very long messages are shortened. The files themselves stay where they are.",
+    answer: "The new agent gets the last ten messages, the plan and the list of changed files.",
   },
   {
     ask: "Is Grok Build ready to use?",
-    answer:
-      "It's experimental and not fully tested, so expect rough edges. In Auto it still asks before most commands.",
+    answer: "Not fully. It's experimental.",
   },
   {
     ask: "Why does macOS warn me when I open it?",
-    answer:
-      "Nok isn't notarised by Apple yet. You allow it once in System Settings, and the download page shows how.",
+    answer: "Apple hasn't checked Nok yet. The download page shows how to open it.",
   },
   {
     ask: "Is there a Windows or Linux version?",
-    answer: "Not yet. Nok is a Mac app for now.",
+    answer: "Not yet.",
   },
 ];
 ---
@@ -141,8 +135,7 @@ const questions = [
         title="One task, across every repo it needs"
         tags={["shop-api", "shop-web"]}
       >
-        Put the repos that belong together in a space. The agent works in all of them, so a rename in
-        the API reaches the web app in the same task.
+        Change your API and your web app in the same task.
       </Feature>
       <Feature
         figure="agents"
@@ -151,8 +144,7 @@ const questions = [
         title="Change agents without starting again"
         tags={["Claude Code", "Codex", "Antigravity", "Grok Build"]}
       >
-        Hit a limit, or want a second opinion? Pick another agent in the same thread. Nok passes on
-        your recent messages, the plan and the files changed.
+        Pick another agent in the same thread. It carries on from there.
       </Feature>
     </Pair>
   </div>
@@ -183,8 +175,7 @@ const questions = [
 
   <Section title="You decide what runs">
     <p slot="intro">
-      When an agent needs your OK, you see the exact command or edit. Approve it, or type what to do
-      instead.
+      See the exact command or edit before you approve it.
     </p>
     <Permissions />
   </Section>
@@ -197,8 +188,7 @@ const questions = [
       title="Give a task its own copy"
       tags={["one branch per thread", "off by default"]}
     >
-      Turn on Worktree and the thread gets its own branch and folder in each repo. Several can run at
-      once, and your checkout stays as you left it.
+      Each thread can have its own branch and folder, so several can run at once.
     </Feature>
     <Feature
       figure="memory"
@@ -207,13 +197,12 @@ const questions = [
       title="Write your rules once"
       tags={["GLOBAL.md", "MEMORY.md"]}
     >
-      Keep one Markdown file for everything you do and one for each profile, such as Work or Personal.
-      New threads start with both, whichever agent runs them.
+      Every agent reads them when a thread starts.
     </Feature>
   </Pair>
 
   <Section title="Everything else is close by">
-    <p slot="intro">The tools you'd switch windows for open next to the thread instead.</p>
+    <p slot="intro">Your tools open next to the thread.</p>
     <dl class="grid border-t border-line sm:grid-cols-2 sm:gap-x-7 lg:grid-cols-4">
       {
         tools.map(({ title, text }) => (
@@ -227,7 +216,7 @@ const questions = [
   </Section>
 
   <Section title="It runs on your Mac">
-    <p slot="intro">No Nok account, no Nok server, and no usage tracking.</p>
+    <p slot="intro">No account, no server, no tracking.</p>
     <dl class="grid gap-7 md:grid-cols-3">
       {
         local.map(({ title, text }) => (

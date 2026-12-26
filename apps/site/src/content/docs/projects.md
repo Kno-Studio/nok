@@ -1,28 +1,26 @@
 ---
-title: Projects and spaces
-description: Open one folder, or put the repos that belong together in a space.
+title: Projects
+description: Work in one folder or several.
 group: Use Nok
 order: 3
 ---
 
-A **project** is one folder. A **space** is several folders that one task can change together, such as an API and the web app that uses it.
+- **Project:** one folder.
+- **Space:** several folders that one task can change.
+- **Profile:** a group of projects and spaces, such as Work or Personal.
 
 ## Open a project
 
-Press `⌘O`, or drop a folder on the sidebar. If the folder is inside a git repo, Nok opens the whole repo.
-
-A folder without git works too, but you can't see changes, commit or use worktrees until it has git. The Changes pane has a **Set up git** button for that.
-
-Nok won't open your home folder or anything above it. That's too much to hand to an agent.
+Press `⌘O` and pick a folder.
 
 ## Make a space
 
-1. Open the projects list and choose **Add > Combine several folders**.
-2. Add the folders. The agent works in the first one, and can read and edit the others.
-3. Give it a name and choose **Create space**.
+1. Open the projects list.
+2. Choose **Add > Combine several folders**.
+3. Add the folders and give the space a name.
 
-## Profiles
+The agent starts in the first folder and can change them all.
 
-A profile keeps one part of your life apart from another, such as Work and Personal. Each has its own projects, spaces, [memory](/docs/memory), git name and email, and preferred agent.
+## Use profiles
 
-Swipe the sidebar with two fingers to change profile, or press `⌘⌥1` to `⌘⌥9`. Make and edit them in **Settings > Profiles**.
+Each profile has its own [memory](/docs/memory), git name and preferred agent. Add one in **Settings > Profiles**. Swipe the sidebar to switch.

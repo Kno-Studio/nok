@@ -2,7 +2,7 @@
 
 Nok is a local-first desktop coding agent that runs on the user's own Claude Code, Codex, Antigravity and Grok Build subscriptions, with multi-repo spaces, profiles and layered memory. It has no model loop of its own: it drives the official agent CLIs and feeds them context through MCP.
 
-`ROADMAP.md` has what's built and what's planned. Don't start anything under Next or Later unless asked. `apps/site/src/content/docs` has the public docs; `how-it-works.md` there covers the design. Where a doc and the code disagree, trust the code and fix the doc: a change people can see usually needs its docs page changed too.
+`ROADMAP.md` has what's planned. Don't start anything under Next or Later unless asked. `apps/site/src/content/docs` has the public docs; `how-it-works.md` there covers the design. Where a doc and the code disagree, trust the code and fix the doc: a change people can see usually needs its docs page changed too.
 
 Private notes are in `.private/`, which git ignores and only the owner has. Never quote them in anything public.
 
@@ -30,6 +30,7 @@ Never run two daemons on the same data folder: they don't see each other's threa
 - Tests never call real agents: a fake adapter replays recorded event streams.
 - Before a large change, propose a plan and wait for approval.
 - After changes: run typecheck, lint and tests, then summarise what changed.
+- Public text (readme, docs, roadmap, website) is short and plain: one idea per sentence, no filler.
 
 ## Git
 Full conventions in `CONTRIBUTING.md`.

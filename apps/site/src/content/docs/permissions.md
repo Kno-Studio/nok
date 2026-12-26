@@ -1,38 +1,31 @@
 ---
 title: Permissions
-description: Choose how much an agent may do without asking you.
+description: Choose what an agent can do without asking.
 group: Use Nok
 order: 5
 ---
 
-Each thread has a mode. Change it under the message box, or press `⌘⇧A`.
+Pick a mode under the message box, or press `⌘⇧A`.
 
-| Mode | Editing files | Running commands |
+| Mode | Edit files | Run commands |
 | --- | --- | --- |
 | Supervised | Asks | Asks |
-| Auto-edit | Goes ahead | Asks |
-| Auto | Goes ahead | Goes ahead, with the agent's own safety check |
-| Full access | Goes ahead | Goes ahead |
+| Auto-edit | Yes | Asks |
+| Auto | Yes | Yes, with a safety check |
+| Full access | Yes | Yes |
 
-New threads start in Auto. To change that, go to **Settings > Permissions**.
+New threads use Auto. Change that in **Settings > Permissions**.
 
 ## When an agent asks
 
-A card shows the exact command or edit. Besides approving or declining, its menu lets you:
+You see the exact command or edit. You can:
 
-- **Allow it for the session.** Similar requests go through until you quit Nok.
-- **Always allow it in this repo.** The rule is saved in the repo's `.nok/settings.json`. If you commit that file, the rule reaches others who clone the repo, but counts only once they trust it.
+- Approve it: `⌘↵`
+- Decline it: `⌘⌫`
+- Allow it until you quit Nok
+- Always allow it in this repo
+- Type what to do instead
 
-You can also just type a reply. That declines the request and tells the agent what to do instead.
+## Full access
 
-## Full access and trust
-
-Full access works only when you trust every folder in the project or space. Nok asks the first time.
-
-Trust only code you know. Text hidden in a project can tell an agent to do something harmful, and in Full access nothing stops to ask you. You can take trust back in **Settings > Permissions**.
-
-## Terminals and websites
-
-- Reading one of your terminals asks once for each thread. Typing in one asks every time, and shows the text.
-- In the browser pane, pages on your own computer are free to use. Any other site asks once for each thread.
-- Full access skips these questions. Plan refuses typing and clicking.
+Full access works only in folders you trust. Trust only code you know: hidden text in a project can make an agent do harm.

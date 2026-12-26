@@ -1,42 +1,32 @@
 ---
-title: Your data and privacy
-description: What Nok stores, where your code goes, and how to back up or move your data.
+title: Privacy and data
+description: Where your code and data go, and how to back up.
 group: Reference
 order: 9
 ---
 
-## Where your code goes
+- Your code goes only to the agent's provider.
+- Nok has no server, no account and no tracking.
+- Nok never reads your passwords or tokens.
+- Your data is in `~/.nok`. Deleting the app doesn't delete it.
 
-From your Mac to the agent's provider, the same as when you run that agent in a terminal. Nok has no server in between, no account and no analytics.
+## Back up
 
-## Sign-ins
-
-Each agent keeps its own. Nok never reads, stores or logs your passwords or tokens.
-
-## What Nok stores
-
-| Place | What's in it |
-| --- | --- |
-| `~/.nok` | Threads, settings, profiles, memory, attached images and logs |
-| `~/.nok/worktrees` | The folders of threads that use a worktree |
-| `.nok` in a repo | That repo's always-allow rules |
-
-Deleting the app leaves `~/.nok` in place, so a new version picks up where you left off.
-
-## Back up, or move to another Mac
-
-For now this needs a copy of [Nok's code](https://github.com/Kno-Studio/nok), Node 22 and pnpm. In that folder, run `pnpm install`, then:
+You need [Nok's code](https://github.com/Kno-Studio/nok), Node and pnpm. In that folder, run:
 
 ```
+pnpm install
 pnpm nok export nok-backup.tar.gz
 ```
 
-On the other Mac:
+The backup has your full conversations. Keep it private.
+
+## Restore
+
+Quit Nok, then run:
 
 ```
 pnpm nok import nok-backup.tar.gz
 ```
 
-Quit Nok before you import. Importing replaces the data that's there, and keeps a backup of it first. Folders you trusted aren't carried over, so Nok asks again.
-
-The file holds your whole conversations, so keep it somewhere private.
+This replaces your current data. Nok saves a copy of it first.

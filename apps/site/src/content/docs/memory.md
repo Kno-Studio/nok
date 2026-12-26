@@ -1,33 +1,27 @@
 ---
 title: Memory
-description: Write your rules in a Markdown file once, and every agent reads them.
+description: Write rules that every agent follows.
 group: Use Nok
 order: 6
 ---
 
-Memory is plain Markdown that Nok gives to the agent when a thread starts. Use it for short rules that always apply, such as "use pnpm" or "write commit messages in the imperative".
+Memory is a text file of rules. Agents read it when a thread starts.
 
-## The files
-
-| File | Used for |
+| File | Applies to |
 | --- | --- |
-| `~/.nok/memory/GLOBAL.md` | Everything you do |
+| `~/.nok/memory/GLOBAL.md` | Everything |
 | `~/.nok/profiles/<id>/MEMORY.md` | One profile |
 
-The exact path for a profile is in **Settings > Profiles**. Nok gives the agent the global file first, then the profile's.
+Find a profile's file path in **Settings > Profiles**. If the file doesn't exist, create it.
 
-## Edit them
-
-Open the file in any editor. If it isn't there yet, create it. For example:
+## Example
 
 ```
 - Use pnpm, never npm.
-- Run the tests before you say you're done.
-- Don't add a dependency without asking.
+- Run the tests before you finish.
+- Ask before you add a dependency.
 ```
 
-Nok uses the first 8 KB of each file, so keep them short.
+Nok reads the first 8 KB of each file.
 
-## Rules for one repo
-
-Put those in the repo, in the file your agent already reads: `CLAUDE.md` for Claude Code, or `AGENTS.md` for Codex. Nok leaves these files alone.
+For rules about one repo, use `CLAUDE.md` or `AGENTS.md` in that repo.
