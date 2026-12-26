@@ -1,10 +1,11 @@
 ---
 import Button from "../components/Button.astro";
+import Columns from "../components/Columns.astro";
+import Details from "../components/Details.astro";
 import Drawing from "../components/Drawing.astro";
 import Feature from "../components/Feature.astro";
 import Film from "../components/Film.astro";
 import Pair from "../components/Pair.astro";
-import Permissions from "../components/Permissions.astro";
 import Section from "../components/Section.astro";
 import Page from "../layouts/Page.astro";
 
@@ -21,6 +22,13 @@ const panes = [
     title: "The work itself",
     text: "Check the changes and commit them.",
   },
+];
+
+const modes = [
+  { title: "Supervised", text: "Asks before it edits a file or runs a command." },
+  { title: "Auto-edit", text: "Edits files. Asks before it runs a command." },
+  { title: "Auto", text: "Does both, with the agent's own safety check. New threads start here." },
+  { title: "Full access", text: "Does both without asking. Only in folders you trust." },
 ];
 
 const details = [
@@ -159,7 +167,7 @@ const questions = [
     <p slot="intro">
       See the exact command or edit before you approve it.
     </p>
-    <Permissions />
+    <Columns items={modes} />
   </Section>
 
   <Pair>
@@ -185,19 +193,7 @@ const questions = [
 
   <Section title="Yours, on your Mac">
     <p slot="intro">No account, no server, no tracking. Your tools open next to the thread.</p>
-    <dl
-      data-roll
-      class="grid border-t border-line md:grid-flow-col md:grid-cols-2 md:grid-rows-5 md:gap-x-7"
-    >
-      {
-        details.map(({ title, text }) => (
-          <div class="grid grid-cols-[2fr_3fr] gap-x-5 border-b border-line py-4 md:gap-x-7 xl:grid-cols-2">
-            <dt class="font-medium">{title}</dt>
-            <dd class="text-pretty text-soft">{text}</dd>
-          </div>
-        ))
-      }
-    </dl>
+    <Details items={details} />
   </Section>
 
   <Section id="questions" title="Questions" beside>
