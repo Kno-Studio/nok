@@ -11,4 +11,14 @@ const changelog = defineCollection({
   schema: z.object({ version: z.string(), date: z.coerce.date(), megabytes: z.number() }),
 });
 
-export const collections = { changelog };
+const docs = defineCollection({
+  loader: glob({ pattern: "*.md", base: "./src/content/docs" }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    group: z.enum(["Start", "Use Nok", "Reference"]),
+    order: z.number(),
+  }),
+});
+
+export const collections = { changelog, docs };

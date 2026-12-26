@@ -1,0 +1,21 @@
+---
+import { Content } from "../../../../ROADMAP.md";
+import Page from "../layouts/Page.astro";
+---
+
+<Page title="Nok roadmap" description="What's in Nok today, what's being worked on, and what comes after.">
+  <div class="pt-6">
+    <div class="marks" aria-hidden="true"></div>
+    <article class="roadmap prose-page mt-3 max-w-3xl pb-20"><Content /></article>
+  </div>
+</Page>
+
+<style>
+  .roadmap :global(h1) {
+    margin: 0 0 40px -2px;
+    font-size: var(--text-hero);
+    font-weight: 500;
+    line-height: var(--text-hero--line-height);
+    letter-spacing: var(--text-hero--letter-spacing);
+  }
+</style>

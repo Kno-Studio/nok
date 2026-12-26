@@ -1,0 +1,35 @@
+---
+import type { Doc } from "../docs.ts";
+
+interface Props {
+  pages: Doc[];
+  current: string;
+}
+const { pages, current } = Astro.props;
+const groups = [...new Set(pages.map(({ data }) => data.group))];
+---
+
+<ul class="grid gap-6">
+  {
+    groups.map((group) => (
+      <li>
+        <p class="mb-2 font-mono text-label text-soft">{group}</p>
+        <ul class="grid gap-0.5">
+          {pages
+            .filter(({ data }) => data.group === group)
+            .map(({ id, data }) => (
+              <li>
+                <a
+                  href={`/docs/${id}`}
+                  aria-current={id === current ? "page" : undefined}
+                  class="-ml-2 inline-block px-2 py-1 hover:bg-wash aria-[current=page]:bg-ink aria-[current=page]:text-paper"
+                >
+                  {data.title}
+                </a>
+              </li>
+            ))}
+        </ul>
+      </li>
+    ))
+  }
+</ul>

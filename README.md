@@ -1,9 +1,4 @@
-<p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/design/logo/nok-mark-white.svg">
-    <img src="docs/design/logo/nok-mark.svg" width="56" alt="">
-  </picture>
-</p>
+<img src="apps/site/public/favicon.svg" width="56" alt="">
 
 # Nok
 
@@ -105,10 +100,18 @@ flowchart LR
 | `packages/client-runtime` | Connection and state, shared by the apps |
 | `packages/ui`, `packages/tokens` | Components, and the colours, type and spacing they use |
 
-- [Architecture](docs/architecture.md): how it works, why, and what's planned
-- [Design](docs/design/README.md): the rules for the interface
+- [How it works](apps/site/src/content/docs/how-it-works.md): the parts, and the rules the code keeps
+- [Docs](apps/site/src/content/docs): the pages on the website, starting with [Get started](apps/site/src/content/docs/start.md)
+- [Roadmap](ROADMAP.md): what's being worked on, and what comes after
 - [Contributing](CONTRIBUTING.md): branches, commit messages and checks
 
 ## Licence
 
-The plan is to release the app under the MIT licence. There's no licence file in the repo yet, so until there is one, all rights are reserved.
+Free to use, but not to sell. Nok is under the [MIT licence with the Commons Clause](LICENSE):
+
+- **You can** use it for anything, including at work, run it on your own servers, change it, and share your version for free.
+- **You can't** sell it, or charge for a product or service that gets most of its value from Nok.
+
+This makes Nok source-available rather than open source. The LICENSE file is what counts; this is a summary.
+
+The types in `apps/daemon/src/adapters/codex/protocol` are generated from OpenAI's [Codex](https://github.com/openai/codex), which is under the Apache 2.0 licence.

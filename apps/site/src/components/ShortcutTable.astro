@@ -1,0 +1,40 @@
+---
+import { SHORTCUT_GROUPS, SHORTCUTS } from "@nok/client-runtime";
+
+const SYMBOLS: Record<string, string> = {
+  mod: "⌘",
+  shift: "⇧",
+  alt: "⌥",
+  enter: "↵",
+  backspace: "⌫",
+  esc: "Esc",
+  digit: "1–9",
+};
+const label = (keys: string[]) => keys.map((key) => SYMBOLS[key] ?? key.toUpperCase()).join(" ");
+---
+
+{
+  SHORTCUT_GROUPS.map((group) => (
+    <>
+      <h2>{group}</h2>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Keys</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SHORTCUTS.filter((shortcut) => shortcut.group === group).map(({ keys, label: action }) => (
+            <tr>
+              <td>
+                <code>{label(keys)}</code>
+              </td>
+              <td>{action}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  ))
+}
