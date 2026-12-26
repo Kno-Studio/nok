@@ -26,11 +26,12 @@ const quiet = `${tag} bg-wash hover:bg-ink hover:text-paper`;
           aria-pressed="true"
           aria-label="Endless scroll"
           title="Endless scroll"
-          class:list={[quiet, "aria-pressed:bg-ink aria-pressed:text-paper"]}
+          class:list={[quiet, "group relative aria-pressed:bg-ink aria-pressed:text-paper"]}
         >
-          <svg viewBox="0 0 20 10" class="h-2.5 w-5" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <svg viewBox="0 0 20 10" class="h-2.5 w-5 group-data-running:invisible" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <path d="M10 5C8 2 6.500 1 5 1a4 4 0 0 0 0 8c1.500 0 3-1 5-4s3.500-4 5-4a4 4 0 0 1 0 8c-1.500 0-3-1-5-4Z" />
           </svg>
+          <canvas class="absolute inset-0 size-full not-group-data-running:invisible" aria-hidden="true"></canvas>
         </button>
       )
     }
@@ -50,10 +51,14 @@ const quiet = `${tag} bg-wash hover:bg-ink hover:text-paper`;
 <script>
   import "../pull/index.ts";
   import { playIntro } from "../figures/intro.ts";
+  import { startInfinity } from "../figures/infinity.ts";
+  import { startLetters } from "../figures/letters.ts";
   import { startLogo } from "../figures/logo.ts";
   import { siteColor, startTheme } from "../theme.ts";
 
   startLogo();
+  startInfinity();
+  startLetters();
   playIntro(siteColor("ink"), siteColor("paper"));
   startTheme();
 </script>
