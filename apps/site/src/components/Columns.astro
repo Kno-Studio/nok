@@ -1,6 +1,8 @@
 ---
+import CardLink from "./CardLink.astro";
+
 interface Props {
-  items: { title: string; text: string }[];
+  items: { title: string; text: string; href?: string }[];
   /** Numbers the items, for steps that go in order. */
   steps?: boolean;
 }
@@ -12,11 +14,11 @@ const { items, steps = false } = Astro.props;
   class="grid grid-cols-2 gap-x-5 border-t border-line md:gap-x-7 xl:grid-cols-4 xl:*:relative xl:*:not-first:before:absolute xl:*:not-first:before:inset-y-0 xl:*:not-first:before:-left-3.5 xl:*:not-first:before:border-l xl:*:not-first:before:border-dotted xl:*:not-first:before:border-line"
 >
   {
-    items.map(({ title, text }, i) => (
-      <div class="py-5">
+    items.map(({ title, text, href }, i) => (
+      <div class="group relative py-5">
         <dt class="font-medium md:text-title">
           {steps && `${i + 1}. `}
-          {title}
+          {href ? <CardLink href={href}>{title}</CardLink> : title}
         </dt>
         <dd class="mt-2 max-w-80 text-pretty text-soft md:mt-3">{text}</dd>
       </div>

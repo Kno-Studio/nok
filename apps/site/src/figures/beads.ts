@@ -1,7 +1,10 @@
-import { clamp, type Sheet } from "./canvas.ts";
+import { clamp, type Sheet, smooth } from "./canvas.ts";
 
 /** Drawn from the back to the front, each layer darker than the one before. */
 const LAYERS = 7;
+
+/** How many numbers are kept for each bead. */
+const STRIDE = 6;
 
 /** Where a bead sits, how near the front it is, and how far it has come off its line. */
 export type Spot = [x: number, y: number, front: number, loose: number];
@@ -24,11 +27,11 @@ export const beads = (lines: number, each: number, closed = false): Beads => ({
   lines,
   each,
   closed,
-  spots: new Float32Array(lines * each * 5),
+  spots: new Float32Array(lines * each * STRIDE),
 });
 
 interface Look {
-  /** How far around the cursor beads are pushed off their lines. */
+  /** How far around the cursor the lines are woven into a net. */
   reach: number;
   /** A loose thread longer than this breaks. */
   longest: number;
@@ -38,24 +41,18 @@ interface Look {
 
 /** Draws beads on fine threads. `place` also names each bead, so its luck stays with it. */
 export function string(
-  { g, ink, paper, dark, pointer }: Sheet,
+  { g, t, ink, paper, dark, pointer }: Sheet,
   { lines, each, closed, spots }: Beads,
   { reach, longest, weight = 1 }: Look,
   place: (line: number, bead: number) => [...Spot, chance: number],
 ) {
   for (let line = 0; line < lines; line++) {
     for (let bead = 0; bead < each; bead++) {
-      let [x, y, front, loose, chance] = place(line, bead);
-      const [dx, dy] = [x - pointer.x, y - pointer.y];
-      const away = Math.hypot(dx, dy);
-      const push = pointer.near * clamp(1 - away / reach) ** 2;
-      if (push > 0) {
-        const shove = (push * reach * (0.25 + 0.75 * chance)) / Math.max(1, away);
-        x += (dx - dy * 0.7) * shove;
-        y += (dy + dx * 0.7) * shove;
-        loose += push * 3;
-      }
-      spots.set([x, y, clamp(front), clamp(loose), chance], (line * each + bead) * 5);
+      const [x, y, front, loose, chance] = place(line, bead);
+      const away = Math.hypot(x - pointer.x, y - pointer.y) / reach;
+      const lit = pointer.near * smooth(clamp(1.25 - away));
+      const spot = [x, y, clamp(front + lit * 0.15), clamp(loose), chance, lit];
+      spots.set(spot, (line * each + bead) * STRIDE);
     }
   }
 
@@ -65,10 +62,10 @@ export function string(
   const layer = (n: number) => Math.floor(n * (LAYERS - 0.01));
   for (let line = 0; line < lines; line++) {
     for (let bead = 0; bead < each; bead++) {
-      const i = (line * each + bead) * 5;
+      const i = (line * each + bead) * STRIDE;
       const [x, y, front, loose] = [at(i), at(i + 1), at(i + 2), at(i + 3)];
       if (closed || bead < each - 1) {
-        const next = (line * each + ((bead + 1) % each)) * 5;
+        const next = (line * each + ((bead + 1) % each)) * STRIDE;
         const [toX, toY] = [at(next), at(next + 1)];
         const hold = 1 - Math.max(loose, at(next + 3));
         if (hold > 0.2 && (hold > 0.95 || Math.hypot(toX - x, toY - y) < longest)) {
@@ -77,8 +74,20 @@ export function string(
           thread.lineTo(toX, toY);
         }
       }
+      const lit = at(i + 5);
+      if (lit > 0.05 && line < lines - 1) {
+        const across = i + each * STRIDE;
+        const [toX, toY] = [at(across), at(across + 1)];
+        if (Math.hypot(toX - x, toY - y) < longest) {
+          const thread = threads[layer(front * lit)] as Path2D;
+          thread.moveTo(x, y);
+          thread.lineTo(toX, toY);
+        }
+      }
+      const away = Math.hypot(x - pointer.x, y - pointer.y) / reach;
+      const ripple = lit * (0.5 + 0.5 * Math.sin(away * 9 - t * 3.5)) ** 2 * 0.9;
       const big = at(i + 4) > 0.93 ? (dark ? 0.6 : 1.3) * front : 0;
-      const size = (0.5 + front * 0.7 + loose * 0.5 + big) * weight;
+      const size = (0.5 + front * 0.7 + loose * 0.5 + big + ripple) * weight;
       (dots[layer(front)] as Path2D).rect(x - size / 2, y - size / 2, size, size);
     }
   }

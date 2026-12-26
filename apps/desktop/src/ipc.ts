@@ -10,17 +10,21 @@ import {
   ExternalUrl,
   Notice,
   RevealPath,
+  Sound,
   TabKey,
   WebAddress,
 } from "./ipc-schema.ts";
+import type { Speech } from "./speech.ts";
 import { isAppUrl } from "./web-path.ts";
 
 export interface IpcContext {
-  info: Pick<DesktopBridge, "daemon" | "app">;
+  info: Pick<DesktopBridge, "daemon" | "app"> & { speech: boolean };
   window: () => BrowserWindow | undefined;
   /** Only pages from these origins may call in. */
   appOrigins: string[];
   browser: BrowserHost;
+  /** Absent where the system can't turn speech into text. */
+  speech: Speech | undefined;
   log: Logger;
 }
 
@@ -83,6 +87,23 @@ export function registerIpc(ctx: IpcContext): void {
   ipcMain.handle(
     CHANNELS.openExternal,
     guard("openExternal", (raw: unknown) => shell.openExternal(ExternalUrl.parse(raw))),
+  );
+  const { speech } = ctx;
+  ipcMain.handle(
+    CHANNELS.speechStart,
+    guard("speechStart", () => speech?.start()),
+  );
+  ipcMain.on(
+    CHANNELS.speechSound,
+    guard("speechSound", (raw: unknown) => speech?.sound(Sound.parse(raw))),
+  );
+  ipcMain.on(
+    CHANNELS.speechFinish,
+    guard("speechFinish", () => speech?.finish()),
+  );
+  ipcMain.on(
+    CHANNELS.speechCancel,
+    guard("speechCancel", () => speech?.cancel()),
   );
   ipcMain.on(
     CHANNELS.notify,

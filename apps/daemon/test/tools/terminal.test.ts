@@ -66,6 +66,31 @@ describe("terminal tools", () => {
     expect(asked[0]?.input).toEqual({ text: "git status", cwd: "/dev/shop-api" });
   });
 
+  it("runs a server in a shell of its own when the other one is busy", async () => {
+    const { call, asked, open, spawned } = setup();
+    open();
+    if (spawned[0]) spawned[0].process = "node";
+    const run = call("nok_terminal_run", { command: "pnpm dev" });
+    await vi.advanceTimersByTimeAsync(100);
+    if (spawned[1]) spawned[1].process = "zsh";
+    spawned[1]?.emit("% \x1b[?2004h");
+    await vi.advanceTimersByTimeAsync(1000);
+    spawned[1]?.emit("\x1b[?2004lready on http://localhost:3000\r\n");
+    const { text } = await settled(run);
+    expect(asked[0]?.input).toEqual({ command: "pnpm dev", cwd: "/dev/shop-api" });
+    expect(spawned[0]?.written).toEqual([]);
+    expect(spawned[1]?.written.join("")).toContain("pnpm dev");
+    expect(text).toMatch(/still running\n\nready on/);
+  });
+
+  it("runs nothing without a yes, or in Plan mode", async () => {
+    for (const options of [{ allow: false }, { permission: "plan" as const }]) {
+      const { call, spawned } = setup(options);
+      expect((await call("nok_terminal_run", { command: "pnpm dev" })).isError).toBe(true);
+      expect(spawned).toEqual([]);
+    }
+  });
+
   it("types nothing when the user says no", async () => {
     const { call, open, spawned } = setup({ allow: false });
     open();

@@ -337,6 +337,9 @@ importers:
       '@base-ui/react':
         specifier: 1.9.0
         version: 1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@fontsource-variable/inter-tight':
+        specifier: 5.3.1
+        version: 5.3.1
       '@fontsource/geist-mono':
         specifier: 5.3.1
         version: 5.3.1

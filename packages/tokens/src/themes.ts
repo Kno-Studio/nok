@@ -1,6 +1,7 @@
 import { oklch } from "./color.ts";
 import { mix, type Palette, type Recipe, type ThemeName } from "./palette.ts";
 import { fonts, radius } from "./scale.ts";
+import { siteColors, siteDarkColors, siteFonts } from "./site.ts";
 
 type Colours = Pick<Recipe, "add" | "del" | "edit" | "run" | "look">;
 
@@ -19,8 +20,23 @@ const LIGHT: Colours = {
   look: oklch(0.5, 0.13, 250),
 };
 
+/** The website's own colours, turned into a theme's recipe. */
+const fromSite = ({ paper, wash, line, soft, ink }: typeof siteColors, faint: number) => ({
+  flat: true,
+  page: paper.l,
+  surfaces: [paper.l, (paper.l + wash.l) / 2, wash.l, (wash.l + line.l) / 2, line.l],
+  grey: [paper.c, paper.h] as [number, number],
+  ink: [ink.c, ink.h] as [number, number],
+  text: [faint, soft.l, (soft.l + ink.l) / 2, ink.l] as [number, number, number, number],
+});
+
 /** Each theme has a light and a dark side, so following the system works in all of them. */
 const recipes = {
+  /** The default, in the website's look: ink on paper, square corners, thin lines. */
+  nok: {
+    dark: { ...fromSite(siteDarkColors, 0.56), ...DARK },
+    light: { ...fromSite(siteColors, 0.6), ...LIGHT },
+  },
   /** Neutral black and ivory, after paper.design. */
   paper: {
     dark: {
@@ -117,7 +133,7 @@ const recipes = {
 
 export type PaletteName = keyof typeof recipes;
 
-export const defaultPalette: PaletteName = "paper";
+export const defaultPalette: PaletteName = "nok";
 
 export const paletteNames = Object.keys(recipes) as PaletteName[];
 
@@ -139,6 +155,7 @@ export interface Shape {
 const { full: _, ...corners } = radius;
 const shapes: Partial<Record<PaletteName, Shape>> = {
   dune: { sans: fonts.mono, radius: { control: 3, row: 4, panel: 6, composer: 12 } },
+  nok: { sans: siteFonts.sans, radius: { control: 0, row: 0, panel: 0, composer: 0 } },
 };
 
 export const shapeOf = (name: PaletteName): Shape =>

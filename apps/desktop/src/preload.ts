@@ -1,8 +1,10 @@
-import type { BrowserPage, DesktopBridge, ShortcutId } from "@nok/client-runtime";
+import type { BrowserPage, DesktopBridge, ShortcutId, SpeechNews } from "@nok/client-runtime";
 import { contextBridge, type IpcRendererEvent, ipcRenderer, webFrame, webUtils } from "electron";
 import { CHANNELS } from "./channels.ts";
 
-const info = ipcRenderer.sendSync(CHANNELS.info) as Pick<DesktopBridge, "daemon" | "app"> | null;
+const info = ipcRenderer.sendSync(CHANNELS.info) as
+  | (Pick<DesktopBridge, "daemon" | "app"> & { speech: boolean })
+  | null;
 
 function listen<T>(channel: string, listener: (value: T) => void): () => void {
   const wrapped = (_event: IpcRendererEvent, value: T) => listener(value);
@@ -24,6 +26,15 @@ if (info) {
     revealInFinder: (path) => ipcRenderer.invoke(CHANNELS.reveal, path),
     pickFolder: () => ipcRenderer.invoke(CHANNELS.pickFolder),
     pathForFile: (file) => webUtils.getPathForFile(file),
+    speech: info.speech
+      ? {
+          start: () => ipcRenderer.invoke(CHANNELS.speechStart),
+          sound: (chunk) => ipcRenderer.send(CHANNELS.speechSound, chunk),
+          finish: () => ipcRenderer.send(CHANNELS.speechFinish),
+          cancel: () => ipcRenderer.send(CHANNELS.speechCancel),
+          onNews: (listener) => listen<SpeechNews>(CHANNELS.speechNews, listener),
+        }
+      : undefined,
     notify: (notice) => ipcRenderer.send(CHANNELS.notify, notice),
     openExternal: (url) => ipcRenderer.invoke(CHANNELS.openExternal, url),
     onOpenThread: (listener) => listen<string>(CHANNELS.openThread, listener),

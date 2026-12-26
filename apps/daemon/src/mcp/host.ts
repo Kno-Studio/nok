@@ -22,7 +22,7 @@ export interface McpHost {
   handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 }
 
-const INSTRUCTIONS = `${PRODUCT_NAME} is the app this conversation runs in. The user sees its terminals and its browser beside the chat. To check a web app, start its dev server in the background with your own shell tool, then open it with nok_browser_open.`;
+const INSTRUCTIONS = `${PRODUCT_NAME} is the app this conversation runs in. The user sees its terminals and its browser beside the chat. To check a web app, start its server with nok_terminal_run, then open it with nok_browser_open.`;
 
 function buildServer(ctx: TurnContext): McpServer {
   const server = new McpServer(

@@ -8,10 +8,9 @@ const cloth = beads(BAND * 2, EACH, true);
 
 /** Two repos as two linked rings. Beads cross from each one to the other. */
 export const spaces: Drawing = (sheet) => {
-  const { w, h, t, pointer } = sheet;
+  const { w, h, t } = sheet;
   const scale = Math.min(w * 0.245, h * 0.3);
-  const lean = clamp(pointer.x / w) * 2 - 1;
-  const turn = 2.95 + mix(0.55 * Math.sin(t * 0.24), lean * 0.4, pointer.near);
+  const turn = 2.95 + 0.55 * Math.sin(t * 0.24);
   const tilt = 0.5 + 0.16 * Math.sin(t * 0.27);
   const [ct, st, cp, sp] = [Math.cos(turn), Math.sin(turn), Math.cos(tilt), Math.sin(tilt)];
 

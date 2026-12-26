@@ -149,6 +149,8 @@ const shade = (light: number, dark: number) =>
   `light-dark(oklch(0 0 0 / ${light}), oklch(0 0 0 / ${dark}))`;
 
 export const shadows = {
+  /** For what rests on the page, such as the message box. */
+  rest: ` 0 1px 3px ${shade(0.05, 0.2)}`,
   // Broken as Biome breaks it, so formatting leaves the generated file alone.
   float: `\n    0 4px 12px ${shade(0.08, 0.4)},\n    0 16px 40px ${shade(0.1, 0.5)}`,
 } as const;

@@ -27,11 +27,14 @@ const daemonRequire = createRequire(join(root, "../daemon/package.json"));
 const electronVersion = require("electron/package.json").version;
 const stampPath = join(out, "stamp.json");
 const fingers = join(root, "src/native/fingers.m");
+const speech = join(root, "src/native/speech.swift");
+const hash = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 const stamp = JSON.stringify({
   electronVersion,
   modules: NATIVE_MODULES,
   arch: process.arch,
-  fingers: createHash("sha256").update(readFileSync(fingers)).digest("hex"),
+  fingers: hash(fingers),
+  speech: hash(speech),
 });
 
 if (existsSync(stampPath) && readFileSync(stampPath, "utf8") === stamp) {
@@ -82,5 +85,13 @@ if (process.platform === "darwin") {
   const built = spawnSync("clang", [...args, fingers], { stdio: "inherit" });
   // The app works without it: swipes then guess when fingers lift.
   if (built.status !== 0) console.warn("No fingers addon; it needs Xcode's command line tools.");
+
+  // Older versions of macOS don't have this speech engine, so the app never starts it there.
+  const target = `${process.arch === "arm64" ? "arm64" : "x86_64"}-apple-macos26.0`;
+  const swift = ["swiftc", "-O", "-parse-as-library", "-target", target];
+  const spoken = spawnSync("xcrun", [...swift, "-o", join(out, "nok-speech"), speech], {
+    stdio: "inherit",
+  });
+  if (spoken.status !== 0) console.warn("No dictation; it needs the macOS 26 SDK.");
 }
 writeFileSync(stampPath, stamp);

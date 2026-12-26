@@ -4,6 +4,7 @@ export interface FakePty extends Pty {
   emit: (data: string) => void;
   exit: (code: number) => void;
   written: string[];
+  process: string;
   size: [number, number];
   killed: boolean;
   shell: string;
@@ -22,6 +23,7 @@ export function fakeSpawner() {
       args,
       cwd,
       written: [],
+      process: shell,
       size: [cols, rows],
       killed: false,
       onData: (l) => {

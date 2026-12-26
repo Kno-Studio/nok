@@ -2,9 +2,8 @@
 import Button from "../components/Button.astro";
 import Columns from "../components/Columns.astro";
 import Details from "../components/Details.astro";
-import Drawing from "../components/Drawing.astro";
 import Section from "../components/Section.astro";
-import { RELEASES } from "../config.ts";
+import { RELEASES, REPO } from "../config.ts";
 import { latestDownload } from "../download.ts";
 import Page from "../layouts/Page.astro";
 
@@ -25,7 +24,6 @@ const details = [
     text: "Install Claude Code, Codex, Antigravity or Grok Build.",
     link: { href: "/docs/agents", text: "See how" },
   },
-  { title: "The warning", text: "macOS shows it because Apple hasn't checked Nok yet." },
   { title: "Updating", text: "Quit Nok, download the new version and replace the app." },
   { title: "Your data", text: "It stays in ~/.nok when you update." },
   {
@@ -41,19 +39,30 @@ const details = [
   description="Download Nok for Macs with Apple silicon, and see how to open it the first time."
 >
   <section class="pt-6">
-    <div class="marks" aria-hidden="true"></div>
     <h1 class="mt-3 -ml-0.5 text-hero font-medium">Download Nok</h1>
-    <div class="mt-7 mb-5 flex flex-wrap items-end justify-between gap-6">
+    <div class="mt-7 flex flex-wrap items-end justify-between gap-6">
       <p class="max-w-lead text-lead text-pretty">
-        For Macs with an M1 chip or later. Version {version}{megabytes && `, ${megabytes} MB`}.
+        For Macs with an M1 chip or later. Version {version}{megabytes && `, ${megabytes} MB`}. Not signed yet.
       </p>
       <Button href={url}>Download the .dmg</Button>
     </div>
-    <div class="marks mb-6" aria-hidden="true"></div>
-    <Drawing name="mark" title="Nok" label="The Nok logo, trailing copies of itself that come apart into particles" wide />
   </section>
 
-  <Section title="Open it the first time">
+  <Section id="not-signed" title="Nok isn't signed yet" beside>
+    <div class="flex max-w-lead flex-col gap-5 text-lead text-pretty">
+      <p>
+        Signing needs a paid Apple developer account. Without it, Apple hasn't checked this app, so
+        macOS warns you the first time you open it.
+      </p>
+      <p>
+        You don't have to take our word for it. The code is{" "}
+        <a class="underline underline-offset-3" href={REPO}>on GitHub</a>: read it, or build Nok
+        yourself.
+      </p>
+    </div>
+  </Section>
+
+  <Section id="first-time" title="Open it the first time">
     <p slot="intro">You only do this once.</p>
     <Columns items={steps} steps />
   </Section>

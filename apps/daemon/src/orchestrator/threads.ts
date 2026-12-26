@@ -51,6 +51,7 @@ import {
 import type { OpenJob } from "../pty/terminals.ts";
 import { rpcError } from "../rpc-error.ts";
 import type { RegisterTools, ToolScope } from "../tools/scope.ts";
+import { briefFor } from "./brief.ts";
 import { type CommandEdits, createCommandEdits } from "./command-edits.ts";
 import { buildHandoff, remember, withHandoff } from "./handoff.ts";
 import {
@@ -118,6 +119,8 @@ interface Thread extends Rewindable, ThreadAccess {
   changesRun: Promise<unknown>;
   /** Every session it has used, so none is offered as one to pick up. */
   sessions: Set<string>;
+  /** What the user ran in a terminal while the agent was busy, to tell it next. */
+  reports: string[];
   schedule?: { at: number; prompt: string; timer: ReturnType<typeof setTimeout> };
 }
 
@@ -466,6 +469,7 @@ export function createThreadManager({
       repos,
       edited: new Set(),
       changesRun: Promise.resolve(),
+      reports: [],
       agent,
       messages: [],
       points: [],
@@ -524,7 +528,17 @@ export function createThreadManager({
         branchAt: thread.branching ? thread.checkpoint : undefined,
         model: thread.model,
         effort: thread.effort,
-        systemPrompt: thread.systemPrompt,
+        systemPrompt: [
+          briefFor({
+            repos,
+            worktree: thread.mode === "worktree",
+            tools: toolsFor !== undefined,
+          }),
+          // After the brief, so the user's own rules have the last word.
+          thread.systemPrompt,
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
         permission: turnMode(thread),
         env: thread.spaceId ? gitEnv(gitIdentity(thread.spaceId)) : {},
         signal: controller.signal,
@@ -543,6 +557,14 @@ export function createThreadManager({
         onContinue: (turn) => continueThread(thread, turn),
       });
     });
+  }
+
+  /** A thread that hit its limit keeps reports until it goes on. */
+  function deliver(thread: Thread) {
+    if (threads.get(thread.id) !== thread || thread.controller || thread.status === "paused")
+      return;
+    const report = thread.reports.shift();
+    if (report !== undefined) void runInThread(thread, report);
   }
 
   /** The agent goes on by itself, unless the thread has since moved on. */
@@ -592,6 +614,8 @@ export function createThreadManager({
         thread,
         limited && reason !== "interrupted" ? "paused" : reason === "failed" ? "failed" : "idle",
       );
+      // Stopped means stopped: what is left waits for the next turn.
+      if (reason !== "interrupted") deliver(thread);
     }
   }
 
@@ -716,6 +740,7 @@ export function createThreadManager({
       repos: from.repos,
       edited: new Set(from.edited),
       changesRun: Promise.resolve(),
+      reports: [],
       points: from.points.slice(0, from.points.indexOf(point)),
       sessions: new Set(),
     };
@@ -747,6 +772,7 @@ export function createThreadManager({
           repos: [],
           edited: new Set(),
           changesRun: Promise.resolve(),
+          reports: [],
           agent: DEFAULT_AGENT,
           messages: [],
           points: [],
@@ -904,6 +930,7 @@ export function createThreadManager({
         repos: [],
         edited: new Set(),
         changesRun: Promise.resolve(),
+        reports: [],
         // Only the agent that wrote a session can resume it.
         agent: resume?.agent ?? agent,
         messages: [],
@@ -948,6 +975,19 @@ export function createThreadManager({
       thread.effort = effort ?? undefined;
       publish({ kind: "thread_effort", threadId, effort });
     },
+    /** The space of a thread the user can write in. */
+    spaceOf(threadId: string): string {
+      const thread = get(threadId);
+      assertMain(thread);
+      return thread.spaceId ?? "";
+    },
+    /** Tells the agent something once it's free. */
+    report(threadId: string, text: string): void {
+      const thread = threads.get(threadId);
+      if (!thread) return;
+      thread.reports.push(text);
+      deliver(thread);
+    },
     send(threadId: string, prompt: string, images: string[] = []): void {
       const thread = get(threadId);
       assertMain(thread);
@@ -967,6 +1007,7 @@ export function createThreadManager({
       const dropped = childrenOf(thread).filter((t) => !kept.has(t.startedBy));
       for (const t of [thread, ...dropped]) assertIdle(t);
       clearSchedule(thread);
+      thread.reports = [];
       for (const { id } of dropped) {
         threads.delete(id);
         publish({ kind: "thread_deleted", threadId: id });
@@ -1049,6 +1090,7 @@ export function createThreadManager({
       const thread = get(threadId);
       clearSchedule(thread);
       if (thread.status === "paused") setStatus(thread, "idle");
+      deliver(thread);
     },
     rename(threadId: string, title: string): void {
       const thread = get(threadId);

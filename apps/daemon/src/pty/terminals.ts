@@ -1,18 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { basename } from "node:path";
-import type { AgentId, TerminalInfo, TerminalPush } from "@nok/contracts";
+import type { AgentId, TerminalInfo, TerminalPush, TerminalReport } from "@nok/contracts";
 import type { BackgroundJob, JobHandle } from "../adapters/types.ts";
 import { rpcError } from "../rpc-error.ts";
 import { createRing } from "./ring.ts";
 import { readScreen } from "./screen.ts";
 import { readShellPath, widenPath } from "./shell-path.ts";
+import { isIdle, type RunnableShell, runInShell } from "./shell-run.ts";
 
 /** The slice of node-pty Nok uses, so tests can swap in a fake. */
 export interface Pty {
   onData: (listener: (data: string) => void) => unknown;
   onExit: (listener: (e: { exitCode: number }) => void) => unknown;
   write: (data: string) => void;
+  /** The name of the program in front. */
+  readonly process: string;
   resize: (cols: number, rows: number) => void;
   kill: () => void;
 }
@@ -56,8 +59,13 @@ interface Entry {
   /** Absent for a background job, which the agent runs. */
   pty?: Pty;
   stop?: () => void;
+  listeners: Set<(data: string) => void>;
+  /** Nok is about to type in it, or waits for what it typed. */
+  claimed?: boolean;
 }
 
+/** Enough to see what went wrong, without filling up the agent's memory. */
+const REPORT = { lines: 200, characters: 16_000 };
 const BUFFER = 256 * 1024;
 /** A job writes to a pipe, so its lines only need room. */
 const JOB_SIZE = { cols: 400, rows: 30 };
@@ -85,7 +93,23 @@ export function createTerminals({
     return t;
   };
 
-  function track(entry: Entry): JobHandle {
+  const runnable = (entry: Entry): RunnableShell => ({
+    process: () => entry.pty?.process ?? "",
+    write: (data) => entry.pty?.write(data),
+    recent: () => entry.ring.text(),
+    quietFor: () => Date.now() - entry.lastOutput,
+    onData(listener) {
+      entry.listeners.add(listener);
+      return () => entry.listeners.delete(listener);
+    },
+    state() {
+      if (!terminals.has(entry.info.terminalId)) return "closed";
+      return entry.info.exited ? "ended" : "open";
+    },
+  });
+
+  function track(fields: Omit<Entry, "listeners">): JobHandle {
+    const entry: Entry = { ...fields, listeners: new Set() };
     const { info, ring } = entry;
     const { terminalId } = info;
     terminals.set(terminalId, entry);
@@ -93,6 +117,7 @@ export function createTerminals({
       output(data) {
         ring.push(data);
         entry.lastOutput = Date.now();
+        for (const listener of entry.listeners) listener(data);
         if (terminals.has(terminalId)) broadcast({ kind: "terminal_output", terminalId, data });
       },
       exit(exitCode) {
@@ -129,6 +154,31 @@ export function createTerminals({
       pty.onExit(({ exitCode }) => handle.exit(exitCode));
       if (announce) broadcast({ kind: "terminal_opened", terminalId, terminal: { ...info } });
       return { ...info };
+    },
+    /** Null when the terminal was closed before there was anything to tell. */
+    exec({ command, ...at }: OpenTerminal & { command: string }): {
+      terminal: TerminalInfo;
+      report: Promise<TerminalReport | null>;
+    } {
+      const free = [...terminals.values()].findLast(
+        (t) => t.info.threadId === at.threadId && t.pty && !t.claimed && isIdle(runnable(t), shell),
+      );
+      const { terminalId } = free ? free.info : this.open({ ...at, announce: true });
+      const entry = find(terminalId);
+      entry.claimed = true;
+      const run = runInShell(runnable(entry), shell, command).finally(() => {
+        entry.claimed = false;
+      });
+      const report = run.then(async (ran) => {
+        if (!ran) return null;
+        const shown = await readScreen(
+          { data: ran.data, ...entry.size, piped: false },
+          REPORT.lines,
+        );
+        const output = shown.slice(-REPORT.characters);
+        return { command, output, state: ran.state };
+      });
+      return { terminal: { ...entry.info, spaceId: at.spaceId }, report };
     },
     /** Once it's done, agents it installed can be found without starting Nok again. */
     run({ command, cols, rows }: { command: string; cols: number; rows: number }) {

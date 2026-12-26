@@ -1,6 +1,6 @@
 import { type Oklch, oklch, toCss } from "./color.ts";
 
-/** The website's own look: ink on paper. The app doesn't use any of this. */
+/** The website's look: ink on paper. The app's Nok theme is made from the same colours. */
 export const siteColors = {
   paper: oklch(0.948, 0.0095, 87),
   wash: oklch(0.902, 0.0126, 86),
@@ -20,6 +20,11 @@ export const siteDarkColors: Record<keyof typeof siteColors, Oklch> = {
   "ink-hover": oklch(0.75, 0, 0),
 };
 
+export const siteFonts = {
+  sans: '"Inter Tight Variable", system-ui, sans-serif',
+  mono: '"Geist Mono", ui-monospace, monospace',
+} as const;
+
 const type: Record<string, [size: string, line: string, tracking: string]> = {
   label: ["12px", "16px", "-0.02em"],
   body: ["17px", "1.32", "-0.02em"],
@@ -38,8 +43,8 @@ export function renderSiteCss(): string {
   lines.push(...colors(siteColors));
   lines.push(
     "--font-*: initial;",
-    '--font-sans: "Inter Tight Variable", system-ui, sans-serif;',
-    '--font-mono: "Geist Mono", ui-monospace, monospace;',
+    `--font-sans: ${siteFonts.sans};`,
+    `--font-mono: ${siteFonts.mono};`,
     "--text-*: initial;",
   );
   for (const [name, [size, line, tracking]] of Object.entries(type)) {

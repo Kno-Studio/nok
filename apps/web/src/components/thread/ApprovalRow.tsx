@@ -55,9 +55,10 @@ export function ApprovalRow({ approval, repos, onAnswer, onStop }: ApprovalRowPr
     setAnswered(true);
     onAnswer(approval.id, decision, remember && { remember });
   };
-  const command =
-    approval.toolName === "Bash" && typeof input?.command === "string" ? input.command : null;
-  const typed = nokToolName(approval.toolName) === "nok_terminal_write";
+  const tool = nokToolName(approval.toolName);
+  const runs = tool === "Bash" || tool === "nok_terminal_run";
+  const command = runs && typeof input?.command === "string" ? input.command : null;
+  const typed = tool === "nok_terminal_write";
   const rule = command === null ? "" : alwaysAllowRule(command);
   const family = rule.startsWith(RULE_PREFIX) ? rule.slice(RULE_PREFIX.length) : null;
   const covered =
@@ -72,7 +73,9 @@ export function ApprovalRow({ approval, repos, onAnswer, onStop }: ApprovalRowPr
       tint={toolTints[action.kind]}
       title={typed ? "Type this in the terminal?" : titleOf(action)}
       description={
-        action.description ?? repoName ?? (typed ? cwd : action.kind === "edit" ? dir : undefined)
+        action.description ??
+        repoName ??
+        (tool.startsWith("nok_terminal_") ? cwd : action.kind === "edit" ? dir : undefined)
       }
       aside={lines && approval.toolName !== "Write" && <LineCounts {...countLines(lines)} />}
       actions={

@@ -27,6 +27,11 @@ const TOOLS: Record<string, Wording> = {
     verbs: ["Read", "Read"],
     target: () => "the terminal",
   },
+  nok_terminal_run: {
+    kind: "run",
+    verbs: ["Run", "Ran"],
+    target: (i) => str(i.command) || "a command",
+  },
   nok_terminal_write: {
     kind: "run",
     verbs: ["Type", "Typed"],

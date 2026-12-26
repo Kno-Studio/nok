@@ -10,7 +10,7 @@ You need a Mac with an M1 chip or later, and one [agent](/docs/agents).
 ## Install
 
 1. [Download Nok](/download) and drag it to Applications.
-2. Open it. macOS shows a warning. Click **Done**.
+2. Open it. macOS shows a warning, because Nok isn't [signed](/download) yet. Click **Done**.
 3. Open **System Settings > Privacy & Security** and click **Open Anyway**.
 
 ## Run a task

@@ -8,11 +8,13 @@ import { createBrowserHost } from "./browser/host.ts";
 import { CHANNELS } from "./channels.ts";
 import { watchFingers } from "./fingers.ts";
 import { registerIpc } from "./ipc.ts";
+import { type Launch, playLaunch } from "./launch/window.ts";
 import { buildMenu } from "./menu.ts";
 import { APP_ORIGIN, bundlePaths, nokDir } from "./paths.ts";
 import { registerScheme, serveWeb } from "./protocol.ts";
 import { loginShellPath, mergePath } from "./shell-path.ts";
-import { createWindow, saveWindow, windowStatePath } from "./window.ts";
+import { createSpeech } from "./speech.ts";
+import { createWindow, saveWindow, windowDisplay, windowStatePath } from "./window.ts";
 
 const devUrl = process.env.NOK_DEV_URL;
 // `pnpm dev` already runs a daemon; a second one on the same data would clash with it.
@@ -24,12 +26,16 @@ const paths = bundlePaths(dirname(fileURLToPath(import.meta.url)));
 const log = createLogger({ name: "desktop.log" });
 let daemon: RunningDaemon | undefined;
 let win: BrowserWindow | undefined;
+let launch: Launch | undefined;
 const appOrigins = devUrl ? [new URL(devUrl).origin] : [APP_ORIGIN];
 const browser = createBrowserHost({
   window: () => win,
   appOrigins,
   onPage: (page) => win?.webContents.send(CHANNELS.browserPage, page),
 });
+const speech = createSpeech(paths.speech, (news) =>
+  win?.webContents.send(CHANNELS.speechNews, news),
+);
 const statePath = () => windowStatePath(nokDir());
 
 registerScheme();
@@ -43,15 +49,22 @@ function openWindow(info: { url: string; token: string }) {
     preload: paths.preload,
     statePath: statePath(),
     appOrigins,
+    launch,
   });
   // A reload forgets where the pages were.
   win.webContents.on("did-start-navigation", (e) => {
-    if (e.isMainFrame && !e.isSameDocument) browser.hideAll();
+    if (e.isMainFrame && !e.isSameDocument) {
+      browser.hideAll();
+      speech?.cancel();
+    }
   });
   win.on("closed", () => {
     browser.closeAll();
+    speech?.cancel();
     win = undefined;
   });
+  // Only for the first window, not for ones opened later from the Dock.
+  launch = undefined;
   log.info("window opened", { dev: Boolean(devUrl), daemonPort: new URL(info.url).port });
 }
 
@@ -71,6 +84,8 @@ async function startOwnDaemon() {
 }
 
 async function start() {
+  // Plays while the daemon starts, so it hides some of the wait.
+  launch = playLaunch(paths.launch, windowDisplay(statePath()));
   if (app.isPackaged && process.platform !== "win32") {
     process.env.PATH = mergePath(loginShellPath(), process.env.PATH);
   }
@@ -83,10 +98,12 @@ async function start() {
         electron: process.versions.electron,
         platform: process.platform,
       },
+      speech: speech !== undefined,
     },
     window: () => win,
     appOrigins,
     browser,
+    speech,
     log,
   });
   app.setAboutPanelOptions({
@@ -134,6 +151,7 @@ if (!app.requestSingleInstanceLock()) {
     .whenReady()
     .then(start)
     .catch((err: unknown) => {
+      launch?.stop();
       const message = err instanceof Error ? err.message : String(err);
       log.error("start failed", { error: message });
       dialog.showErrorBox("Nok couldn't start", message);

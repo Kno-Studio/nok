@@ -7,7 +7,11 @@ order: 10
 
 ## macOS won't open Nok
 
+Nok isn't signed with an Apple developer account yet, so macOS warns you.
+
 Open **System Settings > Privacy & Security** and click **Open Anyway**.
+
+You can read the code [on GitHub](https://github.com/Kno-Studio/nok) first.
 
 ## An agent is missing or signed out
 

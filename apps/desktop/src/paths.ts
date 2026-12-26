@@ -12,10 +12,12 @@ export function bundlePaths(distDir: string) {
     .replace(/app\.asar$/, "app.asar.unpacked");
   return {
     preload: join(distDir, "preload.cjs"),
+    launch: join(distDir, "launch.html"),
     web: join(distDir, "web"),
     migrations: join(distDir, "drizzle"),
     sqlite: join(unpacked, "native", "better_sqlite3.node"),
     fingers: join(unpacked, "native", "fingers.node"),
+    speech: join(unpacked, "native", "nok-speech"),
     ripgrep: join(unpacked, "bin", process.platform === "win32" ? "rg.exe" : "rg"),
   };
 }
