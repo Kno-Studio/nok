@@ -1,0 +1,26 @@
+---
+interface Props {
+  id?: string;
+  title: string;
+  /** Puts the content next to the title instead of under it. */
+  beside?: boolean;
+}
+const { id, title, beside = false } = Astro.props;
+---
+
+<section id={id} class="pt-16 pb-14 md:pt-24 md:pb-20">
+  <div class="marks" aria-hidden="true"></div>
+  <div class:list={["mt-6 grid gap-6 md:grid-cols-2 md:gap-7", !beside && "pb-10 md:pb-14"]}>
+    <h2 class="text-section font-medium text-balance">{title}</h2>
+    {
+      beside ? (
+        <slot />
+      ) : (
+        <div class="self-end text-lead text-pretty md:max-w-xl">
+          <slot name="intro" />
+        </div>
+      )
+    }
+  </div>
+  {!beside && <slot />}
+</section>

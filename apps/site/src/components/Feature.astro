@@ -1,0 +1,26 @@
+---
+import type { FigureName } from "../figures/index.ts";
+import Drawing from "./Drawing.astro";
+
+interface Props {
+  figure: FigureName;
+  frame: string;
+  label: string;
+  title: string;
+  tags: string[];
+}
+const { figure, frame, label, title, tags } = Astro.props;
+---
+
+<article class="grid content-start gap-5 py-5 pb-8 xl:grid-cols-2">
+  <Drawing name={figure} title={frame} label={label} />
+  <div class="flex flex-col gap-4 xl:justify-between xl:gap-8">
+    <h3 class="text-title font-medium text-balance">{title}</h3>
+    <div>
+      <p class="max-w-96 text-pretty text-soft"><slot /></p>
+      <ul class="mt-4 flex flex-wrap gap-1 font-mono text-label">
+        {tags.map((tag) => <li class="border border-line px-1.5 py-0.5">{tag}</li>)}
+      </ul>
+    </div>
+  </div>
+</article>

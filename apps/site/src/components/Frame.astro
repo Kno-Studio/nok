@@ -1,0 +1,29 @@
+---
+import Mark from "./Mark.astro";
+
+interface Props {
+  title: string;
+  motion?: boolean;
+}
+const { title, motion = false } = Astro.props;
+---
+
+<figure class="border border-ink bg-wash px-1 pb-1">
+  <figcaption class="relative flex h-6 items-center justify-center font-mono text-label">
+    <Mark class="absolute left-1 size-2.5" />
+    {title}
+    {
+      motion && (
+        <button
+          type="button"
+          data-motion
+          hidden
+          class="absolute right-0 h-full px-1 text-soft hover:text-ink"
+        />
+      )
+    }
+  </figcaption>
+  <div class="overflow-hidden border border-ink bg-paper">
+    <slot />
+  </div>
+</figure>

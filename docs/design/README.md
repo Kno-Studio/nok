@@ -50,6 +50,7 @@ Values live in TypeScript (`packages/tokens/src`) and `pnpm --filter @nok/tokens
 - Text: `fg`, `fg-2`, `fg-3`, `fg-4` (placeholder and disabled only). Emphasis: `ink` and `on-ink`. Solid buttons and switches: `action` and `on-action`, the same as ink in most themes.
 - Diffs: `add-fg`, `add-bg`, `del-fg`, `del-bg`. Failure: `danger`. Behind dialogs: `scrim`.
 - What the agent did: `tint-edit` (amber: changing files, and Full access), `tint-run` (violet: commands, and merged pull requests), `tint-look` (blue: reading, searching, the web). Only the icon and the `$` of a command are tinted; text stays grey. Limits turn `tint-edit` when 20% is left and `danger` at 5%.
+- The website (`apps/site`) has its own look, ink on paper, from `src/site.ts` and `css/site.css`. The app doesn't use it.
 - Type: `text-xs` 12, `text-sm` 13, `text-base` 14, `text-lg` 16, `text-xl` 20. Two weights: normal and semibold.
 - Radius: `rounded-control` 6, `rounded-row` 8, `rounded-panel` 10, `rounded-composer` 16 (the message box, so its 8px send button sits evenly inside). Dune has its own, tighter set.
 - Tailwind's own palette, sizes and radii are reset, so only these names exist. `pnpm lint` also runs `scripts/check-styles.mjs`, which rejects raw colours, raw lengths and off-grid spacing.

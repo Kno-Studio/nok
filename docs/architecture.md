@@ -190,7 +190,7 @@ Almost all of Nok runs on the user’s machine; the cloud holds only accounts, t
 | --- | --- | --- | --- |
 | Daemon + desktop app | User’s machine (Electron bundles the daemon) | V1, built | Same |
 | Desktop releases + auto-update | GitHub Releases + `electron-updater` | V3 | Same; add a staged-rollout channel |
-| Marketing site + docs | Next.js on Vercel | V3 | Same |
+| Website | Astro, built to static files; Vercel (not deployed yet) | Built ahead of V3 | Docs join it as pages, with Starlight |
 | Nok Design docs + registry (after V2) | Next.js on Vercel (`ui.nok.<domain>`) | After V2 | Public component site |
 | `@nok/ui` package | npm | After V2 | Same |
 | Mobile app | Expo EAS Build → Play Store / App Store, EAS Update for OTA fixes | V3 | Same |
@@ -211,6 +211,7 @@ nok/
 ├─ apps/
 │  ├─ daemon/         # adapters, orchestrator, MCP server, storage, the `nok` command
 │  ├─ desktop/        # Electron shell; bundles the daemon and the web build
+│  ├─ site/           # the public website: Astro, static, no React
 │  └─ web/            # React + Vite UI, used in the browser and by desktop
 ├─ packages/
 │  ├─ contracts/      # zod schemas: RPC methods, events, settings
@@ -221,7 +222,7 @@ nok/
 └─ CLAUDE.md          # AGENTS.md links to it
 ```
 
-Later: `apps/mobile` (V3), `apps/site` (V3), `apps/ui-docs` (after V2), `packages/skills-spec` (V4), `evals/` (V2).
+Later: `apps/mobile` (V3), `apps/ui-docs` (after V2), `packages/skills-spec` (V4), `evals/` (V2).
 
 | Concern | Choice |
 | --- | --- |
@@ -380,7 +381,7 @@ Evals live in an `evals/` package: one folder per task (repo snapshot, prompt, t
 | Phone app | Pairing by QR, a list of sessions, approving from the lock screen | V3 |
 | Menu bar or tray | Running threads and approvals without opening the window | V3+ |
 
-Brand files still to make: Windows `.ico`, a README with a banner and social preview (1280×640), and a landing page.
+Brand files still to make: Windows `.ico`, and a social preview for GitHub (1280×640).
 
 ## Gaps to close before launch
 

@@ -9,7 +9,8 @@
     },
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**"],
+      "env": ["SITE_URL", "VERCEL_PROJECT_PRODUCTION_URL"]
     },
     "typecheck": {
       "dependsOn": ["^typecheck"]

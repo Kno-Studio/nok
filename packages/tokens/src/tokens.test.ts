@@ -4,6 +4,7 @@ import { contrast, oklch, toHex } from "./color.ts";
 import { renderThemeCss, renderTokensCss } from "./css.ts";
 import type { ThemeName } from "./palette.ts";
 import { type } from "./scale.ts";
+import { renderSiteCss } from "./site.ts";
 import { terminalAnsi, terminalTheme } from "./terminal.ts";
 import { defaultPalette, paletteNames, palettes } from "./themes.ts";
 
@@ -14,6 +15,7 @@ describe("generated css", () => {
   it("is up to date with the TS source (run pnpm --filter @nok/tokens build:css)", () => {
     expect(read("tokens.css")).toBe(renderTokensCss());
     expect(read("theme.css")).toBe(renderThemeCss());
+    expect(read("site.css")).toBe(renderSiteCss());
   });
 });
 
