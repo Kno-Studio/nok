@@ -37,6 +37,7 @@ export function renderTokensCss(): string {
 :root {
   color-scheme: light dark;
   --nok-window-inset: 0px;
+  --nok-shadow-rest:${shadows.rest};
   --nok-shadow-float:${shadows.float};
 }
 
@@ -124,6 +125,7 @@ export function renderThemeCss(): string {
   add(`--spacing-toggle-inset: calc(var(--nok-window-inset) + ${sizes.control + 16}px);`);
 
   add("--shadow-*: initial;");
+  add("--shadow-rest: var(--nok-shadow-rest);");
   add("--shadow-float: var(--nok-shadow-float);");
 
   add("--ease-*: initial;");

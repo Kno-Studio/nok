@@ -218,7 +218,7 @@ export function Composer({
       <div
         onClick={focusInput}
         className={cn(
-          "flex cursor-text flex-col gap-1 rounded-composer border border-line-strong bg-raised p-2 shadow-float transition-shadow",
+          "flex cursor-text flex-col gap-1 rounded-composer border border-line-strong bg-raised p-2 shadow-rest transition-shadow",
           dragging && "ring-2 ring-ink",
         )}
       >
