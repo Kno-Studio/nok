@@ -9,33 +9,38 @@ import wideDarkStill from "../assets/film-wide-dark.jpg?url";
 import wideDark from "../assets/film-wide-dark.mp4?url";
 import Frame from "./Frame.astro";
 
-const onWide = "aspect-17/10 max-md:hidden";
-const onPhone = "aspect-24/31 md:hidden";
+// Both themes' films share one place, so switching while the page curves finds each one measured.
 const films = [
-  { src: wide, still: wideStill, class: `${onWide} dark:hidden` },
-  { src: wideDark, still: wideDarkStill, class: `${onWide} not-dark:hidden` },
-  { src: phone, still: phoneStill, class: `${onPhone} dark:hidden` },
-  { src: phoneDark, still: phoneDarkStill, class: `${onPhone} not-dark:hidden` },
+  { size: "wide", src: wide, still: wideStill, class: "dark:invisible" },
+  { size: "wide", src: wideDark, still: wideDarkStill, class: "not-dark:invisible" },
+  { size: "phone", src: phone, still: phoneStill, class: "dark:invisible" },
+  { size: "phone", src: phoneDark, still: phoneDarkStill, class: "not-dark:invisible" },
 ];
+const sizes: Record<string, string> = {
+  wide: "aspect-17/10 max-md:hidden",
+  phone: "aspect-24/31 md:hidden",
+};
 const label =
   "Nok renames a field in an API and a web app, asks before it runs the tests, and shows that they pass";
 ---
 
 <Frame title="Storefront" motion roll>
-  {
-    films.map(({ src, still, class: size }) => (
-      <video
-        data-film
-        src={src}
-        poster={still}
-        aria-label={label}
-        muted
-        loop
-        playsinline
-        disablepictureinpicture
-        preload="none"
-        class:list={["block w-full", size]}
-      />
-    ))
-  }
+  <div class="grid">
+    {
+      films.map(({ size, src, still, class: theme }) => (
+        <video
+          data-film={size}
+          src={src}
+          poster={still}
+          aria-label={label}
+          muted
+          loop
+          playsinline
+          disablepictureinpicture
+          preload="none"
+          class:list={["col-start-1 row-start-1 block w-full", sizes[size], theme]}
+        />
+      ))
+    }
+  </div>
 </Frame>

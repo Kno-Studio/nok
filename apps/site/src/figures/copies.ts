@@ -16,10 +16,16 @@ const onScreen = (source: Source) => {
   return bottom > 0 && top < innerHeight;
 };
 
+/** Off for the other theme's film. */
+export const isShown = (source: Source) => getComputedStyle(source).visibility !== "hidden";
+
 /** Copies follow their source only while someone can see them. */
 export function setCopying(on: boolean) {
   copying = on;
-  if (on) for (const source of copies.keys()) if (onScreen(source)) redrawCopies(source);
+  if (on)
+    for (const source of copies.keys()) {
+      if (onScreen(source) && isShown(source)) redrawCopies(source);
+    }
 }
 
 export function clearCopies() {

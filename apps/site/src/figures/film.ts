@@ -1,4 +1,5 @@
-import { redrawCopies } from "./copies.ts";
+import { onTheme } from "../theme.ts";
+import { isShown, redrawCopies } from "./copies.ts";
 
 interface Film {
   video: HTMLVideoElement;
@@ -15,7 +16,8 @@ let held = false;
 
 function update() {
   for (const { video, twins } of films) {
-    if (playing && !held && [video, ...twins].some((element) => seen.has(element))) {
+    const visible = isShown(video) && [video, ...twins].some((element) => seen.has(element));
+    if (playing && !held && visible) {
       // Refused in Low Power Mode, which leaves the still picture up.
       video.play().catch(() => {});
     } else video.pause();
@@ -32,6 +34,7 @@ const watch = new IntersectionObserver((entries) => {
 
 function show({ video, twins }: Film) {
   for (const twin of twins) {
+    if (video.readyState < 2) break;
     if (!seen.has(twin) && twin.width === video.videoWidth) continue;
     if (twin.width !== video.videoWidth) {
       twin.width = video.videoWidth;
@@ -42,6 +45,41 @@ function show({ video, twins }: Film) {
   }
   redrawCopies(video);
 }
+
+/** Pairs of the film on show and the same one in the other theme. */
+const pairs = () =>
+  films.flatMap((film) => {
+    const other = films.find(
+      (one) => one !== film && one.video.dataset.film === film.video.dataset.film,
+    );
+    return other && isShown(film.video) && film.video.clientWidth ? [{ film, other }] : [];
+  });
+
+/** Gets the other theme's film to the same moment, so a switch doesn't jump. */
+function getReady() {
+  for (const { film, other } of pairs()) {
+    if (film.video.readyState < 2) continue;
+    other.video.preload = "auto";
+    other.video.currentTime = film.video.currentTime;
+  }
+}
+for (const kind of ["pointerover", "pointerdown", "focusin"]) {
+  document.addEventListener(kind, ({ target }) => {
+    if (target instanceof Element && target.closest("[data-theme-switch]")) getReady();
+  });
+}
+
+onTheme(() => {
+  for (const { film, other } of pairs()) {
+    const [now, before] = [film.video, other.video];
+    if (before.readyState >= 2 && Math.abs(now.currentTime - before.currentTime) > 0.5) {
+      now.preload = "auto";
+      now.currentTime = before.currentTime;
+    }
+    show(film);
+  }
+  update();
+});
 
 export function playFilms(on: boolean) {
   playing = on;
@@ -83,6 +121,8 @@ export function removeFilmTwins() {
 for (const film of films) {
   const { video } = film;
   watch.observe(video);
+  // Frames that arrive while the page is held still need showing.
+  video.addEventListener("seeked", () => show(film));
   if ("requestVideoFrameCallback" in video) {
     const next = () => {
       show(film);
