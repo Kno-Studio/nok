@@ -2,7 +2,7 @@
   "name": "@nok/tokens",
   "version": "0.2.3",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
