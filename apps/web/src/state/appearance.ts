@@ -7,6 +7,14 @@ export interface Appearance {
   swipeProfiles: boolean;
 }
 
+export const PALETTES: { id: PaletteName; label: string }[] = [
+  { id: "nok", label: "Nok" },
+  { id: "paper", label: "Paper" },
+  { id: "flat", label: "Flat" },
+  { id: "gruvbox", label: "Gruvbox" },
+  { id: "dune", label: "Dune" },
+];
+
 const KEY = "nok.appearance";
 const DEFAULTS: Appearance = {
   palette: defaultPalette,
