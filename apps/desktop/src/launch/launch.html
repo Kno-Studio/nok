@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src data:; style-src 'unsafe-inline'" />
+  <title>Nok</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    /* macOS rounds the window's corners about this much. */
+    img { position: absolute; top: 0; left: 0; transform-origin: 0 0; border-radius: 16px; will-change: transform; }
+    [hidden] { display: none; }
+  </style>
+  <img alt="" hidden />
+  <canvas></canvas>
+  <script src="launch.js"></script>
+</html>

@@ -15,6 +15,16 @@ Nok runs one background program, the daemon. The daemon starts the agents and st
 | MCP server | Gives agents search, terminals and the browser |
 | Database | Stores threads, in SQLite |
 
+## What agents are told
+
+Every agent gets the same short note from Nok first. It says:
+
+- which repos the thread works in, and whether they're worktrees
+- to start servers in Nok's terminal, where you can watch and stop them
+- to open pages in Nok's browser
+
+Your [memory](/docs/memory) comes after it.
+
 ## Rules
 
 - Nok has no AI model. The agents do the work.

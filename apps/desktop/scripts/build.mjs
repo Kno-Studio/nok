@@ -52,6 +52,16 @@ await build({
   external: ["electron"],
 });
 
+await build({
+  ...common,
+  platform: "browser",
+  target: "chrome140",
+  entryPoints: { launch: join(root, "src/launch/page.ts") },
+  outdir: dist,
+  format: "iife",
+});
+cpSync(join(root, "src/launch/launch.html"), join(dist, "launch.html"));
+
 cpSync(join(daemonDir, "drizzle"), join(dist, "drizzle"), { recursive: true });
 
 // better-sqlite3 13 is Node-API and ships prebuilds that load in Electron as they are; a

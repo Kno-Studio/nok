@@ -1,8 +1,7 @@
+import { MARK } from "@nok/tokens";
 import { beads, luck, string } from "./beads.ts";
 import { clamp, type Drawing, type Point, smooth } from "./canvas.ts";
 
-export const MARK =
-  "M20 20 L50 20 C58 20 57 42 68 42 C79 42 78 20 86 20 L100 20 L100 42 C100 50 100 49 100 60 C100 71 100 70 100 78 L100 100 L70 100 C62 100 63 78 52 78 C41 78 42 100 34 100 L20 100 L20 78 C20 70 20 71 20 60 C20 49 20 50 20 42 Z";
 const COPIES = 46;
 const EACH = 104;
 const cloth = beads(COPIES, EACH, true);

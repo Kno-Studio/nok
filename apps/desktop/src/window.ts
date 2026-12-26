@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { sizes, windowButtons } from "@nok/tokens";
 import { type BaseWindowConstructorOptions, BrowserWindow, screen, shell } from "electron";
 import { CHANNELS } from "./channels.ts";
+import type { Launch } from "./launch/window.ts";
 import { isAppUrl } from "./web-path.ts";
 import { loadState, saveState, type WindowState } from "./window-state.ts";
 
@@ -11,7 +12,11 @@ export interface WindowOptions {
   statePath: string;
   /** Origins the window may navigate within; everything else opens in the browser. */
   appOrigins: string[];
+  /** Plays over the window while it opens. */
+  launch?: Launch;
 }
+
+const SETTLE_MS = 500;
 
 const isWebLink = (url: string) => /^(https?|mailto):/.test(url);
 
@@ -56,11 +61,21 @@ function reportFullScreen(win: BrowserWindow) {
   win.webContents.on("did-finish-load", send);
 }
 
-export function createWindow({ url, preload, statePath, appOrigins }: WindowOptions) {
-  const state = loadState(
-    statePath,
+const savedState = (path: string) =>
+  loadState(
+    path,
     screen.getAllDisplays().map((d) => d.workArea),
   );
+
+/** The screen the window opens on. */
+export function windowDisplay(path: string) {
+  const { x, y, width, height } = savedState(path).bounds;
+  if (x === undefined || y === undefined) return screen.getPrimaryDisplay();
+  return screen.getDisplayMatching({ x, y, width, height });
+}
+
+export function createWindow({ url, preload, statePath, appOrigins, launch }: WindowOptions) {
+  const state = savedState(statePath);
   const win = new BrowserWindow({
     ...state.bounds,
     minWidth: 720,
@@ -92,7 +107,13 @@ export function createWindow({ url, preload, statePath, appOrigins }: WindowOpti
     if (isWebLink(target)) void shell.openExternal(target);
   });
   win.webContents.on("will-attach-webview", (event) => event.preventDefault());
-  win.once("ready-to-show", () => win.show());
+  win.once("ready-to-show", async () => {
+    await launch?.covered;
+    if (win.isDestroyed()) return;
+    win.show();
+    // The first paint comes before the threads do.
+    setTimeout(() => !win.isDestroyed() && void launch?.ready(win), SETTLE_MS);
+  });
   void win.loadURL(url);
   return win;
 }

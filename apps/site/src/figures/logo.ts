@@ -96,7 +96,7 @@ export function startLogo() {
     requestAnimationFrame(frame);
   };
 
-  setTimeout(turn, "intro" in document.documentElement.dataset ? 1800 : 800);
+  setTimeout(turn, 800);
   setInterval(turn, EVERY);
   document.addEventListener("pointerover", ({ target, relatedTarget }) => {
     const logo = target instanceof Element && target.closest("[data-logo]");

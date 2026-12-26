@@ -179,5 +179,8 @@ describe("Nok's own tools", () => {
     expect(
       summarizeTool("mcp__nok__nok_terminal_write", { key: "ctrl-c" }, undefined),
     ).toMatchObject({ kind: "run", verb: "Type", target: "ctrl-c" });
+    expect(
+      summarizeTool("mcp__nok__nok_terminal_run", { command: "pnpm dev" }, undefined),
+    ).toMatchObject({ kind: "run", verb: "Run", target: "pnpm dev" });
   });
 });

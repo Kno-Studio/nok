@@ -3,6 +3,7 @@
 :root {
   color-scheme: light dark;
   --nok-window-inset: 0px;
+  --nok-shadow-rest: 0 1px 3px light-dark(oklch(0 0 0 / 0.05), oklch(0 0 0 / 0.2));
   --nok-shadow-float:
     0 4px 12px light-dark(oklch(0 0 0 / 0.08), oklch(0 0 0 / 0.4)),
     0 16px 40px light-dark(oklch(0 0 0 / 0.1), oklch(0 0 0 / 0.5));

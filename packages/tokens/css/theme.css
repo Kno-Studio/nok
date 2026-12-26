@@ -82,6 +82,7 @@
   --spacing-window-inset: var(--nok-window-inset);
   --spacing-toggle-inset: calc(var(--nok-window-inset) + 42px);
   --shadow-*: initial;
+  --shadow-rest: var(--nok-shadow-rest);
   --shadow-float: var(--nok-shadow-float);
   --ease-*: initial;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
