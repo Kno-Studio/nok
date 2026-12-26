@@ -18,4 +18,41 @@ import Page from "../layouts/Page.astro";
     line-height: var(--text-hero--line-height);
     letter-spacing: var(--text-hero--letter-spacing);
   }
+
+  .roadmap :global(h3) {
+    margin-top: 32px;
+    font-weight: 600;
+  }
+
+  .roadmap :global(.contains-task-list) {
+    gap: 10px 28px;
+    padding-left: 0;
+    list-style: none;
+  }
+
+  .roadmap :global(.task-list-item) {
+    position: relative;
+    padding-left: 26px;
+  }
+
+  .roadmap :global(input) {
+    position: absolute;
+    top: 0.42em;
+    left: 0;
+    width: 12px;
+    height: 12px;
+    border: 1px solid var(--color-ink);
+    appearance: none;
+  }
+
+  .roadmap :global(input:checked) {
+    background-color: var(--color-ink);
+    box-shadow: inset 0 0 0 2px var(--color-paper);
+  }
+
+  @media (width >= 48rem) {
+    .roadmap :global(.contains-task-list) {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
 </style>

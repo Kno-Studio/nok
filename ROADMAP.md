@@ -1,29 +1,79 @@
 # Roadmap
 
-The order may change. To ask for something, [open an issue](https://github.com/Kno-Studio/nok/issues).
+What works today, and what's left. To ask for something, [open an issue](https://github.com/Kno-Studio/nok/issues).
+
+## Done
+
+### Agents
+
+- [x] Claude Code, Codex and Antigravity
+- [x] Change agent, model or thinking effort in a thread
+- [x] See how much of your plan you've used
+- [x] See an agent's sub-agents as their own threads
+
+### Projects
+
+- [x] Open any folder
+- [x] Spaces: one task across several repos
+- [x] Profiles, such as Work and Personal
+- [x] Memory for everything and for each profile
+
+### Threads
+
+- [x] Four permission modes
+- [x] See a plan before anything changes
+- [x] Edit a message, rewind or fork
+- [x] A separate copy of the code for a thread, with worktrees
+- [x] Continue sessions you started in Claude Code or Codex
+- [x] Send images
+- [x] Notifications
+
+### Tools
+
+- [x] See changes and commit them
+- [x] Files, terminals and a browser
+- [x] Agents can use the terminals and the browser
+- [x] Commit history and GitHub pull requests
+- [x] Text search across every repo in a space
+- [x] Back up and restore
+
+## In the next version
+
+Built, but not in the download yet.
+
+- [x] Move panes anywhere and save layouts
+- [x] Answer an agent's questions in the app
+- [x] Allow a command until you quit
+- [x] Install Claude Code and Codex from Nok
+- [x] A window to manage projects
+- [x] Four refreshed themes
+- [x] A new welcome
 
 ## Now
 
-- Finish Grok Build support
-- Add OpenCode, then any agent that supports [ACP](https://agentclientprotocol.com)
-- Combine open projects into a space
+- [ ] Finish Grok Build. It works, but not every feature is tested
+- [ ] Add OpenCode
+- [ ] Add any agent that supports [ACP](https://agentclientprotocol.com)
+- [ ] Combine open projects into a space
 
 ## Next
 
-- Agents that split a task into several threads
-- Faster, more exact code search
-- Memory for each space and repo
-- Edit memory in the app
-- Search old threads
-- Automatic updates
-- No macOS warning on first open
+- [ ] Agents that split a task into several threads
+- [ ] Clean up old worktrees
+- [ ] Search that knows functions and types, not just text
+- [ ] Memory for each space and repo
+- [ ] Edit memory in the app
+- [ ] Search old threads
+- [ ] Automatic updates
+- [ ] No macOS warning on first open
 
 ## Later
 
-- Phone app
-- Skills shared by every agent
-- Warnings when a change in one repo breaks another
-- Windows and Linux
+- [ ] Push and open pull requests from Nok
+- [ ] Phone app
+- [ ] Skills shared by every agent
+- [ ] Warnings when a change in one repo breaks another
+- [ ] Windows and Linux
 
 ## Not planned
 
