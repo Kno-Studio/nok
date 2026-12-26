@@ -1,10 +1,8 @@
 ---
-import { Image } from "astro:assets";
-import app from "../assets/app.jpg";
 import Button from "../components/Button.astro";
 import Drawing from "../components/Drawing.astro";
 import Feature from "../components/Feature.astro";
-import Frame from "../components/Frame.astro";
+import Film from "../components/Film.astro";
 import Pair from "../components/Pair.astro";
 import Permissions from "../components/Permissions.astro";
 import Section from "../components/Section.astro";
@@ -25,7 +23,27 @@ const panes = [
   },
 ];
 
-const tools = [
+const details = [
+  {
+    title: "Your accounts",
+    text: "Agents use your own sign-in. Nok never reads your passwords or tokens.",
+  },
+  {
+    title: "Your threads",
+    text: "They're saved on your Mac, in ~/.nok.",
+  },
+  {
+    title: "Your code",
+    text: "It goes only to the agent's provider.",
+  },
+  {
+    title: "Your editor",
+    text: "Open files in VS Code, Cursor or Zed.",
+  },
+  {
+    title: "Your limits",
+    text: "See how much of your Claude or Codex plan is left.",
+  },
   {
     title: "Terminal",
     text: "Run your own commands in the thread's folder.",
@@ -45,33 +63,6 @@ const tools = [
   {
     title: "Commits and pull requests",
     text: "See your git history and GitHub pull requests.",
-  },
-  {
-    title: "Usage limits",
-    text: "See how much of your Claude or Codex plan is left.",
-  },
-  {
-    title: "Your editor",
-    text: "Open files in VS Code, Cursor or Zed.",
-  },
-  {
-    title: "Keyboard",
-    text: "Press ⌘K to find any action.",
-  },
-];
-
-const local = [
-  {
-    title: "Your accounts",
-    text: "Agents use your own sign-in. Nok never reads your passwords or tokens.",
-  },
-  {
-    title: "Your threads",
-    text: "They're saved on your Mac, in ~/.nok.",
-  },
-  {
-    title: "Your code",
-    text: "It goes only to the agent's provider.",
   },
 ];
 
@@ -112,18 +103,18 @@ const questions = [
   description="Nok runs Claude Code, Codex, Antigravity and Grok Build on your Mac, with the accounts you already have."
 >
   <section class="pt-6">
-    <div class="marks" aria-hidden="true"></div>
-    <h1 class="mt-3 -ml-0.5 text-hero font-medium text-balance md:whitespace-nowrap">
+    <div data-roll class="marks" aria-hidden="true"></div>
+    <h1 data-roll class="mt-3 -ml-0.5 text-hero font-medium text-balance md:whitespace-nowrap">
       Your coding agents, <br class="max-md:hidden" />in one app.
     </h1>
-    <div class="mt-7 mb-5 flex flex-wrap items-end justify-between gap-6">
+    <div data-roll class="mt-7 mb-5 flex flex-wrap items-end justify-between gap-6">
       <p class="max-w-lead text-lead text-pretty">
         Nok runs Claude Code, Codex, Antigravity and Grok Build on your Mac, with the accounts you
         already have.
       </p>
       <Button href="/download">Download for Mac</Button>
     </div>
-    <div class="marks mb-6" aria-hidden="true"></div>
+    <div data-roll class="marks mb-6" aria-hidden="true"></div>
   </section>
 
   <div id="features">
@@ -131,7 +122,7 @@ const questions = [
       <Feature
         figure="spaces"
         frame="Spaces"
-        label="One line running through three stacks of paper"
+        label="Two linked rings of particles, changing places with each other"
         title="One task, across every repo it needs"
         tags={["shop-api", "shop-web"]}
       >
@@ -140,7 +131,7 @@ const questions = [
       <Feature
         figure="agents"
         frame="Agents"
-        label="Nested outlines turning from one shape into another"
+        label="Particles on fine lines, streaming from one solid shape into the next"
         title="Change agents without starting again"
         tags={["Claude Code", "Codex", "Antigravity", "Grok Build"]}
       >
@@ -149,19 +140,10 @@ const questions = [
     </Pair>
   </div>
 
-  <section class="border-t border-line pt-5">
-    <Frame title="Storefront">
-      <div class="max-md:h-112 max-md:overflow-hidden">
-        <Image
-          src={app}
-          widths={[760, 1360, 2000, 2720]}
-          sizes="(width < 48rem) 760px, 100vw"
-          alt="Nok with a finished change across two repos, asking before it runs the tests"
-          class="print block w-full max-md:-ml-36 max-md:w-190 max-md:max-w-none"
-        />
-      </div>
-    </Frame>
-    <dl class="mt-5 grid gap-6 md:grid-cols-3">
+  <section>
+    <div data-roll class="mb-10 border-t border-line md:mb-16"></div>
+    <Film />
+    <dl data-roll class="mt-6 grid gap-6 md:grid-cols-3">
       {
         panes.map(({ title, text }) => (
           <div>
@@ -184,7 +166,7 @@ const questions = [
     <Feature
       figure="worktrees"
       frame="Worktrees"
-      label="Bundles of lines leaving a main line and coming back to it"
+      label="Streams of particles leaving a main stream and coming back to it"
       title="Give a task its own copy"
       tags={["one branch per thread", "off by default"]}
     >
@@ -193,7 +175,7 @@ const questions = [
     <Feature
       figure="memory"
       frame="Memory"
-      label="Rows of lines that all carry the same two peaks"
+      label="A sheet of particle lines with two peaks, read from back to front"
       title="Write your rules once"
       tags={["GLOBAL.md", "MEMORY.md"]}
     >
@@ -201,28 +183,17 @@ const questions = [
     </Feature>
   </Pair>
 
-  <Section title="Everything else is close by">
-    <p slot="intro">Your tools open next to the thread.</p>
-    <dl class="grid border-t border-line sm:grid-cols-2 sm:gap-x-7 lg:grid-cols-4">
+  <Section title="Yours, on your Mac">
+    <p slot="intro">No account, no server, no tracking. Your tools open next to the thread.</p>
+    <dl
+      data-roll
+      class="grid border-t border-line md:grid-flow-col md:grid-cols-2 md:grid-rows-5 md:gap-x-7"
+    >
       {
-        tools.map(({ title, text }) => (
-          <div class="border-b border-line py-5 lg:min-h-44">
-            <dt class="text-title font-medium">{title}</dt>
-            <dd class="mt-3 max-w-80 text-pretty text-soft">{text}</dd>
-          </div>
-        ))
-      }
-    </dl>
-  </Section>
-
-  <Section title="It runs on your Mac">
-    <p slot="intro">No account, no server, no tracking.</p>
-    <dl class="grid gap-7 md:grid-cols-3">
-      {
-        local.map(({ title, text }) => (
-          <div class="border-t border-ink pt-4">
-            <dt class="text-title font-medium">{title}</dt>
-            <dd class="mt-3 max-w-96 text-pretty text-soft">{text}</dd>
+        details.map(({ title, text }) => (
+          <div class="grid grid-cols-[2fr_3fr] gap-x-5 border-b border-line py-4 md:gap-x-7 xl:grid-cols-2">
+            <dt class="font-medium">{title}</dt>
+            <dd class="text-pretty text-soft">{text}</dd>
           </div>
         ))
       }
@@ -230,10 +201,11 @@ const questions = [
   </Section>
 
   <Section id="questions" title="Questions" beside>
-    <div class="border-t border-line">
+    <div>
+      <div data-roll class="border-t border-line"></div>
       {
         questions.map(({ ask, answer }) => (
-          <details class="group border-b border-line">
+          <details data-roll class="group border-b border-line">
             <summary class="flex items-baseline justify-between gap-4 py-4 text-title font-medium marker:content-none [&::-webkit-details-marker]:hidden">
               {ask}
               <span aria-hidden="true" class="font-mono font-normal group-open:rotate-45">
@@ -248,10 +220,14 @@ const questions = [
   </Section>
 
   <section>
-    <Drawing name="mark" title="Nok" label="The Nok logo trailing copies of itself" wide />
-    <div class="flex flex-wrap items-end justify-between gap-6 pt-8 pb-16">
+    <Drawing name="mark" title="Nok" label="The Nok logo, trailing copies of itself that come apart into particles" wide />
+    <div data-roll class="flex flex-wrap items-end justify-between gap-6 pt-8 pb-16">
       <h2 class="text-section font-medium text-balance">Bring the agents you have.</h2>
       <Button href="/download">Download for Mac</Button>
     </div>
   </section>
 </Page>
+
+<script>
+  import "../roll/index.ts";
+</script>

@@ -1,51 +1,22 @@
 ---
-import { Image } from "astro:assets";
-import app from "../assets/app.jpg";
-import Frame from "./Frame.astro";
-
 const modes = [
-  { name: "Supervised", edits: "Asks", commands: "Asks" },
-  { name: "Auto-edit", edits: "Goes ahead", commands: "Asks" },
-  { name: "Auto", edits: "Goes ahead", commands: "Goes ahead, with the agent's own safety check" },
-  { name: "Full access", edits: "Goes ahead", commands: "Goes ahead" },
+  { name: "Supervised", text: "Asks before it edits a file or runs a command." },
+  { name: "Auto-edit", text: "Edits files. Asks before it runs a command." },
+  { name: "Auto", text: "Does both, with the agent's own safety check. New threads start here." },
+  { name: "Full access", text: "Does both without asking. Only in folders you trust." },
 ];
 ---
 
-<div class="grid items-start gap-7 md:grid-cols-2">
-  <Frame title="Approval">
-    <div class="relative aspect-12/7 overflow-hidden">
-      <Image
-        src={app}
-        widths={[1100, 1700, 2400]}
-        sizes="(width < 48rem) 230vw, 115vw"
-        alt="Nok asking before it runs pnpm -r test, with buttons to decline or approve"
-        class="print absolute top-[-126%] left-[-45%] w-[229%] max-w-none"
-      />
-    </div>
-  </Frame>
-  <div>
-    <table class="w-full border-collapse text-left">
-      <thead class="font-mono text-label">
-        <tr class="border-b border-ink">
-          <th scope="col" class="pb-2 font-normal">Mode</th>
-          <th scope="col" class="pb-2 font-normal">Editing files</th>
-          <th scope="col" class="pb-2 font-normal">Running commands</th>
-        </tr>
-      </thead>
-      <tbody>
-        {
-          modes.map(({ name, edits, commands }) => (
-            <tr class="border-b border-line align-top">
-              <th scope="row" class="py-3 pr-4 font-medium whitespace-nowrap">{name}</th>
-              <td class="py-3 pr-4 text-soft">{edits}</td>
-              <td class="py-3 text-soft">{commands}</td>
-            </tr>
-          ))
-        }
-      </tbody>
-    </table>
-    <p class="mt-5 max-w-lg text-pretty text-soft">
-      New threads start in Auto. Full access works only in folders you trust.
-    </p>
-  </div>
-</div>
+<dl
+  data-roll
+  class="grid grid-cols-2 gap-x-5 border-t border-line md:gap-x-7 xl:grid-cols-4 xl:*:relative xl:*:not-first:before:absolute xl:*:not-first:before:inset-y-0 xl:*:not-first:before:-left-3.5 xl:*:not-first:before:border-l xl:*:not-first:before:border-dotted xl:*:not-first:before:border-line"
+>
+  {
+    modes.map(({ name, text }) => (
+      <div class="py-5">
+        <dt class="font-medium md:text-title">{name}</dt>
+        <dd class="mt-2 max-w-80 text-pretty text-soft md:mt-3">{text}</dd>
+      </div>
+    ))
+  }
+</dl>

@@ -11,7 +11,7 @@ interface Props {
 const { name, title, label, wide = false } = Astro.props;
 ---
 
-<Frame title={title} motion>
+<Frame title={title} motion roll={wide}>
   <canvas
     data-figure={name}
     role="img"
