@@ -51,6 +51,7 @@ import {
 import type { OpenJob } from "../pty/terminals.ts";
 import { rpcError } from "../rpc-error.ts";
 import type { RegisterTools, ToolScope } from "../tools/scope.ts";
+import { briefFor } from "./brief.ts";
 import { type CommandEdits, createCommandEdits } from "./command-edits.ts";
 import { buildHandoff, remember, withHandoff } from "./handoff.ts";
 import {
@@ -527,7 +528,17 @@ export function createThreadManager({
         branchAt: thread.branching ? thread.checkpoint : undefined,
         model: thread.model,
         effort: thread.effort,
-        systemPrompt: thread.systemPrompt,
+        systemPrompt: [
+          briefFor({
+            repos,
+            worktree: thread.mode === "worktree",
+            tools: toolsFor !== undefined,
+          }),
+          // After the brief, so the user's own rules have the last word.
+          thread.systemPrompt,
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
         permission: turnMode(thread),
         env: thread.spaceId ? gitEnv(gitIdentity(thread.spaceId)) : {},
         signal: controller.signal,

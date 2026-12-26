@@ -64,6 +64,8 @@ describe("global memory", () => {
     await waitIdle(1);
     threads.send(id, "two");
     await waitIdle(2);
-    expect(adapter.inputs.map((i) => i.systemPrompt)).toEqual(["rules v1", "rules v1"]);
+    const told = adapter.inputs.map((i) => i.systemPrompt);
+    expect(told[0]).toMatch(/\n\nrules v1$/);
+    expect(told[1]).toBe(told[0]);
   });
 });
