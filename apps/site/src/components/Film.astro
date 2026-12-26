@@ -1,0 +1,33 @@
+---
+import phoneStill from "../assets/film-phone.jpg?url";
+import phone from "../assets/film-phone.mp4?url";
+import wideStill from "../assets/film-wide.jpg?url";
+import wide from "../assets/film-wide.mp4?url";
+import Frame from "./Frame.astro";
+
+const films = [
+  { src: wide, still: wideStill, class: "aspect-17/10 max-md:hidden" },
+  { src: phone, still: phoneStill, class: "aspect-24/31 md:hidden" },
+];
+const label =
+  "Nok renames a field in an API and a web app, asks before it runs the tests, and shows that they pass";
+---
+
+<Frame title="Storefront" motion roll>
+  {
+    films.map(({ src, still, class: size }) => (
+      <video
+        data-film
+        src={src}
+        poster={still}
+        aria-label={label}
+        muted
+        loop
+        playsinline
+        disablepictureinpicture
+        preload="none"
+        class:list={["block w-full", size]}
+      />
+    ))
+  }
+</Frame>
