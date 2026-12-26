@@ -8,7 +8,7 @@ const changelog = defineCollection({
     base: "./src/content/changelog",
     generateId: ({ entry }) => entry.replace(/\.md$/, ""),
   }),
-  schema: z.object({ version: z.string(), date: z.coerce.date(), megabytes: z.number() }),
+  schema: z.object({ version: z.string(), date: z.coerce.date() }),
 });
 
 const docs = defineCollection({

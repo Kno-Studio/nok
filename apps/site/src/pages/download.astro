@@ -4,11 +4,11 @@ import Columns from "../components/Columns.astro";
 import Details from "../components/Details.astro";
 import Drawing from "../components/Drawing.astro";
 import Section from "../components/Section.astro";
-import { dmgUrl, RELEASES } from "../config.ts";
+import { RELEASES } from "../config.ts";
+import { latestDownload } from "../download.ts";
 import Page from "../layouts/Page.astro";
-import { releases } from "../releases.ts";
 
-const [{ data }] = await releases();
+const { version, url, megabytes } = await latestDownload();
 const steps = [
   { title: "Open the file", text: "Double-click the .dmg you downloaded." },
   { title: "Move Nok", text: "Drag it to Applications." },
@@ -45,9 +45,9 @@ const details = [
     <h1 class="mt-3 -ml-0.5 text-hero font-medium">Download Nok</h1>
     <div class="mt-7 mb-5 flex flex-wrap items-end justify-between gap-6">
       <p class="max-w-lead text-lead text-pretty">
-        For Macs with an M1 chip or later. Version {data.version}, {data.megabytes} MB.
+        For Macs with an M1 chip or later. Version {version}{megabytes && `, ${megabytes} MB`}.
       </p>
-      <Button href={dmgUrl(data.version)}>Download the .dmg</Button>
+      <Button href={url}>Download the .dmg</Button>
     </div>
     <div class="marks mb-6" aria-hidden="true"></div>
     <Drawing name="mark" title="Nok" label="The Nok logo, trailing copies of itself that come apart into particles" wide />
