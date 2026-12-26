@@ -1,5 +1,6 @@
 import { luck } from "../figures/beads.ts";
 import { clamp, type Point, trace } from "../figures/canvas.ts";
+import { onTheme, siteColor } from "../theme.ts";
 import { type Edge, edges } from "./outline.ts";
 
 /** Room around a button for its lines. */
@@ -9,7 +10,10 @@ const LINES = 7;
 const LET_GO = 320;
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const ink = getComputedStyle(document.documentElement).getPropertyValue("--color-ink");
+let ink = siteColor("ink");
+onTheme(() => {
+  ink = siteColor("ink");
+});
 const canvas = document.createElement("canvas");
 const g = canvas.getContext("2d");
 // Behind the page's words, in front of its paper.

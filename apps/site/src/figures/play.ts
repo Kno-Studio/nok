@@ -1,3 +1,4 @@
+import { onTheme, siteColor } from "../theme.ts";
 import type { Pointer } from "./canvas.ts";
 import { redrawCopies } from "./copies.ts";
 import { playFilms } from "./film.ts";
@@ -14,9 +15,8 @@ interface Figure {
   pointer: Pointer;
 }
 
-const css = getComputedStyle(document.documentElement);
-const color = (name: string) => css.getPropertyValue(`--color-${name}`);
-const colors = { ink: color("ink"), paper: color("paper"), dots: color("line") };
+const read = () => ({ ink: siteColor("ink"), paper: siteColor("paper"), dots: siteColor("line") });
+let colors = read();
 
 function paint({ canvas, g, name, t, twins, pointer }: Figure) {
   const ratio = Math.min(devicePixelRatio || 1, 2);
@@ -128,6 +128,11 @@ for (const figure of figures) {
 }
 document.addEventListener("click", ({ target }) => {
   if (target instanceof Element && target.closest("[data-motion]")) play(!playing);
+});
+
+onTheme(() => {
+  colors = read();
+  figures.forEach(paint);
 });
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");

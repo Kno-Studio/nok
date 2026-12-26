@@ -29,11 +29,22 @@ const quiet = `${tag} bg-wash hover:bg-ink hover:text-paper`;
         </button>
       )
     }
-    {links.map(({ href, text, extra }) => <a href={href} class:list={[quiet, extra && "max-[24rem]:hidden"]}>{text}</a>)}
+    {links.map(({ href, text, extra }) => <a href={href} class:list={[quiet, extra && "max-[26rem]:hidden"]}>{text}</a>)}
   </nav>
-  <a href="/download" data-pull class:list={[tag, "pull"]}>Download</a>
+  <div class="flex gap-0.5">
+    <button type="button" data-theme-switch aria-label="Dark mode" title="Dark mode" class={quiet}>
+      <svg viewBox="0 0 12 12" class="size-3" aria-hidden="true">
+        <circle cx="6" cy="6" r="5.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M6 .75a5.250 5.250 0 0 1 0 10.500Z" fill="currentColor" />
+      </svg>
+    </button>
+    <a href="/download" data-pull class:list={[tag, "pull"]}>Download</a>
+  </div>
 </header>
 
 <script>
   import "../pull/index.ts";
+  import { startTheme } from "../theme.ts";
+
+  startTheme();
 </script>
