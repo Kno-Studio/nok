@@ -30,6 +30,7 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 - [x] A separate copy of the code for a thread, with worktrees
 - [x] Continue sessions you started in Claude Code or Codex
 - [x] Send images
+- [x] Dictate a message
 - [x] Notifications
 
 ### Tools
@@ -37,8 +38,10 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 - [x] See changes and commit them
 - [x] Files, terminals and a browser
 - [x] Move panes anywhere and save layouts
-- [x] Four themes
+- [x] Five themes
 - [x] Agents can use the terminals and the browser
+- [x] Run a command from a reply, and the agent sees the result
+- [x] Change the theme from ⌘K
 - [x] Commit history and GitHub pull requests
 - [x] Text search across every repo in a space
 - [x] Back up and restore
