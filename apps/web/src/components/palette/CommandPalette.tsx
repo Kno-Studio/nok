@@ -12,24 +12,28 @@ import {
 } from "@nok/ui/components/command";
 import { Kbd } from "@nok/ui/components/kbd";
 import { StatusMark } from "@nok/ui/components/status-mark";
-import { MessageSquare, UserRound } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { paletteScore } from "@/lib/palette-match";
 import { markFor } from "@/lib/thread-mark";
 import { age } from "@/lib/time";
 import { Keys } from "@/shortcuts/Keys";
+import { byRecent, noteCommand, recentCommands } from "@/state/recent-commands";
 import { getSession, useNok } from "@/state/session";
 import { showThread, ui, useUi } from "@/state/ui";
-import { usePaletteCommands } from "./commands";
+import { type PaletteCommand, usePaletteCommands } from "./commands";
 
 /** Shown before you type; searching looks through all of them. */
 const RECENT = 5;
+const GROUPS = ["Commands", "Themes", "Profiles"] as const;
+
+const matchedText = (label: string, keywords = "") => `${label} ${keywords}`;
 
 function Item({
   id,
   icon,
   label,
-  keywords = "",
+  keywords,
   meta,
   onSelect,
 }: {
@@ -43,7 +47,7 @@ function Item({
   return (
     <CommandItem
       value={id}
-      keywords={[label, keywords]}
+      keywords={[matchedText(label, keywords)]}
       onSelect={() => {
         ui.set({ paletteOpen: false });
         onSelect();
@@ -80,7 +84,24 @@ function ThreadItem({ thread, space }: { thread: ThreadState; space: string }) {
   );
 }
 
-/** ⌘K: recent threads, every command, and a search through both. */
+function CommandRow({ command }: { command: PaletteCommand }) {
+  const { id, icon: Icon, label, keywords, keys, current, run } = command;
+  return (
+    <Item
+      id={id}
+      icon={<Icon strokeWidth={1.75} />}
+      label={label}
+      keywords={keywords}
+      meta={current ? "Current" : keys && <Keys id={keys} />}
+      onSelect={() => {
+        noteCommand(id);
+        run();
+      }}
+    />
+  );
+}
+
+/** ⌘K: recent threads, recent commands, every other command, and a search through both. */
 export function CommandPalette() {
   const open = useUi((s) => s.paletteOpen);
   return (
@@ -99,14 +120,32 @@ function Palette() {
   const [search, setSearch] = useState("");
   const spaces = useNok((s) => s.spaces);
   const threads = useNok((s) => s.threads);
-  const profiles = useNok((s) => s.profiles);
-  const commands = usePaletteCommands();
-  const session = getSession();
+  // Read once, so the list doesn't jump as the palette closes.
+  const [used] = useState(recentCommands);
+  const commands = byRecent(usePaletteCommands(), used);
+  // A search ranks everything together, and equal matches stay in recent order.
+  const recentlyUsed = search
+    ? []
+    : commands.filter(({ id }) => used.includes(id)).slice(0, RECENT);
+  const groups = [
+    { heading: "Recently used", items: recentlyUsed },
+    ...GROUPS.map((group) => ({
+      heading: group,
+      items: commands.filter((c) => c.group === group && !recentlyUsed.includes(c)),
+    })),
+  ];
 
   const recent = threads.order
     .flatMap((id) => threads.byId[id] ?? [])
     .sort((a, b) => (b.statusAt ?? 0) - (a.statusAt ?? 0));
   const shown = search ? recent : recent.filter((t) => !t.parent).slice(0, RECENT);
+
+  // cmdk sorts items inside a group, but not the groups.
+  if (search) {
+    const best = ({ items }: (typeof groups)[number]) =>
+      Math.max(0, ...items.map((c) => paletteScore(matchedText(c.label, c.keywords), search)));
+    groups.sort((a, b) => best(b) - best(a));
+  }
 
   return (
     <Command loop filter={(_, query, keywords) => paletteScore(keywords?.join(" ") ?? "", query)}>
@@ -115,7 +154,8 @@ function Palette() {
         value={search}
         onValueChange={setSearch}
       />
-      <CommandList>
+      {/* cmdk moves rows while it searches. A new list puts them back. */}
+      <CommandList key={search ? "search" : "all"}>
         <CommandEmpty>Nothing matches “{search}”.</CommandEmpty>
         {shown.length > 0 && (
           <CommandGroup heading={search ? "Threads" : "Recent threads"}>
@@ -128,35 +168,15 @@ function Palette() {
             ))}
           </CommandGroup>
         )}
-        <CommandGroup heading="Commands">
-          {commands.map(({ id, icon: Icon, label, keywords, keys, run }) => (
-            <Item
-              key={id}
-              id={id}
-              icon={<Icon strokeWidth={1.75} />}
-              label={label}
-              keywords={keywords}
-              meta={keys && <Keys id={keys} />}
-              onSelect={run}
-            />
-          ))}
-        </CommandGroup>
-        {profiles && profiles.length > 1 && (
-          <CommandGroup heading="Profiles">
-            {profiles.map((profile) => (
-              <Item
-                key={profile.id}
-                id={`profile-${profile.id}`}
-                icon={<UserRound strokeWidth={1.75} />}
-                label={`Switch to ${profile.name}`}
-                keywords="profile"
-                onSelect={() => {
-                  session.selectProfile(profile.id);
-                  showThread();
-                }}
-              />
-            ))}
-          </CommandGroup>
+        {groups.map(
+          ({ heading, items }) =>
+            items.length > 0 && (
+              <CommandGroup key={heading} heading={heading}>
+                {items.map((command) => (
+                  <CommandRow key={command.id} command={command} />
+                ))}
+              </CommandGroup>
+            ),
         )}
       </CommandList>
       <CommandFooter>

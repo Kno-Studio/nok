@@ -11,7 +11,9 @@ import {
   Keyboard,
   LayoutPanelLeft,
   type LucideIcon,
+  Monitor,
   Moon,
+  Palette,
   PanelLeft,
   PanelRight,
   Settings,
@@ -20,14 +22,16 @@ import {
   SquareTerminal,
   Sun,
   UserPlus,
+  UserRound,
 } from "lucide-react";
 import { useResolvedTheme } from "@/hooks/useResolvedTheme";
 import { PRESETS } from "@/lib/layout-presets";
 import type { ShortcutId } from "@/shortcuts/registry";
+import { PALETTES, setAppearance, useAppearance } from "@/state/appearance";
 import { applyPreset, toggleSidebar, useLayout } from "@/state/layout";
 import { openFolder } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
-import { openProjects, openSettings, setTheme, showThread, ui } from "@/state/ui";
+import { openProjects, openSettings, setTheme, showThread, ui, useUi } from "@/state/ui";
 import {
   findFile,
   showBrowser,
@@ -39,15 +43,64 @@ import {
 
 export interface PaletteCommand {
   id: string;
+  group: "Commands" | "Themes" | "Profiles";
   label: string;
   icon: LucideIcon;
   /** Other words someone may type for it. */
   keywords?: string;
   keys?: ShortcutId;
+  /** The choice in use now. */
+  current?: boolean;
   run: () => void;
 }
 
 export function usePaletteCommands(): PaletteCommand[] {
+  const commands = useCommands().map((command) => ({ ...command, group: "Commands" as const }));
+  return [...commands, ...useThemes(), ...useProfiles()];
+}
+
+function useThemes(): PaletteCommand[] {
+  const current = useAppearance((a) => a.palette);
+  const mode = useUi((s) => s.theme);
+  return [
+    ...PALETTES.map(({ id, label }) => ({
+      id: `theme-${id}`,
+      group: "Themes" as const,
+      label: `Theme: ${label}`,
+      icon: Palette,
+      keywords: "appearance colours colors",
+      current: id === current,
+      run: () => setAppearance({ palette: id }),
+    })),
+    {
+      id: "mode-system",
+      group: "Themes",
+      label: "Match the system's light or dark mode",
+      icon: Monitor,
+      keywords: "theme appearance auto",
+      current: mode === "system",
+      run: () => setTheme("system"),
+    },
+  ];
+}
+
+function useProfiles(): PaletteCommand[] {
+  const profiles = useNok((s) => s.profiles);
+  if (!profiles || profiles.length < 2) return [];
+  return profiles.map(({ id, name }) => ({
+    id: `profile-${id}`,
+    group: "Profiles",
+    label: `Switch to ${name}`,
+    icon: UserRound,
+    keywords: "profile",
+    run: () => {
+      getSession().selectProfile(id);
+      showThread();
+    },
+  }));
+}
+
+function useCommands(): Omit<PaletteCommand, "group">[] {
   const dark = useResolvedTheme() === "dark";
   const inThread = useNok((s) => s.activeThreadId !== null);
   const saved = useLayout((s) => s.saved);
