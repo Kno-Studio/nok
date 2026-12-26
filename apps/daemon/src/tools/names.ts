@@ -7,6 +7,7 @@ export const NOK_TOOLS = [
   "nok_repo_map",
   "nok_terminals",
   "nok_terminal_read",
+  "nok_terminal_run",
   "nok_terminal_write",
   "nok_browser_open",
   "nok_browser_read",

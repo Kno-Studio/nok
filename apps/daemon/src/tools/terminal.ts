@@ -93,11 +93,39 @@ export function terminalTools(terminals: Terminals, scope: ToolScope): RegisterT
     );
 
     server.registerTool(
+      "nok_terminal_run",
+      {
+        title: "Run in a terminal",
+        description:
+          "Run a command in a terminal tab beside the chat, where the user can watch and stop it. Use it for dev servers, watchers and anything else that keeps running, and when the user wants a command in their terminal. Never start those in your own shell. Uses a free shell of this thread, or opens a new one. Returns the output once the command ends or its server is up; one still going then keeps running, and nok_terminal_read shows more. The user approves the command.",
+        inputSchema: {
+          command: z.string().trim().min(1).max(4000),
+          wait_seconds: z.number().min(1).max(50).default(30),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+      },
+      answer(async ({ command, wait_seconds }: { command: string; wait_seconds: number }) => {
+        notInPlanMode(scope);
+        if (CONTROL.test(command)) throw new Error("A command can't hold control characters.");
+        const { threadId, spaceId, cwd } = scope;
+        await askUser(scope, "nok_terminal_run", { command, cwd });
+        scope.granted.add("terminal");
+        const { terminal, report } = terminals.exec({ threadId, spaceId, cwd, ...SIZE, command });
+        const id = shortId(terminal);
+        const ran = await Promise.race([report, wait(wait_seconds * 1000).then(() => "slow")]);
+        if (ran === null) return text("The user closed the terminal.");
+        if (typeof ran === "string") return show(terminal, 80);
+        const state = { finished: "finished", running: "still running", ended: "shell ended" };
+        return text(`[${id}] ${state[ran.state]}\n\n${ran.output || "(no output)"}`);
+      }),
+    );
+
+    server.registerTool(
       "nok_terminal_write",
       {
         title: "Type in a terminal",
         description:
-          "Type in a shell tab the user sees, then return what it shows. Use it when they want something in their terminal, or to answer a program waiting there; for your own commands use your own shell tool. Opens a shell when none is open. The user approves what you type.",
+          "Type in a shell tab the user sees, then return what it shows. Use it to answer a program waiting there, or to stop one with ctrl-c. To run a command, use nok_terminal_run. Opens a shell when none is open. The user approves what you type.",
         inputSchema: {
           terminal: terminalId,
           text: z.string().max(10_000).default(""),

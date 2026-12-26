@@ -66,7 +66,7 @@ describe("permission modes in threads", () => {
     await idle();
     expect(seen.inputs[0]).toMatchObject({
       permission: "auto_edit",
-      systemPrompt: "memory for sp_1",
+      systemPrompt: expect.stringMatching(/\n\nmemory for sp_1$/),
       env: { GIT_AUTHOR_NAME: "Sam Shop", GIT_COMMITTER_EMAIL: "sam@example.com" },
     });
   });
@@ -190,7 +190,7 @@ describe("permission modes in threads", () => {
     await second.idle();
     expect(seen.inputs.at(-1)).toMatchObject({
       permission: "plan",
-      systemPrompt: "memory for sp_1",
+      systemPrompt: expect.stringMatching(/\n\nmemory for sp_1$/),
     });
   });
 
