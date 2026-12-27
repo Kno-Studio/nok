@@ -13,6 +13,24 @@ import { releases } from "../releases.ts";
 
 const [latest] = await releases();
 
+const app = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Nok",
+  description:
+    "A Mac app that runs Claude Code, Codex, Antigravity and Grok Build with the accounts you already have.",
+  url: new URL("/", Astro.site),
+  image: new URL("/og.png", Astro.site),
+  downloadUrl: new URL("/download", Astro.site),
+  softwareVersion: latest.data.version,
+  applicationCategory: "DeveloperApplication",
+  operatingSystem: "macOS",
+  processorRequirements: "Apple silicon",
+  license: `${REPO}/blob/main/LICENSE`,
+  sameAs: REPO,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
+
 const modes = [
   {
     title: "Supervised",
@@ -89,9 +107,10 @@ const questions = [
 ---
 
 <Page
-  title="Nok: your coding agents, in one app"
+  title="Nok: run Claude Code and Codex in one Mac app"
   description="Nok runs Claude Code, Codex, Antigravity and Grok Build on your Mac, with the accounts you already have."
 >
+  <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(app)} />
   <section class="pt-6">
     <div data-roll class="marks" aria-hidden="true"></div>
     <h1 data-roll class="mt-3 -ml-0.5 text-hero font-medium text-balance md:whitespace-nowrap">

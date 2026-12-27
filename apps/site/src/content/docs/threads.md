@@ -1,6 +1,6 @@
 ---
 title: Threads
-description: Go back, fork, plan and use worktrees.
+description: Rewind or fork a thread, see an agent's plan before it changes anything, and run tasks side by side in git worktrees.
 group: Use Nok
 order: 4
 ---
@@ -30,7 +30,7 @@ Your files don't change back. Undo those in the Changes pane or with git.
 
 ## Plan
 
-Turn on **Plan** to see the agent's plan before it changes anything.
+Turn on **Plan** to see the agent's plan before it changes anything. When the plan is ready, approve it or ask for changes.
 
 ## Worktree
 
