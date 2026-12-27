@@ -8,6 +8,7 @@ import {
   markRead,
   openQuestions,
   pendingApproval,
+  planReady,
   setChanges,
   type ThreadsState,
 } from "./thread-store.ts";
@@ -455,5 +456,50 @@ describe("answers", () => {
     );
     const next = { kind: "user" as const, id: "u2", text: "Yes", images: [], at: 1 };
     expect(openQuestions({ ...asked, status: "idle", items: [...asked.items, next] })).toBeNull();
+  });
+});
+
+describe("planReady", () => {
+  const plan = (planning: boolean): UnsequencedPush => ({
+    kind: "thread_permission",
+    threadId: "t1",
+    mode: "auto",
+    planning,
+  });
+  const turn = (
+    messageId: string,
+    reason: "completed" | "interrupted" = "completed",
+  ): UnsequencedPush[] => [
+    {
+      kind: "event",
+      threadId: "t1",
+      event: { type: "message", messageId, role: "user", text: messageId },
+    },
+    {
+      kind: "event",
+      threadId: "t1",
+      event: { type: "message", messageId: `a-${messageId}`, role: "assistant", text: "ok" },
+    },
+    { kind: "event", threadId: "t1", event: { type: "done", reason } },
+    { kind: "thread_status", threadId: "t1", status: "idle", turnStartedAt: null },
+  ];
+  const ready = (...pushes: UnsequencedPush[]) => {
+    const stamp = sequencer();
+    const { t1 } = pushes.reduce((s, p) => applyPush(s, stamp(p), "t1"), emptyThreads).byId;
+    return t1 && planReady(t1);
+  };
+
+  it("follows a turn that planned", () => {
+    expect(ready(plan(true), ...turn("u1"))).toBe(true);
+    expect(ready(plan(true), ...turn("u1"), plan(false))).toBe(false);
+  });
+
+  it("isn't offered for switching Plan on after a normal turn", () => {
+    expect(ready(plan(false), ...turn("u1"), plan(true))).toBe(false);
+    expect(ready(plan(false), ...turn("u1"), plan(true), ...turn("u2"))).toBe(true);
+  });
+
+  it("isn't offered for a plan that was stopped", () => {
+    expect(ready(plan(true), ...turn("u1", "interrupted"))).toBe(false);
   });
 });

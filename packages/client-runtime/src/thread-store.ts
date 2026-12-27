@@ -38,7 +38,10 @@ export interface ToolCallView {
 }
 
 export type TranscriptItem =
-  /** `workedMs` is how long the turn it started took, once that has ended. */
+  /**
+   * `workedMs` is how long the turn it started took, once that has ended. `planned` means that
+   * turn was in Plan mode.
+   */
   | {
       kind: "user";
       id: string;
@@ -46,6 +49,7 @@ export type TranscriptItem =
       images: string[];
       at: number | null;
       workedMs?: number;
+      planned?: boolean;
     }
   | {
       kind: "assistant";
@@ -165,6 +169,7 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
               text: event.text,
               images: event.images ?? [],
               at: thread.turnStartedAt,
+              ...(thread.planning && { planned: true }),
             },
           ],
         };
@@ -279,10 +284,14 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
         ...thread,
         items: [...items, { kind: "error", id: `err-${items.length}`, message: event.message }],
       };
-    case "done":
+    case "done": {
+      const asked = items.findLastIndex((it) => it.kind === "user");
       return {
         ...thread,
-        items: items.map((it) => {
+        items: items.map((it, i) => {
+          if (it.kind === "user" && i === asked && event.reason !== "completed") {
+            return { ...it, planned: false };
+          }
           if (it.kind === "assistant" && it.streaming) return { ...it, streaming: false };
           if (it.kind === "tools" && it.calls.some((c) => !c.result)) {
             const stopped: ToolResultView = {
@@ -299,9 +308,16 @@ function applyEvent(thread: ThreadState, event: AgentEvent): ThreadState {
           return it;
         }),
       };
+    }
     default:
       return thread;
   }
+}
+
+/** A plan waits for a yes only if the last turn made one: Plan can be switched on after any turn. */
+export function planReady({ planning, status, items }: ThreadState): boolean {
+  const last = items.findLast((it) => it.kind === "user");
+  return planning && status === "idle" && last?.kind === "user" && last.planned === true;
 }
 
 function withWorked(items: TranscriptItem[], workedMs: number): TranscriptItem[] {
