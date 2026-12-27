@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 export interface Rect {
@@ -42,6 +42,9 @@ export function restoreState(saved: unknown, workAreas: Rect[]): WindowState {
   }
   return { bounds, maximized: maximized === true };
 }
+
+/** The window is saved from the first launch on, so nothing saved means Nok is being set up. */
+export const isFirstLaunch = (path: string) => !existsSync(path);
 
 export function loadState(path: string, workAreas: Rect[]): WindowState {
   try {
