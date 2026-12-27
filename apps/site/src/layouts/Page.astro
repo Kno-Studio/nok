@@ -53,5 +53,10 @@ const url = new URL(Astro.url.pathname, Astro.site);
     <Header />
     <main id="main"><slot /></main>
     <Footer />
+    <script>
+      import { startCopy } from "../copy.ts";
+
+      startCopy();
+    </script>
   </body>
 </html>

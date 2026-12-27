@@ -11,14 +11,8 @@ const { href = "/download" } = Astro.props;
 <div class="pointer-coarse:hidden"><Button href={href}><slot /></Button></div>
 <button
   type="button"
-  data-copy-link={new URL("/download", Astro.site)}
+  data-copy={new URL("/download", Astro.site)}
   aria-live="polite"
   class="pull hidden px-5 py-3 font-medium whitespace-nowrap pointer-coarse:block"
   >Copy link for your Mac</button
 >
-
-<script>
-  import { startCopyLink } from "../copy-link.ts";
-
-  startCopyLink();
-</script>
