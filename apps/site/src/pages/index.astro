@@ -1,7 +1,7 @@
 ---
-import Button from "../components/Button.astro";
 import Columns from "../components/Columns.astro";
 import Details from "../components/Details.astro";
+import Download from "../components/Download.astro";
 import Drawing from "../components/Drawing.astro";
 import Feature from "../components/Feature.astro";
 import Film from "../components/Film.astro";
@@ -62,22 +62,14 @@ const details = [
   },
   { title: "Code", text: "It goes only to the agent's provider.", href: "/docs/data" },
   { title: "Threads", text: "Saved in ~/.nok on your Mac.", href: "/docs/data" },
-  {
-    title: "Rewind and fork",
-    text: "Go back to any message, or start a new thread from it.",
-    href: "/docs/threads#go-back",
-  },
-  {
-    title: "Changes",
-    text: "Read what the agent changed, then commit it.",
-    href: "/docs/panes",
-  },
-  { title: "Editor", text: "Open files in VS Code, Cursor or Zed.", href: "/docs/panes" },
-  { title: "Terminal", text: "Run your own commands beside the agent.", href: "/docs/panes" },
-  { title: "Browser", text: "The agent can open your app and test it.", href: "/docs/panes" },
 ];
 
 const questions = [
+  {
+    ask: "Why not use Claude Code or Codex on its own?",
+    answer:
+      "You can. Nok helps when you use more than one agent, or when a task touches several repos. You can switch agents in the same thread and see every change in one place.",
+  },
   {
     ask: "What do I need?",
     answer:
@@ -121,7 +113,7 @@ const questions = [
         Nok runs Claude Code, Codex, Antigravity and Grok Build on your Mac, with the accounts you
         already have.
       </p>
-      <Button href="/download">Download for Mac</Button>
+      <Download>Download for Mac</Download>
     </div>
     <div data-roll class="marks mb-6" aria-hidden="true"></div>
   </section>
@@ -186,9 +178,11 @@ const questions = [
     </Feature>
   </Pair>
 
-  <Section title="Yours, on your Mac">
-    <p slot="intro">No account, no server, no tracking.</p>
-    <Details items={details} />
+  <Section title="Yours, on your Mac" beside>
+    <div>
+      <p data-roll class="pb-8 text-lead text-pretty">The app has no account, no server and no tracking.</p>
+      <Details items={details} single />
+    </div>
   </Section>
 
   <Section id="questions" title="Questions" beside>
@@ -224,7 +218,7 @@ const questions = [
         <h2 class="text-section font-medium text-balance">Nok {latest.data.version} is out</h2>
         <a class="mt-4 inline-block underline underline-offset-3" href={`/changelog#v${latest.data.version}`}>See what's new</a>
       </div>
-      <Button href="/download">Download for Mac</Button>
+      <Download>Download for Mac</Download>
     </div>
   </section>
 </Page>

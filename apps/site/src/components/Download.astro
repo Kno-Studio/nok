@@ -1,0 +1,18 @@
+---
+import Button from "./Button.astro";
+
+interface Props {
+  href?: string;
+}
+const { href = "/download" } = Astro.props;
+---
+
+{/* A phone can't open Nok, so it gets a link to send to a Mac. */}
+<div class="pointer-coarse:hidden"><Button href={href}><slot /></Button></div>
+<button
+  type="button"
+  data-copy={new URL("/download", Astro.site)}
+  aria-live="polite"
+  class="pull hidden px-5 py-3 font-medium whitespace-nowrap pointer-coarse:block"
+  >Copy link for your Mac</button
+>

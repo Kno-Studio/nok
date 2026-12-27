@@ -41,6 +41,8 @@ const url = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:image:alt" content="Your coding agents, in one app. The Nok logo trails copies of itself." />
     <meta name="twitter:card" content="summary_large_image" />
     <slot name="head" />
+    {/* Counts visits, without cookies. Vercel serves it. */}
+    {import.meta.env.PROD && <script is:inline defer src="/_vercel/insights/script.js" />}
   </head>
   <body class="mx-auto max-w-page px-5 py-4 font-sans text-body sm:px-10 lg:px-[max(6vw,56px)]">
     <a
@@ -51,5 +53,10 @@ const url = new URL(Astro.url.pathname, Astro.site);
     <Header />
     <main id="main"><slot /></main>
     <Footer />
+    <script>
+      import { startCopy } from "../copy.ts";
+
+      startCopy();
+    </script>
   </body>
 </html>
