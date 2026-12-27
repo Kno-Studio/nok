@@ -3,7 +3,7 @@ import Columns from "../components/Columns.astro";
 import Details from "../components/Details.astro";
 import Download from "../components/Download.astro";
 import Section from "../components/Section.astro";
-import { RELEASES, REPO } from "../config.ts";
+import { INSTALL, RELEASES, REPO } from "../config.ts";
 import { latestDownload } from "../download.ts";
 import Page from "../layouts/Page.astro";
 
@@ -50,6 +50,17 @@ const details = [
       <Download href={url}>Download the .dmg</Download>
     </div>
   </section>
+
+  <Section id="command" title="Or use one command" beside>
+    <div class="prose-page min-w-0 pt-2">
+      <pre><code>{INSTALL}</code></pre>
+      <p class="text-soft">
+        Paste it in Terminal. It puts the newest Nok in Applications, or updates the one you have.
+        macOS doesn't show its warning, because that's only for apps you download in a browser.{" "}
+        <a class="text-ink" href={`${REPO}/blob/main/apps/site/public/install.sh`}>Read the script</a> first if you like.
+      </p>
+    </div>
+  </Section>
 
   <Section id="not-signed" title="Nok isn't signed yet" beside>
     <div class="flex max-w-lead flex-col gap-5 text-lead text-pretty">
