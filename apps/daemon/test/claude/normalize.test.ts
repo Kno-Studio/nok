@@ -1,3 +1,5 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
 import type { AgentEvent } from "@nok/contracts";
 import { describe, expect, it } from "vitest";
 import { createClaudeNormalizer } from "../../src/adapters/claude/normalize.ts";
@@ -253,5 +255,31 @@ describe("Claude normaliser: limits and plans", () => {
         }),
       ),
     ).toEqual([]);
+  });
+
+  it("leaves out the copy Claude keeps of its plan", () => {
+    const n = createClaudeNormalizer();
+    const write = (id: string, file_path: string) =>
+      n.push(
+        line({
+          type: "assistant",
+          message: {
+            id: "m1",
+            content: [{ type: "tool_use", id, name: "Write", input: { file_path, content: "x" } }],
+          },
+        }),
+      );
+    const written = (id: string) =>
+      n.push(
+        line({
+          type: "user",
+          message: { content: [{ type: "tool_result", tool_use_id: id, content: "ok" }] },
+        }),
+      );
+    const config = process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
+    expect(write("t1", join(config, "plans", "add-a-file.md"))).toEqual([]);
+    expect(written("t1")).toEqual([]);
+    expect(write("t2", "/r/shop-api/.claude/plans/ours.md")).toHaveLength(1);
+    expect(written("t2")).toHaveLength(2);
   });
 });

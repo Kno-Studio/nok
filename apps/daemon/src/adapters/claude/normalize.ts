@@ -1,3 +1,5 @@
+import { homedir } from "node:os";
+import { join, sep } from "node:path";
 import type { AgentEvent } from "@nok/contracts";
 import {
   AssistantMessage,
@@ -84,6 +86,9 @@ function editedPath(tool: string, input: unknown): string | undefined {
   return typeof value === "string" && value ? value : undefined;
 }
 
+/** Claude keeps a copy of its plan here. The plan itself comes with ExitPlanMode. */
+const PLANS = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "plans") + sep;
+
 export function createClaudeNormalizer() {
   const stats: NormalizerStats = { ignored: 0, invalid: 0 };
   const denied = new Set<string>();
@@ -111,6 +116,10 @@ export function createClaudeNormalizer() {
       }
       if (block.type === "tool_use" && "id" in block) {
         const path = editedPath(block.name as string, block.input);
+        if (path?.startsWith(PLANS)) {
+          planCalls.add(block.id as string);
+          continue;
+        }
         if (path) editing.set(block.id as string, path);
         events.push({
           type: "tool_call",
