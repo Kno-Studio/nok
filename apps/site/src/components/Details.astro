@@ -4,13 +4,18 @@ import CardLink from "./CardLink.astro";
 interface Props {
   /** The first half goes in the left column. */
   items: { title: string; text: string; href?: string; link?: { href: string; text: string } }[];
+  /** One column, for beside a title. */
+  single?: boolean;
 }
-const { items } = Astro.props;
+const { items, single = false } = Astro.props;
 ---
 
 <dl
   data-roll
-  class="grid border-t border-line md:grid-flow-col md:grid-cols-2 md:grid-rows-(--rows) md:gap-x-7"
+  class:list={[
+    "grid border-t border-line",
+    !single && "md:grid-flow-col md:grid-cols-2 md:grid-rows-(--rows) md:gap-x-7",
+  ]}
   style={`--rows: repeat(${Math.ceil(items.length / 2)}, auto)`}
 >
   {
