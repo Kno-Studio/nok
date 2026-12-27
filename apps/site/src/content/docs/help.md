@@ -1,6 +1,6 @@
 ---
 title: Fix a problem
-description: Common problems and how to fix them.
+description: Fix common problems with Nok, such as macOS refusing to open it.
 group: Reference
 order: 10
 ---

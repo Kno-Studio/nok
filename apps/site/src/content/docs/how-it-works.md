@@ -1,6 +1,6 @@
 ---
 title: How it works
-description: How Nok is built.
+description: "How Nok runs Claude Code, Codex and other agents on your Mac: the daemon, permissions, MCP server and database."
 group: Reference
 order: 11
 ---

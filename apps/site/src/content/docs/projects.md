@@ -1,6 +1,6 @@
 ---
 title: Projects
-description: Work in one folder or several.
+description: Open one folder, or combine several repos in a space so a coding agent can change them all in one task.
 group: Use Nok
 order: 3
 ---

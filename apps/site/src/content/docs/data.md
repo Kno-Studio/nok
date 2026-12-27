@@ -1,6 +1,6 @@
 ---
 title: Privacy and data
-description: Where your code and data go, and how to back up.
+description: Where your code and threads go when you use Nok, what it never reads, and how to back up and restore.
 group: Reference
 order: 9
 ---
