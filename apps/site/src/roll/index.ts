@@ -8,7 +8,10 @@ import { strips } from "./strips.ts";
 /** Shorter blocks look fine tilted, and need no copies. */
 const TALL = 60;
 /** Pixels per 1/60 s at which the curve is fullest. */
-const FAST = 26;
+const FAST = 52;
+/** How much of the way to its goal the curve goes in 1/60 s. */
+const RISE = 0.28;
+const FALL = 0.25;
 const EDGE_BLUR = 5;
 const MIDDLE_BLUR = 1.6;
 /** An even blur hides more than a smear, so it needs less. */
@@ -134,7 +137,7 @@ function frame(now: number) {
   const speed = Math.abs(scrollY - last) / (seconds * 60);
   last = scrollY;
   const goal = Math.min(1, speed / FAST);
-  strength += (goal - strength) * portion(goal > strength ? 0.16 : 0.09, seconds);
+  strength += (goal - strength) * portion(goal > strength ? RISE : FALL, seconds);
   if (strength < 0.012 && speed < 1 && !glide.left) return settle();
 
   const windowHeight = innerHeight;

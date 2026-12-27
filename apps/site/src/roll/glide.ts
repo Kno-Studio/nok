@@ -1,5 +1,5 @@
 /** How quickly the page catches up with the wheel, per second. Lower is smoother, higher is closer to the fingers. */
-const PULL = 38;
+const PULL = 90;
 
 export interface Glide {
   /** Pixels still to go. */
