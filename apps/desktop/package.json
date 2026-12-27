@@ -11,6 +11,7 @@
     "dist": "pnpm --filter @nok/web build && pnpm build && electron-builder --mac dmg --publish never",
     "dist:linux": "pnpm --filter @nok/web build && pnpm build && electron-builder --linux AppImage --publish never",
     "icon": "node scripts/icon.mjs",
+    "dmg-art": "electron scripts/dmg-art.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
