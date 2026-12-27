@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Nok installer</title>
+<!-- The window people see when they open the .dmg. Finder draws the two icons and their names
+     on top, at the places in electron-builder.yml. After a change: pnpm run dmg-art -->
+<style>
+  * {
+    margin: 0;
+  }
+  body {
+    position: relative;
+    width: 660px;
+    height: 440px;
+    overflow: hidden;
+    background: #f1eee7;
+    color: #383734;
+    font-family: "Inter Tight", sans-serif;
+    text-align: center;
+  }
+  svg {
+    position: absolute;
+    inset: 0;
+  }
+  h1 {
+    padding-top: 36px;
+    font-size: 34px;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.045em;
+  }
+  p {
+    position: absolute;
+    inset: auto 0 66px; /* Finder's title bar covers the last 32px. */
+    color: #6b6861;
+    font-size: 13px;
+    line-height: 1.45;
+    letter-spacing: -0.01em;
+  }
+  b {
+    color: #383734;
+    font-weight: 600;
+  }
+</style>
+<svg width="660" height="440" fill="none" aria-hidden="true">
+  <defs>
+    <path
+      id="mark"
+      d="M20 20 L50 20 C58 20 57 42 68 42 C79 42 78 20 86 20 L100 20 L100 100 L70 100 C62 100 63 78 52 78 C41 78 42 100 34 100 L20 100 Z"
+    />
+  </defs>
+  <g id="trail"></g>
+</svg>
+<h1>Drag Nok to Applications</h1>
+<p>
+  The first time you open Nok, macOS shows a warning. Click <b>Done</b>.<br />Then go to
+  <b>System Settings &gt; Privacy &amp; Security</b> and click <b>Open Anyway</b>.
+</p>
+<script>
+  // Copies of the logo, closer together and fainter near the app they leave from.
+  const COPIES = 8;
+  const [FROM, TO, MIDDLE, SIZE] = [262, 398, 196, 50];
+  const trail = document.getElementById("trail");
+  for (let i = 0; i < COPIES; i++) {
+    const t = i / (COPIES - 1);
+    const last = i === COPIES - 1;
+    const x = FROM + (TO - FROM) * t ** 1.35;
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#mark");
+    use.setAttribute(
+      "transform",
+      `translate(${x} ${MIDDLE}) scale(${SIZE / 80}) translate(-60 -60)`,
+    );
+    use.setAttribute("fill", last ? "#383734" : "#f1eee7");
+    use.setAttribute("stroke", "#383734");
+    use.setAttribute("stroke-width", `${80 / SIZE}`);
+    use.setAttribute("stroke-opacity", `${0.15 + 0.85 * t}`);
+    trail.append(use);
+  }
+</script>

@@ -13,6 +13,16 @@ You need a Mac with an M1 chip or later, and one [agent](/docs/agents).
 2. Open it. macOS shows a warning, because Nok isn't [signed](/download) yet. Click **Done**.
 3. Open **System Settings > Privacy & Security** and click **Open Anyway**.
 
+## Update
+
+Nok tells you when a new version is out.
+
+1. Click **Download**.
+2. Quit Nok.
+3. Drag the new version to Applications and replace the old one.
+
+Your data stays. To check yourself, choose **Nok > Check for Updates…**
+
 ## Run a task
 
 1. Press `⌘O` and pick a folder.

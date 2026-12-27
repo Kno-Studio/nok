@@ -3,7 +3,7 @@ import { contextBridge, type IpcRendererEvent, ipcRenderer, webFrame, webUtils }
 import { CHANNELS } from "./channels.ts";
 
 const info = ipcRenderer.sendSync(CHANNELS.info) as
-  | (Pick<DesktopBridge, "daemon" | "app"> & { speech: boolean })
+  | (Pick<DesktopBridge, "daemon" | "app"> & { speech: boolean; updates: boolean })
   | null;
 
 function listen<T>(channel: string, listener: (value: T) => void): () => void {
@@ -37,6 +37,7 @@ if (info) {
       : undefined,
     notify: (notice) => ipcRenderer.send(CHANNELS.notify, notice),
     openExternal: (url) => ipcRenderer.invoke(CHANNELS.openExternal, url),
+    findUpdate: info.updates ? () => ipcRenderer.invoke(CHANNELS.findUpdate) : undefined,
     onOpenThread: (listener) => listen<string>(CHANNELS.openThread, listener),
     onShortcut: (listener) => listen<ShortcutId>(CHANNELS.shortcut, listener),
     onFullScreen: (listener) => {

@@ -23,6 +23,7 @@ import { openSettings, showThread, ui } from "@/state/ui";
 import { ProfilePage } from "./ProfilePage";
 import { ProfileSwitcher } from "./ProfileSwitcher";
 import { SidebarSkeleton } from "./SidebarSkeleton";
+import { UpdateNotice } from "./UpdateNotice";
 import { WorkingThreads } from "./WorkingThreads";
 
 function FooterAction({
@@ -129,6 +130,7 @@ export function Sidebar() {
         <SidebarSkeleton />
       )}
       <WorkingThreads />
+      <UpdateNotice />
       <div className="flex shrink-0 items-center justify-between p-2">
         <FooterAction label="Settings" keys="settings" onClick={() => openSettings()}>
           <Settings className="size-4" strokeWidth={1.75} />

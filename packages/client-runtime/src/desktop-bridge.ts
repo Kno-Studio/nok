@@ -45,6 +45,8 @@ export interface DesktopBridge {
   speech?: SpeechBridge;
   notify(notice: SystemNotice): void;
   openExternal(url: string): Promise<void>;
+  /** The newer version that is out, or null. Absent in development. */
+  findUpdate?(): Promise<string | null>;
   /** A notice was clicked. Returns an unsubscribe. */
   onOpenThread(listener: (threadId: string) => void): () => void;
   /** A native menu item ran a shortcut. Returns an unsubscribe. */

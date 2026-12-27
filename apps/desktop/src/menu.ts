@@ -4,12 +4,19 @@ import { menuShortcut } from "./accelerator.ts";
 
 const REPO_URL = "https://github.com/Kno-Studio/nok";
 
+interface MenuContext {
+  run: (id: ShortcutId) => void;
+  /** Absent in development, which has nothing to update. */
+  checkUpdates: (() => void) | undefined;
+  dev: boolean;
+}
+
 /**
  * The native menu shows the registry's real shortcuts. The page owns the keys (on macOS it
  * sees them first and stops them; elsewhere the accelerators aren't registered), so a menu
  * click is the only thing sent across.
  */
-export function buildMenu(run: (id: ShortcutId) => void, dev: boolean): Menu {
+export function buildMenu({ run, checkUpdates, dev }: MenuContext): Menu {
   const item = (id: ShortcutId, label?: string): MenuItemConstructorOptions => {
     const s = menuShortcut(id);
     return {
@@ -27,6 +34,7 @@ export function buildMenu(run: (id: ShortcutId) => void, dev: boolean): Menu {
             label: app.name,
             submenu: [
               { role: "about" },
+              ...(checkUpdates ? [{ label: "Check for Updates…", click: checkUpdates }] : []),
               { type: "separator" },
               item("settings", "Settings…"),
               { type: "separator" },

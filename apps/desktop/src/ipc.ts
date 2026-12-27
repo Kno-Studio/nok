@@ -15,10 +15,11 @@ import {
   WebAddress,
 } from "./ipc-schema.ts";
 import type { Speech } from "./speech.ts";
+import { findUpdate } from "./updates.ts";
 import { isAppUrl } from "./web-path.ts";
 
 export interface IpcContext {
-  info: Pick<DesktopBridge, "daemon" | "app"> & { speech: boolean };
+  info: Pick<DesktopBridge, "daemon" | "app"> & { speech: boolean; updates: boolean };
   window: () => BrowserWindow | undefined;
   /** Only pages from these origins may call in. */
   appOrigins: string[];
@@ -87,6 +88,10 @@ export function registerIpc(ctx: IpcContext): void {
   ipcMain.handle(
     CHANNELS.openExternal,
     guard("openExternal", (raw: unknown) => shell.openExternal(ExternalUrl.parse(raw))),
+  );
+  ipcMain.handle(
+    CHANNELS.findUpdate,
+    guard("findUpdate", () => findUpdate(ctx.info.app.version)),
   );
   const { speech } = ctx;
   ipcMain.handle(
