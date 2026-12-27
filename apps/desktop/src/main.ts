@@ -15,6 +15,7 @@ import { registerScheme, serveWeb } from "./protocol.ts";
 import { loginShellPath, mergePath } from "./shell-path.ts";
 import { createSpeech } from "./speech.ts";
 import { createWindow, saveWindow, windowDisplay, windowStatePath } from "./window.ts";
+import { isFirstLaunch } from "./window-state.ts";
 
 const devUrl = process.env.NOK_DEV_URL;
 // `pnpm dev` already runs a daemon; a second one on the same data would clash with it.
@@ -84,8 +85,8 @@ async function startOwnDaemon() {
 }
 
 async function start() {
-  // Plays while the daemon starts, so it hides some of the wait.
-  launch = playLaunch(paths.launch, windowDisplay(statePath()));
+  // Only while Nok is being set up: it's too slow to sit through every time.
+  if (isFirstLaunch(statePath())) launch = playLaunch(paths.launch, windowDisplay(statePath()));
   if (app.isPackaged && process.platform !== "win32") {
     process.env.PATH = mergePath(loginShellPath(), process.env.PATH);
   }
