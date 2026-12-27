@@ -1,6 +1,6 @@
 ---
 title: Get started
-description: Install Nok and run your first task.
+description: Install Nok on your Mac, connect Claude Code, Codex or another coding agent, and run your first task.
 group: Start
 order: 1
 ---

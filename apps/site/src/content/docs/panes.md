@@ -1,6 +1,6 @@
 ---
 title: Panes
-description: The tools next to the thread.
+description: See changes, files, a terminal, a browser, commits and pull requests next to your coding agent.
 group: Use Nok
 order: 7
 ---

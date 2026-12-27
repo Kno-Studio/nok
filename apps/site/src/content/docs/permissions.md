@@ -1,6 +1,6 @@
 ---
 title: Permissions
-description: Choose what an agent can do without asking.
+description: Choose when Claude Code, Codex and other agents must ask before they edit files or run commands.
 group: Use Nok
 order: 5
 ---

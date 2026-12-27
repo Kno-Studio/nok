@@ -1,4 +1,5 @@
 import type { AgentEvent } from "@nok/contracts";
+import { createPlanFile } from "./plan-file.ts";
 import {
   AssistantMessage,
   InitMessage,
@@ -90,6 +91,7 @@ export function createClaudeNormalizer() {
   const editing = new Map<string, string>();
   const finalText = new Map<string, string>();
   const planCalls = new Set<string>();
+  const planFile = createPlanFile();
   let lastReply: string | undefined;
 
   function fromAssistant(msg: AssistantMessage): AgentEvent[] {
@@ -111,12 +113,13 @@ export function createClaudeNormalizer() {
       }
       if (block.type === "tool_use" && "id" in block) {
         const path = editedPath(block.name as string, block.input);
+        if (path && planFile.edit(block.id as string, path, block.input)) continue;
         if (path) editing.set(block.id as string, path);
         events.push({
           type: "tool_call",
           toolCallId: block.id as string,
           name: block.name as string,
-          input: block.input,
+          input: block.name === "ExitPlanMode" ? planFile.submitted(block.input) : block.input,
           parentToolUseId,
         });
       } else if (block.type === "text" && "text" in block && parentToolUseId === null) {
@@ -139,7 +142,7 @@ export function createClaudeNormalizer() {
     for (const block of msg.message.content) {
       if (block.type !== "tool_result" || !("tool_use_id" in block)) continue;
       const toolCallId = block.tool_use_id as string;
-      if (planCalls.delete(toolCallId)) continue;
+      if (planCalls.delete(toolCallId) || planFile.finish(toolCallId)) continue;
       events.push({
         type: "tool_result",
         toolCallId,

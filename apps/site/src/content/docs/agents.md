@@ -1,6 +1,6 @@
 ---
 title: Agents
-description: Install an agent and sign in.
+description: Install and sign in to Claude Code, Codex, Antigravity or Grok Build, and switch between them in one thread.
 group: Start
 order: 2
 ---

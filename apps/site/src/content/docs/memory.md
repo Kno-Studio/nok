@@ -1,6 +1,6 @@
 ---
 title: Memory
-description: Write rules that every agent follows.
+description: Write your rules once, and every coding agent you use in Nok reads them when a thread starts.
 group: Use Nok
 order: 6
 ---
