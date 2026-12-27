@@ -1,4 +1,4 @@
-import { openQuestions, subthreadsOf, type ThreadState } from "@nok/client-runtime";
+import { openQuestions, planReady, subthreadsOf, type ThreadState } from "@nok/client-runtime";
 import type { Approval, Space } from "@nok/contracts";
 import { EdgeFade } from "@nok/ui/components/edge-fade";
 import { useMemo, useRef } from "react";
@@ -44,12 +44,6 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
     [isMain, canSend, thread.id],
   );
   const running = thread.status === "running" || thread.status === "waiting";
-  const planReady =
-    isMain &&
-    thread.planning &&
-    thread.status === "idle" &&
-    thread.items.some((it) => it.kind === "assistant" || it.kind === "tools");
-
   const asking = isMain && canSend ? openQuestions(thread) : null;
   const waiting = thread.items.find((it) => it.kind === "approval")?.approval;
   const respond = ({ id, questions }: Approval, text: string) => {
@@ -102,7 +96,7 @@ export function ThreadView({ thread, space, notice, canSend }: ThreadViewProps) 
             />
           )}
           {notice && <BlockedNotice {...notice} />}
-          {planReady && canSend && !asking && (
+          {isMain && canSend && !asking && planReady(thread) && (
             <PlanApproval permission={thread.permission} onApprove={session.approvePlan} />
           )}
           <div className="rounded-row glass px-1 empty:hidden">
