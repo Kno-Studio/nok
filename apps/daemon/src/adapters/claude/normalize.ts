@@ -1,6 +1,5 @@
-import { homedir } from "node:os";
-import { join, sep } from "node:path";
 import type { AgentEvent } from "@nok/contracts";
+import { createPlanFile } from "./plan-file.ts";
 import {
   AssistantMessage,
   InitMessage,
@@ -86,15 +85,13 @@ function editedPath(tool: string, input: unknown): string | undefined {
   return typeof value === "string" && value ? value : undefined;
 }
 
-/** Claude keeps a copy of its plan here. The plan itself comes with ExitPlanMode. */
-const PLANS = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "plans") + sep;
-
 export function createClaudeNormalizer() {
   const stats: NormalizerStats = { ignored: 0, invalid: 0 };
   const denied = new Set<string>();
   const editing = new Map<string, string>();
   const finalText = new Map<string, string>();
   const planCalls = new Set<string>();
+  const planFile = createPlanFile();
   let lastReply: string | undefined;
 
   function fromAssistant(msg: AssistantMessage): AgentEvent[] {
@@ -116,16 +113,13 @@ export function createClaudeNormalizer() {
       }
       if (block.type === "tool_use" && "id" in block) {
         const path = editedPath(block.name as string, block.input);
-        if (path?.startsWith(PLANS)) {
-          planCalls.add(block.id as string);
-          continue;
-        }
+        if (path && planFile.edit(block.id as string, path, block.input)) continue;
         if (path) editing.set(block.id as string, path);
         events.push({
           type: "tool_call",
           toolCallId: block.id as string,
           name: block.name as string,
-          input: block.input,
+          input: block.name === "ExitPlanMode" ? planFile.submitted(block.input) : block.input,
           parentToolUseId,
         });
       } else if (block.type === "text" && "text" in block && parentToolUseId === null) {
@@ -148,7 +142,7 @@ export function createClaudeNormalizer() {
     for (const block of msg.message.content) {
       if (block.type !== "tool_result" || !("tool_use_id" in block)) continue;
       const toolCallId = block.tool_use_id as string;
-      if (planCalls.delete(toolCallId)) continue;
+      if (planCalls.delete(toolCallId) || planFile.finish(toolCallId)) continue;
       events.push({
         type: "tool_result",
         toolCallId,

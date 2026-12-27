@@ -257,29 +257,56 @@ describe("Claude normaliser: limits and plans", () => {
     ).toEqual([]);
   });
 
-  it("leaves out the copy Claude keeps of its plan", () => {
-    const n = createClaudeNormalizer();
-    const write = (id: string, file_path: string) =>
-      n.push(
-        line({
-          type: "assistant",
-          message: {
-            id: "m1",
-            content: [{ type: "tool_use", id, name: "Write", input: { file_path, content: "x" } }],
-          },
-        }),
-      );
-    const written = (id: string) =>
-      n.push(
-        line({
-          type: "user",
-          message: { content: [{ type: "tool_result", tool_use_id: id, content: "ok" }] },
-        }),
-      );
+  describe("the plan file", () => {
     const config = process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
-    expect(write("t1", join(config, "plans", "add-a-file.md"))).toEqual([]);
-    expect(written("t1")).toEqual([]);
-    expect(write("t2", "/r/shop-api/.claude/plans/ours.md")).toHaveLength(1);
-    expect(written("t2")).toHaveLength(2);
+    const planPath = join(config, "plans", "add-a-file.md");
+    const start = () => {
+      const n = createClaudeNormalizer();
+      return {
+        call: (id: string, name: string, input: object) =>
+          n.push(
+            line({
+              type: "assistant",
+              message: { id: "m1", content: [{ type: "tool_use", id, name, input }] },
+            }),
+          ),
+        result: (id: string) =>
+          n.push(
+            line({
+              type: "user",
+              message: { content: [{ type: "tool_result", tool_use_id: id, content: "ok" }] },
+            }),
+          ),
+      };
+    };
+    const submitted = (plan: string) => [
+      expect.objectContaining({ name: "ExitPlanMode", input: { plan } }),
+    ];
+
+    it("isn't one of the thread's changes", () => {
+      const { call, result } = start();
+      expect(call("t1", "Write", { file_path: planPath, content: "x" })).toEqual([]);
+      expect(result("t1")).toEqual([]);
+      const own = { file_path: "/r/shop-api/.claude/plans/ours.md", content: "x" };
+      expect(call("t2", "Write", own)).toHaveLength(1);
+      expect(result("t2")).toHaveLength(2);
+    });
+
+    it("shows the new plan when it's written and submitted in one go", () => {
+      const { call } = start();
+      call("t1", "Write", { file_path: planPath, content: "new" });
+      expect(call("t2", "ExitPlanMode", { plan: "old" })).toEqual(submitted("new"));
+    });
+
+    it("adds edits under way, and leaves finished ones alone", () => {
+      const { call, result } = start();
+      const edit = { file_path: planPath, old_string: "1. Read", new_string: "1. Write $&" };
+      call("t1", "Edit", edit);
+      expect(call("t2", "ExitPlanMode", { plan: "1. Read\n2. Test" })).toEqual(
+        submitted("1. Write $&\n2. Test"),
+      );
+      result("t1");
+      expect(call("t3", "ExitPlanMode", { plan: "1. Read" })).toEqual(submitted("1. Read"));
+    });
   });
 });
