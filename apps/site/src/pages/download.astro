@@ -1,7 +1,7 @@
 ---
-import Button from "../components/Button.astro";
 import Columns from "../components/Columns.astro";
 import Details from "../components/Details.astro";
+import Download from "../components/Download.astro";
 import Section from "../components/Section.astro";
 import { RELEASES, REPO } from "../config.ts";
 import { latestDownload } from "../download.ts";
@@ -47,7 +47,7 @@ const details = [
       <p class="max-w-lead text-lead text-pretty">
         For Macs with an M1 chip or later. Version {version}{megabytes && `, ${megabytes} MB`}. Not signed yet.
       </p>
-      <Button href={url}>Download the .dmg</Button>
+      <Download href={url}>Download the .dmg</Download>
     </div>
   </section>
 
