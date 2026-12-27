@@ -45,6 +45,7 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 - [x] Commit history and GitHub pull requests
 - [x] Text search across every repo in a space
 - [x] Back up and restore
+- [x] A notice when a new version is out
 
 ## Now
 

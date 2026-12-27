@@ -26,6 +26,14 @@ mac:
     NSMicrophoneUsageDescription: Nok listens while you dictate, and turns it into text on your Mac.
 dmg:
   writeUpdateInfo: false
+  title: Nok
+  # Drawn by scripts/dmg-art.mjs, with a @2x copy next to it. Its size is the window's size.
+  background: build/dmg.png
+  iconSize: 112
+  iconTextSize: 13
+  contents:
+    - { x: 160, y: 196, type: file }
+    - { x: 500, y: 196, type: link, path: /Applications }
 linux:
   category: Development
   target: AppImage
