@@ -6,6 +6,7 @@ import { type RunningDaemon, startDaemon } from "@nok/daemon/start";
 import { app, type BrowserWindow, dialog, Menu } from "electron";
 import { createBrowserHost } from "./browser/host.ts";
 import { CHANNELS } from "./channels.ts";
+import { checkUpdates } from "./check-updates.ts";
 import { watchFingers } from "./fingers.ts";
 import { registerIpc } from "./ipc.ts";
 import { type Launch, playLaunch } from "./launch/window.ts";
@@ -37,6 +38,8 @@ const browser = createBrowserHost({
 const speech = createSpeech(paths.speech, (news) =>
   win?.webContents.send(CHANNELS.speechNews, news),
 );
+// Releases are only for the Mac.
+const updates = app.isPackaged && process.platform === "darwin";
 const statePath = () => windowStatePath(nokDir());
 
 registerScheme();
@@ -100,6 +103,7 @@ async function start() {
         platform: process.platform,
       },
       speech: speech !== undefined,
+      updates,
     },
     window: () => win,
     appOrigins,
@@ -114,7 +118,11 @@ async function start() {
     copyright: "Copyright © Kno Studio",
   });
   Menu.setApplicationMenu(
-    buildMenu((id) => win?.webContents.send(CHANNELS.shortcut, id), !app.isPackaged),
+    buildMenu({
+      run: (id) => win?.webContents.send(CHANNELS.shortcut, id),
+      checkUpdates: updates ? () => void checkUpdates(win) : undefined,
+      dev: !app.isPackaged,
+    }),
   );
   watchFingers(paths.fingers, (down) => win?.webContents.send(CHANNELS.fingers, down));
   openWindow(info);

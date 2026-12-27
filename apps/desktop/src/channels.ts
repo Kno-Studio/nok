@@ -9,6 +9,7 @@ export const CHANNELS = {
   speechNews: "nok:speech-news",
   notify: "nok:notify",
   openExternal: "nok:open-external",
+  findUpdate: "nok:find-update",
   openThread: "nok:open-thread",
   shortcut: "nok:shortcut",
   fullScreen: "nok:full-screen",
