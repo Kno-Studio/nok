@@ -208,7 +208,7 @@
   }
 }
 
-/* The page curves while it scrolls: see src/roll. */
+/* The page curves and blurs while it scrolls, and on phones only blurs: see src/roll. */
 [data-roll],
 [data-strips] > div {
   transform-origin: 0 0;
