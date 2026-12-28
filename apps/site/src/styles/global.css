@@ -5,6 +5,25 @@
 
 @custom-variant dark (&:where([data-theme="dark"] *));
 
+/* Site only for now: the app's Nok theme shares the tokens in packages/tokens/src/site.ts. */
+:root {
+  --color-paper: oklch(0.965 0.011 87);
+  --color-wash: oklch(0.918 0.015 86);
+  --color-line: oklch(0.7 0.018 88);
+  --color-soft: oklch(0.45 0.014 82);
+  --color-ink: oklch(0.24 0.008 80);
+  --color-ink-hover: oklch(0.38 0.012 80);
+}
+
+:root[data-theme="dark"] {
+  --color-paper: oklch(0.165 0.006 80);
+  --color-wash: oklch(0.235 0.009 80);
+  --color-line: oklch(0.42 0.012 82);
+  --color-soft: oklch(0.72 0.012 85);
+  --color-ink: oklch(0.95 0.012 87);
+  --color-ink-hover: oklch(0.84 0.014 86);
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
