@@ -1,14 +1,26 @@
+import { isLocalUrl } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { toast } from "@nok/ui/components/sonner";
 import { MousePointerClick } from "lucide-react";
 import { useEffect, useState } from "react";
 import { browserBridge } from "@/state/browser";
 import { addPointed } from "@/state/drafts";
+import { getSession } from "@/state/session";
+import { type Scope, scopeKey } from "@/state/workbench";
 
 type What = "element" | "area";
 
+/** In a space of several repos, the page's server says which one it's from. */
+async function repoOf(url: string, { spaceId, threadId }: Scope): Promise<string | undefined> {
+  if (!isLocalUrl(url)) return undefined;
+  const { servers } = await getSession()
+    .request("servers.list", { spaceId, threadId })
+    .catch(() => ({ servers: [] }));
+  return servers.find((s) => String(s.port) === new URL(url).port)?.repo;
+}
+
 /** Lets the user show the agent something on the page, and puts it with the next message. */
-export function usePointing(tab: string, draft: string) {
+export function usePointing(tab: string, scope: Scope) {
   const [what, setWhat] = useState<What | null>(null);
   // Leaving the tab stops it.
   useEffect(
@@ -28,7 +40,9 @@ export function usePointing(tab: string, draft: string) {
         if (!next) return;
         // Choosing an area instead ends the first one with nothing.
         setWhat((now) => (now === next ? null : now));
-        if (found) await addPointed(draft, found);
+        if (!found) return;
+        const repo = await repoOf(found.url, scope);
+        await addPointed(scopeKey(scope), { ...found, ...(repo && { repo }) });
       })
       .catch((e: Error) => {
         setWhat(null);

@@ -11,7 +11,7 @@ const buy: PageElement = {
 };
 
 it("reads back what was pointed at", () => {
-  const other = { ...buy, label: "h1", components: "" };
+  const other = { ...buy, repo: "shop-web", label: "h1", components: "" };
   const message = withElements("Make it bigger.\n\nThanks", [buy, other]);
   expect(splitElements(message)).toEqual({
     text: "Make it bigger.\n\nThanks",

@@ -9,6 +9,7 @@ export const NOK_TOOLS = [
   "nok_terminal_read",
   "nok_terminal_run",
   "nok_terminal_write",
+  "nok_dev_servers",
   "nok_browser_open",
   "nok_browser_read",
   "nok_browser_tabs",

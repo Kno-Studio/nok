@@ -8,9 +8,10 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import { useNativeView } from "@/hooks/useNativeView";
 import { openInBrowser } from "@/lib/open-link";
 import { browserBridge, usePage } from "@/state/browser";
-import { pageKey, type Scope, scopeKey } from "@/state/workbench";
+import { pageKey, type Scope } from "@/state/workbench";
 import { LookMenu } from "./LookMenu";
 import { PointButton, PointHint, usePointing } from "./PointButton";
+import { ServerList, ServerMenu } from "./Servers";
 
 const isPage = (url: string | undefined) => url !== undefined && /^https?:/.test(url);
 
@@ -71,7 +72,7 @@ export function BrowserPane({
   const open = isPage(page?.url);
   const error = page && !page.loading ? page.error : null;
   const still = useNativeView(host, tab, open && !error);
-  const pointing = usePointing(tab, scopeKey(scope));
+  const pointing = usePointing(tab, scope);
   const look = page?.look ?? DEFAULT_LOOK;
   const address = open ? (page?.url ?? "") : (url ?? "");
 
@@ -90,12 +91,13 @@ export function BrowserPane({
     );
   }
 
+  const openHere = (next: string) => void bridge.open(tab, next).catch(() => {});
   const go = () => {
     const next = toWebUrl(typed ?? address);
     if (!next) return;
     setTyped(null);
     field.current?.blur();
-    void bridge.open(tab, next).catch(() => {});
+    openHere(next);
   };
 
   return (
@@ -145,6 +147,7 @@ export function BrowserPane({
             }}
           />
         </form>
+        <ServerMenu scope={scope} onOpen={openHere} />
         <PointButton
           on={pointing.what !== null}
           disabled={!open || error !== null}
@@ -190,11 +193,7 @@ export function BrowserPane({
             )}
           </div>
         ) : (
-          !url && (
-            <EmptyState title="Nothing open">
-              Type an address, or ask the agent to run and check your app.
-            </EmptyState>
-          )
+          !url && <ServerList scope={scope} onOpen={openHere} />
         )}
       </div>
     </div>

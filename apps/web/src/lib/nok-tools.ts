@@ -37,6 +37,7 @@ const TOOLS: Record<string, Wording> = {
     verbs: ["Type", "Typed"],
     target: (i) => str(i.text) || str(i.key) || "enter",
   },
+  nok_dev_servers: { kind: "read", verbs: ["List", "Listed"], target: () => "running servers" },
   nok_browser_open: {
     kind: "web",
     verbs: ["Open", "Opened"],

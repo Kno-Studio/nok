@@ -5,6 +5,7 @@ import { createEventStore } from "./db/event-store.ts";
 import { lockData } from "./db/lock.ts";
 import { defaultDbPath, openDb } from "./db/open.ts";
 import { createAttachments } from "./files/attachments.ts";
+import { serverPlaces } from "./files/roots.ts";
 import { createHandler } from "./handlers.ts";
 import { createHub } from "./hub.ts";
 import { type Logger, silentLogger } from "./log.ts";
@@ -12,17 +13,19 @@ import { createMcpHost, MCP_PATH } from "./mcp/host.ts";
 import { useRgBinary } from "./mcp/rg.ts";
 import { readLayeredMemory } from "./memory/layers.ts";
 import { createPushLog } from "./orchestrator/push-log.ts";
-import { createThreadManager } from "./orchestrator/threads.ts";
+import { createThreadManager, type ThreadManager } from "./orchestrator/threads.ts";
 import { createRuleStore } from "./permissions/rules.ts";
 import { createProfileStore } from "./profiles/store.ts";
 import { spawnNodePty } from "./pty/node-pty.ts";
 import { createTerminals } from "./pty/terminals.ts";
 import { startServer } from "./server.ts";
+import { createServerList } from "./servers/list.ts";
 import { importSkills, listSkills } from "./setup/skills.ts";
 import { labelRepos } from "./spaces/labels.ts";
 import { createSpaceStore } from "./spaces/store.ts";
 import { suggestRepos } from "./spaces/suggest.ts";
 import { browserTools } from "./tools/browser.ts";
+import { serverTools } from "./tools/servers.ts";
 import { terminalTools } from "./tools/terminal.ts";
 
 export interface DaemonOptions {
@@ -104,7 +107,8 @@ async function start(options: DaemonOptions, dbPath: string): Promise<RunningDae
   );
   const terminals = createTerminals({ spawn: spawnNodePty, broadcast: hub.broadcast });
   const browser = createBrowserRelay({ broadcast: hub.broadcast });
-  const threads = createThreadManager({
+  const servers = createServerList();
+  const threads: ThreadManager = createThreadManager({
     adapters: agents.adapters,
     publish: (push) => {
       const stored = pushes.append(push);
@@ -122,6 +126,9 @@ async function start(options: DaemonOptions, dbPath: string): Promise<RunningDae
     toolsFor: (scope) => (server) => {
       terminalTools(terminals, scope)(server);
       browserTools(browser, scope)(server);
+      serverTools(() => servers(serverPlaces({ spaces, threads }, scope.spaceId, scope.threadId)))(
+        server,
+      );
     },
     worktreesDir: options.worktreesDir,
   });
@@ -137,6 +144,7 @@ async function start(options: DaemonOptions, dbPath: string): Promise<RunningDae
     log: pushes,
     terminals,
     browser,
+    servers,
     agentStatus: agents.status,
     suggestRepos: () => suggestRepos({ otherSessions: agents.history.sessions }),
     history: agents.history,
