@@ -1,22 +1,49 @@
+/** A point in the frame's own window. */
+export interface Spot {
+  x: number;
+  y: number;
+}
+
+/** What a field needs next: nothing, or the text typed as keys. */
+export type Filled = "done" | "type";
+
+export interface PageAnswers {
+  read: { lines: string[]; count: number };
+  /** Null when the element takes no room, so it was clicked by script if that was asked. */
+  spot: Spot | null;
+  fill: Filled;
+  focus: null;
+  has: boolean;
+  size: { width: number; height: number };
+}
+
 /**
- * Runs inside the page, in a world of its own that the page's scripts can't reach. It is sent
+ * Runs inside a frame, in a world of its own that the page's scripts can't reach. It is sent
  * over as text, so it can use nothing from outside itself.
  */
 export type PageTask =
-  | { kind: "read"; max: number }
-  | { kind: "click"; ref: number }
-  | { kind: "type"; ref: number; text: string; submit: boolean }
-  | { kind: "show"; ref: number };
+  /** `start` is how many numbers the frames before this one used. */
+  | { kind: "read"; start: number }
+  | { kind: "spot"; ref: number; scroll: boolean; orClick: boolean }
+  | { kind: "fill"; ref: number; text: string }
+  | { kind: "focus"; ref: number }
+  | { kind: "has"; text: string }
+  | { kind: "size" };
 
-export function pageScript(task: PageTask, origin: string): string {
-  const world = globalThis as unknown as { nokRefs?: Element[] };
-  if (location.origin !== origin) throw new Error("The page moved to another site.");
+/** Stands for an embedded frame in the lines of `read`, followed by its place in the list. */
+export const FRAME_MARK = "\u0000";
+
+export function pageScript(task: PageTask, origin: string | null, mark: string): unknown {
+  const world = globalThis as unknown as { nokRefs?: Element[]; nokFrames?: Element[] };
+  if (origin !== null && self.origin !== origin) throw new Error("The page moved to another site.");
 
   const clean = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
 
-  const read = (max: number) => {
+  const read = (start: number) => {
     const refs: Element[] = [];
+    const frames: Element[] = [];
     world.nokRefs = refs;
+    world.nokFrames = frames;
     const lines: string[] = [];
     let line = "";
     const flush = () => {
@@ -91,12 +118,12 @@ export function pageScript(task: PageTask, origin: string): string {
       if (node.matches(actions)) {
         flush();
         refs.push(node);
-        lines.push(`[${refs.length}] ${describe(node)}`);
+        lines.push(`[${start + refs.length}] ${describe(node)}`);
         return;
       }
       if (node instanceof HTMLIFrameElement) {
         flush();
-        lines.push(`(frame: ${node.src})`);
+        lines.push(mark + (frames.push(node) - 1));
         return;
       }
       if (node instanceof HTMLImageElement) {
@@ -112,39 +139,55 @@ export function pageScript(task: PageTask, origin: string): string {
     };
     if (document.body) visit(document.body);
     flush();
-    const text = lines.join("\n");
-    return text.length > max ? `${text.slice(0, max)}\n… the rest is cut off` : text;
+    return { lines, count: refs.length };
   };
 
   const find = (ref: number): HTMLElement => {
     const el = world.nokRefs?.[ref - 1];
-    if (!el?.isConnected) throw new Error(`Nothing on the page is [${ref}] now. Read it again.`);
-    if (el.matches(":disabled")) throw new Error(`[${ref}] is disabled.`);
-    el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    if (!el?.isConnected) throw new Error("That's no longer on the page. Read it again.");
+    if (el.matches(":disabled")) throw new Error("That's disabled.");
     return el as HTMLElement;
   };
 
-  const press = (el: HTMLElement) => {
-    const box = el.getBoundingClientRect();
-    const at = {
-      bubbles: true,
-      cancelable: true,
-      composed: true,
-      view: window,
-      clientX: box.x + box.width / 2,
-      clientY: box.y + box.height / 2,
-    };
-    const pointer = { ...at, pointerId: 1, pointerType: "mouse", isPrimary: true };
-    el.dispatchEvent(new PointerEvent("pointerover", pointer));
-    el.dispatchEvent(new PointerEvent("pointerdown", { ...pointer, buttons: 1 }));
-    el.dispatchEvent(new MouseEvent("mousedown", { ...at, buttons: 1 }));
-    el.focus({ preventScroll: true });
-    el.dispatchEvent(new PointerEvent("pointerup", pointer));
-    el.dispatchEvent(new MouseEvent("mouseup", at));
-    el.click();
+  const shown = (el: Element) => {
+    const boxes = [...el.getClientRects()].filter((b) => b.width > 0 && b.height > 0);
+    return boxes[0];
   };
 
-  const type = (el: HTMLElement, text: string) => {
+  const spot = (ref: number, scroll: boolean, orClick: boolean) => {
+    const el = find(ref);
+    // The real checkbox is often hidden behind a drawn one, in its label.
+    const label = [...((el as HTMLInputElement).labels ?? [])].find(shown);
+    const target = shown(el) ? el : label;
+    if (!target) {
+      if (orClick) el.click();
+      return null;
+    }
+    if (scroll) target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    const box = shown(target) as DOMRect;
+    const x = (Math.max(box.left, 0) + Math.min(box.right, innerWidth)) / 2;
+    const y = (Math.max(box.top, 0) + Math.min(box.bottom, innerHeight)) / 2;
+    const hit = (target.getRootNode() as Document | ShadowRoot).elementFromPoint(x, y);
+    const own = hit && (target.contains(hit) || hit.contains(target) || label?.contains(hit));
+    if (!own) {
+      // biome-ignore lint/performance/useDomNodeTextContent: only what shows.
+      const over = hit && clean((hit as HTMLElement).innerText).slice(0, 80);
+      throw new Error(
+        `Something covers that${over ? `: "${over}"` : ""}. Close it or scroll, then read the page again.`,
+      );
+    }
+    return { x, y };
+  };
+
+  const changed = (el: Element, text: string) => {
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, data: text }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+
+  /** Empties a field for the keys to come, or fills in one that keys can't. */
+  const fill = (ref: number, text: string) => {
+    const el = find(ref);
+    el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
     if (el instanceof HTMLSelectElement) {
       const wanted = clean(text).toLowerCase();
       const option = [...el.options].find(
@@ -152,48 +195,45 @@ export function pageScript(task: PageTask, origin: string): string {
       );
       if (!option) throw new Error(`The list has no "${text}".`);
       el.value = option.value;
-    } else if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-      if (/^(checkbox|radio|file|submit|button|reset|image)$/.test(el.type)) {
+      changed(el, text);
+      return "done";
+    }
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      if (el.type === "file") throw new Error("That takes files. Use nok_browser_upload.");
+      if (/^(checkbox|radio|submit|button|reset|image)$/.test(el.type)) {
         throw new Error("That isn't a field to type in.");
       }
       el.focus();
-      // The setter of the class, because frameworks put their own on the element.
-      const base = el instanceof HTMLInputElement ? HTMLInputElement : HTMLTextAreaElement;
-      Object.getOwnPropertyDescriptor(base.prototype, "value")?.set?.call(el, text);
-    } else if (el.isContentEditable) {
-      el.focus();
-      document.execCommand("selectAll");
-      document.execCommand("insertText", false, text);
-      return;
-    } else {
-      throw new Error("That isn't a field to type in.");
+      if (/^(date|time|datetime-local|month|week|color|range)$/.test(el.type)) {
+        // The setter of the class, because frameworks put their own on the element.
+        const own = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+        own?.set?.call(el, text);
+        changed(el, text);
+        return "done";
+      }
+      el.select();
+      return "type";
     }
-    el.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, data: text }));
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-  };
-
-  const enter = (el: HTMLElement) => {
-    const key = { key: "Enter", code: "Enter", keyCode: 13, bubbles: true, cancelable: true };
-    const go = el.dispatchEvent(new KeyboardEvent("keydown", key));
-    el.dispatchEvent(new KeyboardEvent("keyup", key));
-    const form = go ? (el as HTMLInputElement).form : null;
-    form?.requestSubmit();
+    if (!el.isContentEditable) throw new Error("That isn't a field to type in.");
+    el.focus();
+    getSelection()?.selectAllChildren(el);
+    return "type";
   };
 
   switch (task.kind) {
     case "read":
-      return read(task.max);
-    case "click":
-      press(find(task.ref));
-      return "";
-    case "type": {
-      const el = find(task.ref);
-      type(el, task.text);
-      if (task.submit) enter(el);
-      return "";
-    }
-    case "show":
-      find(task.ref);
-      return "";
+      return read(task.start);
+    case "spot":
+      return spot(task.ref, task.scroll, task.orClick);
+    case "fill":
+      return fill(task.ref, task.text);
+    case "focus":
+      find(task.ref).focus();
+      return null;
+    case "has":
+      // biome-ignore lint/performance/useDomNodeTextContent: only what shows.
+      return clean(document.body?.innerText).toLowerCase().includes(clean(task.text).toLowerCase());
+    case "size":
+      return { width: innerWidth, height: innerHeight };
   }
 }

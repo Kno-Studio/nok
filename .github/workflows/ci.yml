@@ -42,6 +42,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @nok/desktop pack:mac
       - run: pnpm --filter @nok/desktop smoke
+      - run: pnpm --filter @nok/desktop test:browser
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

@@ -2,6 +2,9 @@ import type { Area, BrowserMove, BrowserPage } from "@nok/client-runtime";
 import type { BrowserCommand, BrowserResult } from "@nok/contracts";
 import { type BrowserWindow, session, type WebContents, WebContentsView } from "electron";
 import { runCommand } from "./commands.ts";
+import { createDevtools, type Devtools } from "./devtools.ts";
+import { createInput } from "./input.ts";
+import { createReader, type Reader } from "./page.ts";
 import { mayOpen } from "./rules.ts";
 
 /** Kept apart from the app's own storage, and from the user's real browser. */
@@ -10,6 +13,8 @@ const MAX_PAGES = 8;
 const OFF_SCREEN = { width: 1280, height: 800 };
 /** Chromium's code for a load that another one replaced. */
 const ABORTED = -3;
+/** Electron's own event for a page's alert or confirm. test:browser notices if it changes. */
+const RUN_DIALOG = "-run-dialog";
 
 export interface Open {
   view: WebContentsView;
@@ -17,6 +22,19 @@ export interface Open {
   /** The page's own errors, for the agent. */
   problems: string[];
   shown: boolean;
+  devtools: Devtools;
+  reader: Reader;
+  input: ReturnType<typeof createInput>;
+  /** What an agent is doing now; null while the page is the user's. */
+  acting: BrowserCommand["action"] | null;
+  /** The user was in the app itself when the agent began. */
+  typing: boolean;
+  /** What happened during it, for the agent. */
+  notes: string[];
+  /** The field an agent's click made the page ask for files with. */
+  chooser: { backendNodeId: number; session?: string } | null;
+  /** Commands wait for the one before. */
+  queue: Promise<unknown>;
 }
 
 export interface BrowserHostOptions {
@@ -30,14 +48,21 @@ export function createBrowserHost({ window, appOrigins, onPage }: BrowserHostOpt
   const pages = new Map<string, Open>();
   let guarded = false;
 
-  /** A page gets no camera, location or notifications, and saves no files. */
+  /** A page gets no camera, location or notifications, and the user says where a file goes. */
   function guardSession() {
     if (guarded) return;
     guarded = true;
     const s = session.fromPartition(PARTITION);
     s.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
     s.setPermissionCheckHandler(() => false);
-    s.on("will-download", (event) => event.preventDefault());
+    s.on("will-download", (event, item, page) => {
+      const open = [...pages.values()].find((p) => p.view.webContents === page);
+      if (open?.shown && !open.acting) return;
+      event.preventDefault();
+      open?.notes.push(
+        `The page tried to download ${item.getFilename()}. Only the user can do that.`,
+      );
+    });
   }
 
   const report = (tab: string, { view, error }: Open) => {
@@ -84,11 +109,49 @@ export function createBrowserHost({ window, appOrigins, onPage }: BrowserHostOpt
     page.on("console-message", ({ level, message }) => {
       if (level === "error") open.problems = [...open.problems, message.slice(0, 500)].slice(-20);
     });
+    // A real click takes the keyboard too, and the user may be typing to the agent.
+    page.on("focus", () => {
+      if (open.typing) window()?.webContents.focus();
+    });
+    watchQuestions(open);
     page.on("did-start-loading", changed);
     page.on("did-stop-loading", changed);
     page.on("did-navigate", changed);
     page.on("did-navigate-in-page", changed);
     page.on("page-title-updated", changed);
+  }
+
+  /** While an agent acts, nobody is there to answer what the page asks. */
+  function watchQuestions(open: Open) {
+    const { devtools } = open;
+    // Electron also puts up a box for each, and leaves it there once the question is answered.
+    const page: NodeJS.EventEmitter = open.view.webContents;
+    const boxes = page.listeners(RUN_DIALOG);
+    page.removeAllListeners(RUN_DIALOG);
+    page.on(RUN_DIALOG, (...args) => {
+      if (!open.acting) for (const box of boxes) box.apply(page, args);
+    });
+    devtools.on("Page.javascriptDialogOpening", ({ type, message }, session) => {
+      if (!open.acting) return;
+      const accept =
+        type === "alert" || (open.acting.kind === "click" && open.acting.accept === true);
+      const said = String(message).slice(0, 500);
+      if (type !== "beforeunload") {
+        open.notes.push(
+          type === "alert"
+            ? `The page said: "${said}"`
+            : `The page asked: "${said}" and was told ${accept ? "OK" : "Cancel. To answer OK, click again with accept"}.`,
+        );
+      }
+      devtools
+        .send("Page.handleJavaScriptDialog", { accept: accept || type === "beforeunload" }, session)
+        .catch(() => {});
+    });
+    devtools.on("Page.fileChooserOpened", ({ backendNodeId }, session) => {
+      if (typeof backendNodeId !== "number") return;
+      open.chooser = { backendNodeId, session };
+      open.notes.push("The page asks for a file. Give it one with nok_browser_upload.");
+    });
   }
 
   function close(tab: string) {
@@ -121,7 +184,21 @@ export function createBrowserHost({ window, appOrigins, onPage }: BrowserHostOpt
     view.setVisible(false);
     view.setBounds({ x: 0, y: 0, ...OFF_SCREEN });
     window()?.contentView.addChildView(view);
-    const open: Open = { view, error: null, problems: [], shown: false };
+    const devtools = createDevtools(view.webContents);
+    const open: Open = {
+      view,
+      error: null,
+      problems: [],
+      shown: false,
+      devtools,
+      reader: createReader(devtools),
+      input: createInput(devtools),
+      acting: null,
+      typing: false,
+      notes: [],
+      chooser: null,
+      queue: Promise.resolve(),
+    };
     pages.set(tab, open);
     watch(tab, open);
     const idle = [...pages].find(([key, p]) => key !== tab && !p.shown);
@@ -144,6 +221,39 @@ export function createBrowserHost({ window, appOrigins, onPage }: BrowserHostOpt
       return await work();
     } finally {
       if (!open.shown) open.view.setVisible(false);
+    }
+  }
+
+  /** Carries out one command, with the page drawn and its questions answered. */
+  async function carryOut(tab: string, command: BrowserCommand): Promise<BrowserResult> {
+    const open = ensure(tab);
+    const { kind } = command.action;
+    const go = () => runCommand(open, command, (url) => load(tab, url));
+    if (kind === "state") return go();
+    const app = window()?.webContents;
+    open.typing = app?.isFocused() === true;
+    open.acting = command.action;
+    open.notes = [];
+    try {
+      // A tab that never had a page has nothing to connect to.
+      if (kind === "open" && !open.view.webContents.getURL()) {
+        const result = await drawn(open, go);
+        await open.devtools.connect();
+        return result;
+      }
+      await open.devtools.connect();
+      const choosing = (enabled: boolean) =>
+        open.devtools.send("Page.setInterceptFileChooserDialog", { enabled });
+      if (kind === "click" || kind === "press") await choosing(true);
+      try {
+        return await drawn(open, go);
+      } finally {
+        if (kind === "click" || kind === "press") await choosing(false);
+      }
+    } finally {
+      if (open.typing && open.view.webContents.isFocused()) app?.focus();
+      open.acting = null;
+      open.typing = false;
     }
   }
 
@@ -196,12 +306,11 @@ export function createBrowserHost({ window, appOrigins, onPage }: BrowserHostOpt
       tab: string,
       command: BrowserCommand,
     ): Promise<{ result: BrowserResult } | { error: string }> {
+      const open = ensure(tab);
+      const turn = open.queue.then(() => carryOut(tab, command));
+      open.queue = turn.catch(() => {});
       try {
-        const open = ensure(tab);
-        const result = await runCommand(open, command, {
-          load: (url) => load(tab, url),
-          drawn: (work) => drawn(open, work),
-        });
+        const result = await turn;
         return { result };
       } catch (err) {
         return { error: err instanceof Error ? err.message : String(err) };

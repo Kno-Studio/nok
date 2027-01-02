@@ -1,5 +1,8 @@
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { BrowserPush, BrowserResult, PermissionMode } from "@nok/contracts";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { createBrowserRelay, NO_BROWSER } from "../../src/browser/relay.ts";
 import { browserTools } from "../../src/tools/browser.ts";
 import { toolBench } from "../helpers/tool-bench.ts";
@@ -10,6 +13,8 @@ function setup(
     permission?: PermissionMode;
     allow?: boolean;
     redirects?: Record<string, string>;
+    roots?: string[];
+    notes?: string[];
   } = {},
 ) {
   const done: BrowserPush["command"][] = [];
@@ -20,6 +25,7 @@ function setup(
       const { action } = command;
       if (action.kind === "open") url = options.redirects?.[action.url] ?? action.url;
       const result: BrowserResult = { url, title: "Shop", text: `page at ${url}` };
+      if (action.kind === "click") result.notes = options.notes;
       if (action.kind === "screenshot") result.image = { mime: "image/jpeg", data: "aaaa" };
       queueMicrotask(() => {
         relay.accept(requestId);
@@ -88,5 +94,45 @@ describe("browser tools", () => {
     const relay = createBrowserRelay({ broadcast: () => {}, acceptMs: 5 });
     const { call } = toolBench((scope) => browserTools(relay, scope));
     expect((await call("nok_browser_read")).text).toBe(NO_BROWSER);
+  });
+
+  it("tells the agent what the page asked on the way", async () => {
+    const { call } = setup({ notes: ['The page asked: "Delete?" and was told Cancel.'] });
+    await call("nok_browser_open", { url: "localhost:3000" });
+    expect((await call("nok_browser_click", { ref: 1 })).text).toMatch(/^The page asked/);
+  });
+
+  it("uses an embedded site only once the user agrees", async () => {
+    const { call, asked, done } = setup();
+    await call("nok_browser_open", { url: "localhost:3000" });
+    expect(done.at(-1)?.frames).toEqual([]);
+    await call("nok_browser_read", { site: "https://pay.example" });
+    expect(asked.map((r) => r.input)).toEqual([{ url: "https://pay.example/" }]);
+    expect(done.at(-1)?.frames).toEqual(["https://pay.example"]);
+  });
+
+  describe("files", () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "nok-upload-")));
+    writeFileSync(join(root, "photo.png"), "x");
+    afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+    it("asks each time, even for a local page", async () => {
+      const { call, asked, done } = setup({ roots: [root] });
+      await call("nok_browser_open", { url: "localhost:3000" });
+      await call("nok_browser_upload", { paths: ["photo.png"], ref: 1 });
+      await call("nok_browser_upload", { paths: [join(root, "photo.png")] });
+      expect(asked).toHaveLength(2);
+      const given = done.flatMap((c) => (c.action.kind === "upload" ? c.action.paths : []));
+      expect(given).toEqual([join(root, "photo.png"), join(root, "photo.png")]);
+    });
+
+    it("gives none from outside the thread's folders", async () => {
+      const { call, asked } = setup({ roots: [root] });
+      await call("nok_browser_open", { url: "localhost:3000" });
+      for (const path of ["/etc/hosts", "../secret"]) {
+        expect((await call("nok_browser_upload", { paths: [path], ref: 1 })).isError).toBe(true);
+      }
+      expect(asked).toEqual([]);
+    });
   });
 });

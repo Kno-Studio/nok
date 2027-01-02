@@ -8,13 +8,14 @@ import type { RegisterTools, ToolScope } from "../../src/tools/scope.ts";
 /** Calls a thread's tools the way an agent does, and records what the user was asked. */
 export function toolBench(
   tools: (scope: ToolScope) => RegisterTools,
-  { permission = "supervised" as PermissionMode, allow = true } = {},
+  { permission = "supervised" as PermissionMode, allow = true, roots = ["/dev/shop-api"] } = {},
 ) {
   const asked: ApprovalRequest[] = [];
   const scope: ToolScope = {
     threadId: "t1",
     spaceId: "s1",
-    cwd: "/dev/shop-api",
+    cwd: roots[0] ?? "",
+    roots,
     permission: () => permission,
     ask: async (request) => {
       asked.push(request);
