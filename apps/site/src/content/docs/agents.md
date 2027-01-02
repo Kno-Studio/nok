@@ -39,6 +39,8 @@ grok login
 
 Pick another agent under the message box. It gets the last ten messages, the plan and the list of changed files.
 
+If an agent is working, it finishes its turn first.
+
 ## Limits
 
 - **Antigravity:** past sessions aren't listed.

@@ -322,6 +322,38 @@ describe("thread_agent", () => {
     expect(codex.usage).toEqual({ claude: [window] });
   });
 
+  it("shows a choice made mid-turn at once, and the notice when the turn ends", () => {
+    const next = sequencer();
+    const status = (to: "running" | "idle") =>
+      next({ kind: "thread_status", threadId: "t1", status: to, turnStartedAt: null });
+    const limit = { status: "allowed" as const, window: "5-hour", usedPercent: 50, resetsAt: 9 };
+    const working = [
+      next({ kind: "thread_agent", threadId: "t1", agent: "claude", from: null }),
+      status("running"),
+      next({ kind: "thread_agent", threadId: "t1", agent: "codex", from: "claude" }),
+      next({ kind: "event", threadId: "t1", event: { type: "rate_limit", ...limit } }),
+    ].reduce((s, push) => applyPush(s, push), emptyThreads);
+    expect(working.byId.t1).toMatchObject({ agent: "codex", items: [] });
+    expect(Object.keys(working.usage)).toEqual(["claude"]);
+
+    const after = applyPush(working, status("idle"));
+    expect(after.byId.t1?.items).toMatchObject([
+      { kind: "switched", agent: "codex", from: "claude" },
+    ]);
+  });
+
+  it("shows no notice when the choice is taken back before the turn ends", () => {
+    const next = sequencer();
+    const state = [
+      next({ kind: "thread_agent", threadId: "t1", agent: "claude", from: null }),
+      next({ kind: "thread_status", threadId: "t1", status: "running", turnStartedAt: 1 }),
+      next({ kind: "thread_agent", threadId: "t1", agent: "codex", from: "claude" }),
+      next({ kind: "thread_agent", threadId: "t1", agent: "claude", from: "codex" }),
+      next({ kind: "thread_status", threadId: "t1", status: "idle", turnStartedAt: null }),
+    ].reduce((s, push) => applyPush(s, push), emptyThreads);
+    expect(state.byId.t1?.items).toEqual([]);
+  });
+
   it("keeps a limit window until the agent reports it again", () => {
     const next = sequencer();
     const report = (window: string, usedPercent: number) =>

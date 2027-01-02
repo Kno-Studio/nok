@@ -85,6 +85,8 @@ export interface ThreadState {
   /** Null leaves it to the agent. */
   effort: Effort | null;
   agent: AgentId;
+  /** Who runs the current turn. `agent` may already be the one chosen to follow it. */
+  turnAgent: AgentId | null;
   repos: ThreadRepo[];
   changes: RepoChanges[] | null;
   lastCommit: Commit[] | null;
@@ -122,6 +124,7 @@ function newThread(id: string): ThreadState {
     model: "default",
     effort: null,
     agent: DEFAULT_AGENT,
+    turnAgent: null,
     repos: [],
     changes: null,
     lastCommit: null,
@@ -325,6 +328,14 @@ function withWorked(items: TranscriptItem[], workedMs: number): TranscriptItem[]
   return items.map((it, i) => (i === at && it.kind === "user" ? { ...it, workedMs } : it));
 }
 
+function withSwitch(thread: ThreadState, from: AgentId, agent: AgentId, seq: number): ThreadState {
+  if (from === agent) return thread;
+  return {
+    ...thread,
+    items: [...thread.items, { kind: "switched", id: `switched-${seq}`, agent, from }],
+  };
+}
+
 /** Everything from before one of the user's messages. */
 function itemsBefore(items: TranscriptItem[], messageId: string): TranscriptItem[] {
   const at = items.findIndex((it) => it.kind === "user" && it.id === messageId);
@@ -341,6 +352,7 @@ function forkOf(
     id: msg.threadId,
     title: msg.title,
     status: "idle",
+    turnAgent: null,
     turnStartedAt: null,
     unread: false,
     items: itemsBefore(source.items, msg.messageId),
@@ -377,15 +389,9 @@ function applyToThread(
     case "thread_permission":
       return { ...thread, ...accessOf(msg) };
     case "thread_agent":
-      if (msg.from === null || msg.from === msg.agent) return { ...thread, agent: msg.agent };
-      return {
-        ...thread,
-        agent: msg.agent,
-        items: [
-          ...thread.items,
-          { kind: "switched", id: `switched-${msg.seq}`, agent: msg.agent, from: msg.from },
-        ],
-      };
+      // While one works, the notice waits for its turn to end.
+      if (msg.from === null || thread.turnAgent) return { ...thread, agent: msg.agent };
+      return { ...withSwitch(thread, msg.from, msg.agent, msg.seq), agent: msg.agent };
     case "thread_resumed":
       return {
         ...thread,
@@ -416,18 +422,24 @@ function applyToThread(
       return { ...thread, changes: msg.repos };
     case "thread_committed":
       return { ...thread, lastCommit: msg.commits };
-    case "thread_status":
+    case "thread_status": {
+      const working = msg.status === "running" || msg.status === "waiting";
+      const { turnAgent, agent } = thread;
+      const items =
+        msg.workedMs === undefined ? thread.items : withWorked(thread.items, msg.workedMs);
+      const next = { ...thread, items };
       return {
-        ...thread,
+        ...(turnAgent && !working ? withSwitch(next, turnAgent, agent, msg.seq) : next),
+        turnAgent: working ? (turnAgent ?? agent) : null,
         status: msg.status,
         turnStartedAt: msg.turnStartedAt,
         statusAt: msg.at ?? thread.statusAt,
-        items: msg.workedMs === undefined ? thread.items : withWorked(thread.items, msg.workedMs),
         unread:
           thread.parent === null &&
           (msg.status === "idle" || msg.status === "failed" || msg.status === "paused") &&
           msg.threadId !== activeThreadId,
       };
+    }
     case "approval_requested":
       return {
         ...thread,
@@ -471,11 +483,12 @@ export function applyPush(
     msg.kind === "thread_forked"
       ? forkOf(state.byId[msg.fromId], msg)
       : applyToThread(existing ?? newThread(msg.threadId), msg, activeThreadId);
+  const reporter = next.turnAgent ?? next.agent;
   const usage =
     msg.kind === "event" && msg.event.type === "rate_limit" && next.limit
       ? {
           ...state.usage,
-          [next.agent]: mergeWindows(state.usage[next.agent], next.limit),
+          [reporter]: mergeWindows(state.usage[reporter], next.limit),
         }
       : state.usage;
   return {
