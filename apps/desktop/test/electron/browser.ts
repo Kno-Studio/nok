@@ -227,6 +227,26 @@ async function main() {
       assert.equal(await none, null);
       host.place(tab, null);
     },
+    "what the page logged and asked for": async () => {
+      await click("Ping");
+      await sees("cart of 3");
+      const textOf = async (action: BrowserAction) => (await run(action)).text ?? "";
+      assert.match(
+        await textOf({ kind: "console", onlyErrors: true }),
+        /^warning: careful \(http/m,
+      );
+      const all = await textOf({ kind: "requests" });
+      assert.match(all, /^\[\d+\] GET http:\S+\/ 200 document/m, "the page itself");
+      assert.match(all, /token=hidden&page=2 200 fetch \d+ ms/);
+      const failed = await textOf({ kind: "requests", failed: true });
+      assert.match(failed, /missing 404/);
+      assert.match(failed, /failed: net::ERR/);
+      assert(!failed.includes("cart"), failed);
+      const number = Number(all.match(/\[(\d+)\] GET \S+cart/)?.[1]);
+      assert.match(await textOf({ kind: "request", request: number }), /\{"items":3\}$/);
+      const contents = webContents.getAllWebContents().find((c) => c.getURL() === site.url);
+      assert.equal(contents?.navigationHistory.canGoBack(), false, "a blank page to go back to");
+    },
     "a picture": async () => {
       const { image } = await run({ kind: "screenshot" });
       assert((image?.data.length ?? 0) > 5000);

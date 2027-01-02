@@ -61,7 +61,20 @@ async function pointAgain({ input, pointing }: Open) {
 /** The ones that use the page, as a person would. */
 type Act = Exclude<
   BrowserAction,
-  { kind: "state" | "open" | "read" | "look" | "screenshot" | "tabs" | "switch_tab" | "close_tab" }
+  {
+    kind:
+      | "state"
+      | "open"
+      | "read"
+      | "look"
+      | "console"
+      | "requests"
+      | "request"
+      | "screenshot"
+      | "tabs"
+      | "switch_tab"
+      | "close_tab";
+  }
 >;
 
 async function act(tab: Open, action: Act, command: BrowserCommand) {
@@ -162,10 +175,18 @@ export async function runCommand(
     await loaded(tab);
     await pointAgain(tab);
     const text = await tab.reader.read(command);
-    const problems = tab.problems.length
-      ? `\n\nErrors in the console:\n${tab.problems.join("\n")}`
-      : "";
+    const errors = tab.journal.errors().slice(-20);
+    const problems = errors.length ? `\n\nErrors in the console:\n${errors.join("\n")}` : "";
     return { ...where(), text: text + problems };
+  }
+  if (action.kind === "console") {
+    return { ...where(), text: tab.journal.console(action.onlyErrors) };
+  }
+  if (action.kind === "requests") return { ...where(), text: tab.journal.requests(action) };
+  if (action.kind === "request") {
+    const { frames } = command;
+    const may = (site: string) => site === origin || frames === "all" || frames.includes(site);
+    return { ...where(), text: await tab.journal.request(action.request, may) };
   }
   if (action.kind === "look") {
     await show(action.look);

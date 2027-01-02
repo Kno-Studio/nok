@@ -42,7 +42,7 @@ export interface Pointed extends PageElement {
   image: string | null;
 }
 
-export type BrowserMove = "back" | "forward" | "reload" | "stop";
+export type BrowserMove = "back" | "forward" | "reload" | "stop" | "inspect";
 
 /** The desktop app's browser. A page is a native view that floats over the app's own. */
 export interface BrowserBridge {

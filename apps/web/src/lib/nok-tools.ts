@@ -67,6 +67,12 @@ const TOOLS: Record<string, Wording> = {
     verbs: ["Upload", "Uploaded"],
     target: (i) => (Array.isArray(i.paths) ? i.paths.map(str).join(", ") : "a file"),
   },
+  nok_browser_console: { kind: "web", verbs: ["Read", "Read"], target: () => "the console" },
+  nok_browser_requests: {
+    kind: "web",
+    verbs: ["Look at", "Looked at"],
+    target: (i) => (i.request ? "a network request" : "the network requests"),
+  },
   nok_browser_look: {
     kind: "web",
     verbs: ["Try", "Tried"],

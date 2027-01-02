@@ -1,9 +1,15 @@
 import { type BrowserLook, DEFAULT_LOOK, isLocalUrl, screenOf, toWebUrl } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@nok/ui/components/dropdown-menu";
 import { EmptyState } from "@nok/ui/components/empty-state";
 import { Input } from "@nok/ui/components/input";
 import { cn } from "cn";
-import { ArrowLeft, ArrowRight, ExternalLink, RotateCw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bug, Ellipsis, ExternalLink, RotateCw, X } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useNativeView } from "@/hooks/useNativeView";
 import { openInBrowser } from "@/lib/open-link";
@@ -154,13 +160,23 @@ export function BrowserPane({
           onClick={() => pointing.point(pointing.what ? null : "element")}
         />
         <LookMenu look={look} disabled={!open} onChange={(next) => bridge.look(tab, next)} />
-        <BarButton
-          label="Open in your browser"
-          disabled={!open}
-          onClick={() => openInBrowser(address)}
-        >
-          <ExternalLink />
-        </BarButton>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button variant="quiet" size="icon-sm" aria-label="More" disabled={!open}>
+                <Ellipsis className="size-4" strokeWidth={1.75} />
+              </Button>
+            }
+          />
+          <DropdownMenuContent align="end" className="w-auto min-w-48">
+            <DropdownMenuItem onClick={() => openInBrowser(address)}>
+              <ExternalLink /> Open in your browser
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => bridge.move(tab, "inspect")}>
+              <Bug /> Developer tools
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       {pointing.what && <PointHint what={pointing.what} point={pointing.point} />}
       <div
