@@ -22,7 +22,7 @@ await build({
 const electron = createRequire(import.meta.url)("electron");
 const { status } = spawnSync(electron, [outfile], {
   stdio: "inherit",
-  timeout: 75_000,
+  timeout: 50_000,
   killSignal: "SIGKILL",
 });
 rmSync(out, { recursive: true, force: true });

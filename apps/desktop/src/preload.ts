@@ -56,6 +56,7 @@ if (info) {
       open: (tab, url) => ipcRenderer.invoke(CHANNELS.browserOpen, tab, url),
       move: (tab, move) => ipcRenderer.send(CHANNELS.browserMove, tab, move),
       look: (tab, look) => ipcRenderer.send(CHANNELS.browserLook, tab, look),
+      point: (tab, what) => ipcRenderer.invoke(CHANNELS.browserPoint, tab, what),
       close: (tab) => ipcRenderer.send(CHANNELS.browserClose, tab),
       still: (tab) => ipcRenderer.invoke(CHANNELS.browserStill, tab),
       run: (tab, command) => ipcRenderer.invoke(CHANNELS.browserRun, tab, command),

@@ -9,6 +9,7 @@ import {
   BrowserMove,
   ExternalUrl,
   Notice,
+  PointAt,
   RevealPath,
   Sound,
   TabKey,
@@ -138,6 +139,12 @@ export function registerIpc(ctx: IpcContext): void {
     CHANNELS.browserLook,
     guard("browserLook", (tab: unknown, look: unknown) =>
       browser.look(TabKey.parse(tab), BrowserLook.parse(look)),
+    ),
+  );
+  ipcMain.handle(
+    CHANNELS.browserPoint,
+    guard("browserPoint", (tab: unknown, what: unknown) =>
+      browser.point(TabKey.parse(tab), PointAt.nullable().parse(what)),
     ),
   );
   ipcMain.on(

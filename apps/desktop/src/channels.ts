@@ -18,6 +18,7 @@ export const CHANNELS = {
   browserOpen: "nok:browser-open",
   browserMove: "nok:browser-move",
   browserLook: "nok:browser-look",
+  browserPoint: "nok:browser-point",
   browserClose: "nok:browser-close",
   browserStill: "nok:browser-still",
   browserRun: "nok:browser-run",

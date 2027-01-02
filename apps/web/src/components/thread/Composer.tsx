@@ -1,4 +1,4 @@
-import type { RepoFile } from "@nok/contracts";
+import { type PageElement, type RepoFile, withElements } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { ImagePreview } from "@nok/ui/components/image-preview";
 import { ImageThumb } from "@nok/ui/components/image-thumb";
@@ -12,6 +12,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -21,8 +22,13 @@ import { useDictation } from "@/hooks/useDictation";
 import { useDraft } from "@/hooks/useDraft";
 import { matchFiles, mention, mentionAt } from "@/lib/file-match";
 import { IMAGE_ACCEPT, imageFiles } from "@/lib/images";
+import { useStore } from "@/lib/store";
 import { canDictate } from "@/state/dictation";
+import { drafts, setElements } from "@/state/drafts";
 import { DictateButton } from "./DictateButton";
+import { ElementChips } from "./ElementChips";
+
+const NONE: PageElement[] = [];
 
 interface ComposerProps {
   /** Whose unsent text this is: a thread or a space. */
@@ -66,12 +72,18 @@ export function Composer({
   const [selected, setSelected] = useState(0);
   const images = useComposerImages(draft);
   const imagePicker = useRef<HTMLInputElement>(null);
+  const elements = useStore(drafts, (d) => d.elements[draft]) ?? NONE;
+  const pointed = useRef(elements.length);
+  useEffect(() => {
+    if (elements.length > pointed.current) input.current?.focus();
+    pointed.current = elements.length;
+  }, [elements]);
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
   const dictation = useDictation(input, draft, setText);
   const dictating = dictation.phase !== "off";
   const hasText = text.trim().length > 0;
-  const hasContent = hasText || images.images.length > 0;
+  const hasContent = hasText || (images.images.length > 0 && elements.length === 0);
   const responds = onRespond !== undefined && hasText;
   const canSend = !running && onSubmit !== undefined && hasContent && !images.uploading;
   const matches = picker && all ? matchFiles(all, picker.query) : [];
@@ -107,8 +119,9 @@ export function Composer({
       return;
     }
     if (!canSend || !onSubmit) return;
-    onSubmit(text.trim(), images.ids);
+    onSubmit(withElements(text.trim(), elements), images.ids);
     setText("");
+    setElements(draft, []);
     images.clear();
   };
 
@@ -222,6 +235,14 @@ export function Composer({
           dragging && "ring-2 ring-ink",
         )}
       >
+        {elements.length > 0 && (
+          <div className="px-1 pt-1">
+            <ElementChips
+              elements={elements}
+              onRemove={(i) => setElements(draft, elements.toSpliced(i, 1))}
+            />
+          </div>
+        )}
         {images.images.length > 0 && (
           <ul aria-label="Images" className="flex flex-wrap gap-2 px-1 pt-1">
             {images.images.map((image) => (
@@ -281,7 +302,9 @@ export function Composer({
             onKeyDown={onKeyDown}
             onPaste={onPaste}
             readOnly={dictating}
-            placeholder={dictating ? "Listening…" : placeholder}
+            placeholder={
+              dictating ? "Listening…" : elements.length > 0 ? "What about this?" : placeholder
+            }
             className="field-sizing-content max-h-72 min-w-0 flex-1 resize-none self-center bg-transparent px-1 text-base text-fg outline-none placeholder:text-fg-3"
           />
           {canDictate() && <DictateButton phase={dictation.phase} onClick={dictation.toggle} />}

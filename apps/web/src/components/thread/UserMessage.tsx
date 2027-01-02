@@ -1,5 +1,5 @@
 import type { TranscriptItem } from "@nok/client-runtime";
-import { readTerminalReport } from "@nok/contracts";
+import { readTerminalReport, splitElements, withElements } from "@nok/contracts";
 import { IconAction } from "@nok/ui/components/icon-action";
 import { cn } from "cn";
 import { Copy, GitFork, Pencil, RotateCcw } from "lucide-react";
@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useNow } from "@/hooks/useNow";
 import { copyText } from "@/lib/copy";
 import { fullTime, timeAgo } from "@/lib/time";
+import { ElementChips } from "./ElementChips";
 import { MessageEditor } from "./MessageEditor";
 import { MessageImages } from "./MessageImages";
 import { TerminalReportRow } from "./TerminalReportRow";
@@ -38,15 +39,16 @@ export function UserMessage({ item, actions, running, latest }: UserMessageProps
   const report = readTerminalReport(item.text);
   if (report) return <TerminalReportRow {...report} />;
 
+  const { text, elements } = splitElements(item.text);
   if (editing && actions) {
     return (
       <div data-turn className="flex w-full flex-col items-end gap-2">
         <MessageImages ids={item.images} />
         <MessageEditor
-          text={item.text}
-          canBeEmpty={item.images.length > 0}
+          text={text}
+          canBeEmpty={item.images.length > 0 && elements.length === 0}
           onCancel={() => setEditing(false)}
-          onSave={(text) => actions.edit(item, text)}
+          onSave={(next) => actions.edit(item, withElements(next, elements))}
         />
       </div>
     );
@@ -55,9 +57,10 @@ export function UserMessage({ item, actions, running, latest }: UserMessageProps
   return (
     <div data-turn className="group/message flex max-w-[85%] flex-col items-end gap-2 self-end">
       <MessageImages ids={item.images} />
-      {item.text && (
+      <ElementChips elements={elements} />
+      {text && (
         <div className="rounded-row bg-block px-3 py-2 text-base whitespace-pre-wrap text-fg">
-          {item.text}
+          {text}
         </div>
       )}
       <div
@@ -94,9 +97,7 @@ export function UserMessage({ item, actions, running, latest }: UserMessageProps
             />
           </>
         )}
-        {item.text && (
-          <IconAction icon={Copy} label="Copy" onClick={() => void copyText(item.text)} />
-        )}
+        {text && <IconAction icon={Copy} label="Copy" onClick={() => void copyText(text)} />}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import type { BrowserCommand, BrowserLook, BrowserResult } from "@nok/contracts";
+import type { BrowserCommand, BrowserLook, BrowserResult, PageElement } from "@nok/contracts";
 
 /** What the desktop app shows in one Browser tab. */
 export interface BrowserPage {
@@ -35,6 +35,13 @@ export interface Area {
   height: number;
 }
 
+export type PointAt = "element" | "area";
+
+export interface Pointed extends PageElement {
+  /** A JPEG of it and a little around it, in base64. */
+  image: string | null;
+}
+
 export type BrowserMove = "back" | "forward" | "reload" | "stop";
 
 /** The desktop app's browser. A page is a native view that floats over the app's own. */
@@ -45,6 +52,8 @@ export interface BrowserBridge {
   move(tab: string, move: BrowserMove): void;
   /** Tries the page on another screen, or in another theme. */
   look(tab: string, look: BrowserLook): void;
+  /** Lets the user point at something on the page. Null, here or back, stops it. */
+  point(tab: string, what: PointAt | null): Promise<Pointed | null>;
   close(tab: string): void;
   /** A picture of the page as it is now, as a data URL. */
   still(tab: string): Promise<string | null>;

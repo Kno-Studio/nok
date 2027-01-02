@@ -9,6 +9,7 @@ export * from "./methods/files.ts";
 export * from "./methods/pulls.ts";
 export * from "./methods/setup.ts";
 export * from "./methods/terminal.ts";
+export * from "./page-element.ts";
 export * from "./permissions.ts";
 export * from "./product.ts";
 export * from "./profiles.ts";

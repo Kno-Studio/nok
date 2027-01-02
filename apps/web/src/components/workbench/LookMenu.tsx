@@ -10,10 +10,10 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@nok/ui/components/dropdown-menu";
-import { Laptop, type LucideIcon, Scaling, Smartphone, Tablet } from "lucide-react";
+import { Laptop, type LucideIcon, MonitorSmartphone, Smartphone, Tablet } from "lucide-react";
 
 const SIZES: { id: BrowserLook["size"]; label: string; icon: LucideIcon }[] = [
-  { id: "fit", label: "Fit the pane", icon: Scaling },
+  { id: "fit", label: "Fit the pane", icon: MonitorSmartphone },
   { id: "phone", label: "Phone", icon: Smartphone },
   { id: "tablet", label: "Tablet", icon: Tablet },
   { id: "laptop", label: "Laptop", icon: Laptop },
@@ -34,7 +34,7 @@ export function LookMenu({
   disabled: boolean;
   onChange: (look: BrowserLook) => void;
 }) {
-  const Icon = SIZES.find((s) => s.id === look.size)?.icon ?? Scaling;
+  const Icon = SIZES.find((s) => s.id === look.size)?.icon ?? MonitorSmartphone;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
