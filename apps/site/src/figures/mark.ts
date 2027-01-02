@@ -7,7 +7,7 @@ const EACH = 104;
 const cloth = beads(COPIES, EACH, true);
 
 /** Evenly spaced points around the mark, measured from its middle. */
-function around(path: string, count: number): Point[] {
+export function around(path: string, count: number): Point[] {
   const fine: Point[] = [];
   let [x, y] = [20, 20];
   for (const [, letter, rest = ""] of path.matchAll(/([LCZ])([^LCZ]*)/g)) {

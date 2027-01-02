@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { splash } from "./canvas.ts";
 import { drawings, type FigureName } from "./index.ts";
+import { isKnock } from "./knock.ts";
 
 /** A canvas that only notes the numbers it was given. */
 function fakeCanvas() {
@@ -53,8 +55,30 @@ describe.each(Object.keys(drawings) as FigureName[])("%s", (name) => {
       paper: "white",
       dark: false,
       pointer: { x: 170, y: 145, near },
+      taps: [{ x: 170, y: 145, age: 0.4 }],
     });
     expect(marks()).toBeGreaterThan(20);
     expect(numbers.every(Number.isFinite)).toBe(true);
+  });
+});
+
+describe("splash", () => {
+  const tap = { x: 0, y: 0, age: 0.5 };
+  it("pushes outwards where its ring is, and nowhere else", () => {
+    expect(splash([tap], 130, 0)[0]).toBeGreaterThan(5);
+    expect(splash([tap], -130, 0)[0]).toBeLessThan(-5);
+    expect(splash([tap], 400, 0)[0]).toBeCloseTo(0);
+  });
+
+  it("waits for its turn, then fades away", () => {
+    expect(splash([{ ...tap, age: -0.2 }], 10, 0)).toEqual([0, 0]);
+    expect(splash([{ ...tap, age: 5 }], 1300, 0)[0]).toBeCloseTo(0);
+  });
+});
+
+describe("isKnock", () => {
+  it("hears nok nok, however it's spelled", () => {
+    expect(["nok nok", "xxNok nok", "knock knock", "noknok"].every(isKnock)).toBe(true);
+    expect(["nok", "nok no", "book nook"].some(isKnock)).toBe(false);
   });
 });
