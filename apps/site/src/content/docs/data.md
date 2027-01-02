@@ -12,6 +12,14 @@ order: 9
 - This website counts visits, without cookies. The app doesn't count anything.
 - Your data is in `~/.nok`. Deleting the app doesn't delete it.
 
+## Delete a thread
+
+Deleting a thread erases its messages and images from Nok.
+
+- If you forked the thread, Nok keeps what the fork came from until you delete the fork too.
+- The agent's own app may still have the session.
+- Backups you made before still have the thread.
+
 ## Back up
 
 You need [Nok's code](https://github.com/Kno-Studio/nok), Node and pnpm. In that folder, run:

@@ -42,6 +42,12 @@ export const threads = sqliteTable("threads", {
   createdAt: integer("created_at").notNull(),
 });
 
+/** One row: the highest push number that may be in use, saved or not. */
+export const pushNumbers = sqliteTable("push_numbers", {
+  id: integer("id").primaryKey(),
+  reserved: integer("reserved").notNull(),
+});
+
 /** Append-only log of sequenced thread pushes; replayed in order, it rebuilds every thread. */
 export const threadEvents = sqliteTable(
   "thread_events",

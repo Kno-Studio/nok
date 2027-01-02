@@ -35,6 +35,12 @@ describe("attachments", () => {
     await expect(store.add("image/png", big.toString("base64"))).rejects.toThrow(/5 MB/);
   });
 
+  it("removes an image, and doesn't mind one that's already gone", async () => {
+    const id = await store.add("image/png", PNG.toString("base64"));
+    store.remove([id, `${"c".repeat(32)}.png`]);
+    await expect(store.read(id)).rejects.toThrow(/gone/);
+  });
+
   it("never reads outside its folder", async () => {
     expect(() => store.locate("../nok.db")).toThrow();
     expect(() => store.locate(`${"a".repeat(32)}.txt`)).toThrow();
