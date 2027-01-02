@@ -1,8 +1,9 @@
 import { onTheme, siteColor } from "../theme.ts";
-import type { Pointer } from "./canvas.ts";
+import { type Pointer, TAP_LASTS, type Tap } from "./canvas.ts";
 import { redrawCopies } from "./copies.ts";
 import { playFilms } from "./film.ts";
 import { drawings, type FigureName } from "./index.ts";
+import { startKnock } from "./knock.ts";
 import { follow } from "./pointer.ts";
 
 interface Figure {
@@ -13,6 +14,7 @@ interface Figure {
   /** The same drawing shown elsewhere on the page. */
   twins: HTMLCanvasElement[];
   pointer: Pointer;
+  taps: Tap[];
 }
 
 const read = () => ({
@@ -23,7 +25,7 @@ const read = () => ({
 });
 let colors = read();
 
-function paint({ canvas, g, name, t, twins, pointer }: Figure) {
+function paint({ canvas, g, name, t, twins, pointer, taps }: Figure) {
   const ratio = Math.min(devicePixelRatio || 1, 2);
   const [w, h] = [canvas.clientWidth, canvas.clientHeight];
   if (!w) return;
@@ -35,15 +37,17 @@ function paint({ canvas, g, name, t, twins, pointer }: Figure) {
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
   g.clearRect(0, 0, w, h);
 
-  const gap = Math.min(24, w / 14);
-  g.fillStyle = colors.dots;
-  for (let x = gap / 2; x < w; x += gap) {
-    for (let y = gap / 2; y < h; y += gap) g.fillRect(x, y, 1, 1);
+  if (!("bare" in canvas.dataset)) {
+    const gap = Math.min(24, w / 14);
+    g.fillStyle = colors.dots;
+    for (let x = gap / 2; x < w; x += gap) {
+      for (let y = gap / 2; y < h; y += gap) g.fillRect(x, y, 1, 1);
+    }
   }
 
   g.strokeStyle = colors.ink;
   g.lineJoin = "round";
-  drawings[name]({ g, w, h, t, ...colors, pointer });
+  drawings[name]({ g, w, h, t, ...colors, pointer, taps });
   redrawCopies(canvas);
   for (const twin of twins) {
     twin.width = canvas.width;
@@ -66,6 +70,7 @@ const figures = [...document.querySelectorAll<HTMLCanvasElement>("canvas[data-fi
         t: 3 + i * 1.6,
         twins: [],
         pointer: { x: 0, y: 0, near: 0 },
+        taps: [],
       },
     ];
   },
@@ -85,6 +90,8 @@ function frame(now: number) {
     if (!visible.length) continue;
     follow(figure.pointer, visible, dt);
     figure.t += dt;
+    for (const tap of figure.taps) tap.age += dt;
+    figure.taps = figure.taps.filter(({ age }) => age < TAP_LASTS);
     paint(figure);
   }
   requestAnimationFrame(frame);
@@ -132,8 +139,19 @@ for (const figure of figures) {
   watch.observe(figure.canvas);
   resize.observe(figure.canvas);
 }
-document.addEventListener("click", ({ target }) => {
-  if (target instanceof Element && target.closest("[data-motion]")) play(!playing);
+document.addEventListener("click", ({ target, clientX, clientY }) => {
+  if (target instanceof Element && target.closest("[data-motion]")) return play(!playing);
+  const figure = figures.find(({ canvas, twins }) => [canvas, ...twins].some((c) => c === target));
+  if (!figure || !playing) return;
+  const { left, top } = (target as Element).getBoundingClientRect();
+  figure.taps.push({ x: clientX - left, y: clientY - top, age: 0 });
+});
+startKnock(() => {
+  if (!playing) return;
+  for (const { canvas, taps } of figures) {
+    const middle = { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
+    taps.push({ ...middle, age: 0 }, { ...middle, age: -0.35 });
+  }
 });
 
 onTheme(() => {

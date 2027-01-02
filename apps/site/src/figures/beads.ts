@@ -1,4 +1,4 @@
-import { clamp, type Sheet, smooth } from "./canvas.ts";
+import { clamp, type Sheet, smooth, splash } from "./canvas.ts";
 
 /** Drawn from the back to the front, each layer darker than the one before. */
 const LAYERS = 7;
@@ -41,14 +41,16 @@ interface Look {
 
 /** Draws beads on fine threads. `place` also names each bead, so its luck stays with it. */
 export function string(
-  { g, t, ink, paper, dark, pointer }: Sheet,
+  { g, t, ink, paper, dark, pointer, taps = [] }: Sheet,
   { lines, each, closed, spots }: Beads,
   { reach, longest, weight = 1 }: Look,
   place: (line: number, bead: number) => [...Spot, chance: number],
 ) {
   for (let line = 0; line < lines; line++) {
     for (let bead = 0; bead < each; bead++) {
-      const [x, y, front, loose, chance] = place(line, bead);
+      const [stillX, stillY, front, loose, chance] = place(line, bead);
+      const [moveX, moveY] = taps.length ? splash(taps, stillX, stillY) : [0, 0];
+      const [x, y] = [stillX + moveX, stillY + moveY];
       const away = Math.hypot(x - pointer.x, y - pointer.y) / reach;
       const lit = pointer.near * smooth(clamp(1.25 - away));
       const spot = [x, y, clamp(front + lit * 0.15), clamp(loose), chance, lit];

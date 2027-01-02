@@ -7,8 +7,10 @@ import Header from "../components/Header.astro";
 interface Props {
   title: string;
   description: string;
+  /** The water above the footer, for pages that don't end on a drawing of their own. */
+  water?: boolean;
 }
-const { title, description } = Astro.props;
+const { title, description, water = true } = Astro.props;
 const url = new URL(Astro.url.pathname, Astro.site);
 ---
 
@@ -52,7 +54,7 @@ const url = new URL(Astro.url.pathname, Astro.site);
     >
     <Header />
     <main id="main"><slot /></main>
-    <Footer />
+    <Footer {water} />
     <script>
       import { startCopy } from "../copy.ts";
 
