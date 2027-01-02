@@ -8,6 +8,7 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 
 - [x] Claude Code, Codex and Antigravity
 - [x] Change agent, model or thinking effort in a thread
+- [x] Change agent while one is working, without losing the thread
 - [x] See how much of your plan you've used
 - [x] Install Claude Code and Codex from Nok
 - [x] Answer an agent's questions in the app
@@ -32,6 +33,8 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 - [x] Send images
 - [x] Dictate a message
 - [x] Notifications
+- [x] Deleting a thread erases its messages
+- [x] Start faster when you have many threads
 
 ### Tools
 
@@ -45,18 +48,15 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 - [x] Commit history and GitHub pull requests
 - [x] Text search across every repo in a space
 - [x] Back up and restore
+- [x] Only one Nok can use a data folder at a time
 - [x] A notice when a new version is out
+- [x] Send feedback from the app
+- [x] Test the Mac app on every change
 
 ## Now
 
 ### Beta
 
-- [ ] Change agent while one is working, without losing the thread
-- [ ] Deleting a thread erases its messages
-- [ ] Only one Nok can use a data folder at a time
-- [ ] Start faster when you have many threads
-- [ ] Send feedback from the app
-- [ ] Test the Mac app on every change
 - [ ] 10 outside developers using Nok
 
 ### After the beta
