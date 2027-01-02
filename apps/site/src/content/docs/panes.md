@@ -16,6 +16,8 @@ Press `⌘L` to show or hide them.
 
 Drag a pane to move it.
 
+Press `⌘W` to close one thing at a time: the tab you're in, then each pane, the thread and the window. A closed thread keeps working, and stays in the sidebar.
+
 ## Browser
 
 An empty tab lists the servers running from your repos. Click one to open it.

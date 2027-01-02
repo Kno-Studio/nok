@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createLogger } from "@nok/daemon/log";
 import { type RunningDaemon, startDaemon } from "@nok/daemon/start";
-import { app, type BrowserWindow, dialog, Menu } from "electron";
+import { app, BrowserWindow, dialog, Menu } from "electron";
 import { createBrowserHost } from "./browser/host.ts";
 import { CHANNELS } from "./channels.ts";
 import { checkUpdates } from "./check-updates.ts";
@@ -120,7 +120,12 @@ async function start() {
   });
   Menu.setApplicationMenu(
     buildMenu({
-      run: (id) => win?.webContents.send(CHANNELS.shortcut, id),
+      run: (id) => {
+        const front = BrowserWindow.getFocusedWindow();
+        // A sign-in window, say, closes by itself.
+        if (id === "close" && front && front !== win) front.close();
+        else win?.webContents.send(CHANNELS.shortcut, id);
+      },
       checkUpdates: updates ? () => void checkUpdates(win) : undefined,
       dev: !app.isPackaged,
     }),

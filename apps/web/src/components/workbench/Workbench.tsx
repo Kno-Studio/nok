@@ -59,7 +59,10 @@ export function Workbench({ pane, thread }: { pane: ToolPane; thread?: ThreadSta
       value={activeId}
       onValueChange={selectTab}
       aria-label={paneName(pane)}
-      className="h-full min-w-0 bg-raised"
+      data-work-pane={pane.id}
+      // Clicking anywhere inside puts focus in the pane, so ⌘W knows which one you mean.
+      tabIndex={-1}
+      className="h-full min-w-0 bg-raised outline-none"
       render={<section />}
     >
       <WorkbenchHeader

@@ -98,12 +98,14 @@ function reveal(edit: (set: TabSet) => TabSet) {
 /** The tools that share a pane with one. */
 const together = (kind: Tab["kind"]) => paneOf(getLayout(), kind)?.tools ?? [kind];
 
-/** Whether the open thread has no tab for any of these tools. */
-export function nothingOpen(tools: Tab["kind"][]): boolean {
+/** The tabs of the open thread. */
+export function currentTabs(): TabSet {
   const scope = currentScope();
-  const set = (scope && workbench.get().tabs[scopeKey(scope)]) ?? DEFAULT_TABS;
-  return !activeIn(set, tools);
+  return (scope && workbench.get().tabs[scopeKey(scope)]) ?? DEFAULT_TABS;
 }
+
+/** Whether the open thread has no tab for any of these tools. */
+export const nothingOpen = (tools: Tab["kind"][]) => !activeIn(currentTabs(), tools);
 
 const activeTab = (scope: Scope) => {
   const set = workbench.get().tabs[scopeKey(scope)] ?? DEFAULT_TABS;
