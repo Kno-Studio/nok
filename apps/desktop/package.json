@@ -9,6 +9,8 @@
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/native.mjs && node scripts/build.mjs",
     "dist": "pnpm --filter @nok/web build && pnpm build && electron-builder --mac dmg --publish never",
+    "pack:mac": "pnpm --filter @nok/web build && pnpm build && electron-builder --mac dir --publish never",
+    "smoke": "node scripts/smoke.mjs",
     "dist:linux": "pnpm --filter @nok/web build && pnpm build && electron-builder --linux AppImage --publish never",
     "icon": "node scripts/icon.mjs",
     "dmg-art": "electron scripts/dmg-art.mjs",
