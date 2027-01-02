@@ -29,6 +29,13 @@
       "when": 1798890932013,
       "tag": "0003_push_numbers",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798891471993,
+      "tag": "0004_thread_heads",
+      "breakpoints": true
     }
   ]
 }

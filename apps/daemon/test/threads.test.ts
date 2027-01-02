@@ -2,6 +2,7 @@ import type { AgentEvent, UnsequencedPush as ServerMessage, ThreadPush } from "@
 import { describe, expect, it, vi } from "vitest";
 import { createFakeAdapter } from "../src/adapters/fake.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
+import { historyOf } from "./helpers/history.ts";
 
 const turn: AgentEvent[] = [
   { type: "session_started", provider: "claude", sessionId: "sess-1" },
@@ -109,7 +110,7 @@ describe("thread manager", () => {
     const history = first.published.map((m, i) => ({ ...m, seq: i + 1 })) as ThreadPush[];
 
     const second = setup();
-    second.threads.restore(history);
+    second.threads.restore(historyOf(history));
     second.threads.send(threadId, "third");
     await second.settled();
     second.threads.setEffort(threadId, null);
@@ -126,7 +127,7 @@ describe("thread manager", () => {
     const history = first.published.map((m, i) => ({ ...m, seq: i + 1 })) as ThreadPush[];
 
     const second = setup();
-    second.threads.restore(history);
+    second.threads.restore(historyOf(history));
     second.threads.send(threadId, "again");
     await second.settled();
     expect(second.adapter.inputs[0]?.model).toBe("opus");
@@ -214,7 +215,9 @@ describe("thread manager", () => {
     expect(() => threads.send(dropped, "x")).toThrow(/No thread/);
 
     const restarted = setup();
-    restarted.threads.restore(published.map((m, i) => ({ ...m, seq: i + 1 })) as ThreadPush[]);
+    restarted.threads.restore(
+      historyOf(published.map((m, i) => ({ ...m, seq: i + 1 })) as ThreadPush[]),
+    );
     expect(() => restarted.threads.send(dropped, "x")).toThrow(/No thread/);
     restarted.threads.send(kept, "again");
     await restarted.settled();

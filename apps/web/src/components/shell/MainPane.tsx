@@ -58,6 +58,8 @@ export function MainPane() {
           ) : (
             <NewThreadSkeleton />
           )
+        ) : thread?.loadedTo === null ? (
+          <ThreadSkeleton />
         ) : thread && threadSpace ? (
           <ThreadView thread={thread} space={threadSpace} notice={notice} canSend={canSend} />
         ) : (

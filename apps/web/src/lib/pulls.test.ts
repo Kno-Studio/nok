@@ -1,7 +1,7 @@
-import type { ThreadState, ToolCallView } from "@nok/client-runtime";
+import { createdPulls, type ThreadState, type ToolCallView } from "@nok/client-runtime";
 import type { PullRequest } from "@nok/contracts";
 import { describe, expect, it } from "vitest";
-import { createdPulls, filterPulls, overallState, threadPulls } from "./pulls";
+import { filterPulls, overallState, threadPulls } from "./pulls";
 
 const URL = "https://github.com/storefront/shop-api/pull/";
 
@@ -25,6 +25,7 @@ const thread = (calls: Partial<ToolCallView>[], over: Partial<ThreadState> = {})
     mode: "local",
     repos: [{ name: "shop-api", repoPath: "/dev", path: "/dev", branch: "main" }],
     items: [{ kind: "tools", id: "t", calls }],
+    pulls: [],
     ...over,
   }) as ThreadState;
 

@@ -1,16 +1,22 @@
 import type { AgentEvent, Approval, ThreadPush, UnsequencedPush } from "@nok/contracts";
 import { describe, expect, it } from "vitest";
+import { createdPulls } from "./pulls.ts";
 import {
   applyPush,
   changeCount,
   emptyThreads,
-  fromSnapshot,
+  fromHeads,
+  headOf,
   markRead,
   openQuestions,
   pendingApproval,
   planReady,
+  readThread,
+  replay,
   setChanges,
+  type ThreadState,
   type ThreadsState,
+  withTranscript,
 } from "./thread-store.ts";
 
 function sequencer() {
@@ -256,7 +262,7 @@ describe("approvals", () => {
   });
 });
 
-describe("snapshots", () => {
+describe("loading threads", () => {
   it("rebuilds threads from the daemon's log, with nothing unread", () => {
     const stamp = sequencer();
     const pushes = [
@@ -270,15 +276,45 @@ describe("snapshots", () => {
       stamp({ kind: "thread_status", threadId: "t1", status: "waiting", turnStartedAt: 1 }),
       stamp({ kind: "thread_status", threadId: "t2", status: "idle", turnStartedAt: null }),
     ];
-    const state = fromSnapshot(pushes, 5);
-    expect(state.seq).toBe(5);
-    expect(state.order).toEqual(["t2", "t1"]);
-    expect(state.byId.t1?.title).toBe("Go");
-    expect(state.byId.t1 && pendingApproval(state.byId.t1)?.id).toBe("ap_1");
-    expect(state.byId.t2?.unread).toBe(false);
-    // A live push the snapshot already covered is ignored; a newer one applies.
-    const covered = pushes[4] as ThreadPush;
-    expect(applyPush(state, covered)).toBe(state);
+    const read = replay(pushes);
+    expect(read.order).toEqual(["t2", "t1"]);
+    expect(read.byId.t1?.title).toBe("Go");
+    expect(read.byId.t1 && pendingApproval(read.byId.t1)?.id).toBe("ap_1");
+    expect(read.byId.t2?.unread).toBe(false);
+
+    const heads = read.order.map((id) => headOf(read.byId[id] as ThreadState));
+    const listed = fromHeads(heads, {}, 5);
+    expect(listed.order).toEqual(["t2", "t1"]);
+    expect(listed.byId.t1).toMatchObject({ title: "Go", status: "waiting", items: [] });
+    // A live push the list already covered is ignored.
+    expect(applyPush(listed, pushes[4] as ThreadPush)).toBe(listed);
+
+    const opened = withTranscript(listed, "t1", { pushes: pushes.slice(0, 4), seq: 5 });
+    expect(opened.byId.t1).toEqual({ ...read.byId.t1, loadedTo: 5 });
+    expect(opened.byId.t2).toBe(listed.byId.t2);
+  });
+
+  it("knows a thread's pull requests before its transcript", () => {
+    const next = sequencer();
+    const call = { toolCallId: "c1", name: "Bash", input: { command: "gh pr create" } };
+    const output = "https://github.com/acme/shop-api/pull/7";
+    const thread = readThread(
+      [
+        next({
+          kind: "event",
+          threadId: "t1",
+          event: { type: "tool_call", ...call, parentToolUseId: null },
+        }),
+        next({
+          kind: "event",
+          threadId: "t1",
+          event: { type: "tool_result", toolCallId: "c1", output, isError: false, denied: false },
+        }),
+      ],
+      "t1",
+    ) as ThreadState;
+    const listed = fromHeads([headOf(thread)], {}, 2).byId.t1 as ThreadState;
+    expect(createdPulls(listed)).toEqual([output]);
   });
 });
 

@@ -125,7 +125,7 @@ async function start(options: DaemonOptions, dbPath: string): Promise<RunningDae
     },
     worktreesDir: options.worktreesDir,
   });
-  threads.restore(pushes.snapshot().pushes);
+  threads.restore(pushes);
   // Ask early so the first status check doesn't wait on the agents.
   agents.warm();
   const skillOptions = { sources: agents.skillDirs };

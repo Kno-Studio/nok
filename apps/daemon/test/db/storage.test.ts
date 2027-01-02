@@ -9,6 +9,7 @@ import { openDb } from "../../src/db/open.ts";
 import { threads as threadsTable } from "../../src/db/schema.ts";
 import { createPushLog } from "../../src/orchestrator/push-log.ts";
 import { createThreadManager, RESTARTED_MESSAGE } from "../../src/orchestrator/threads.ts";
+import { historyOf, pushesIn } from "../helpers/history.ts";
 
 const turn: AgentEvent[] = [
   { type: "session_started", provider: "claude", sessionId: "sess-1" },
@@ -26,11 +27,10 @@ function daemon(db: ReturnType<typeof openDb>, adapter = createFakeAdapter(turn)
     publish: (p) => log.append(p),
     newId: () => `${Date.now().toString(36)}${++n}`,
   });
-  threads.restore(log.snapshot().pushes);
+  threads.restore(log);
   const status = (threadId: string) =>
-    log
-      .snapshot()
-      .pushes.filter((p) => p.kind === "thread_status" && p.threadId === threadId)
+    pushesIn(log)
+      .filter((p) => p.kind === "thread_status" && p.threadId === threadId)
       .at(-1) as Extract<ThreadPush, { kind: "thread_status" }> | undefined;
   const until = (check: () => boolean) =>
     new Promise<void>((resolve) => {
@@ -46,10 +46,10 @@ describe("storage", () => {
     const first = daemon(db);
     const id = first.threads.start("fix it", "sp_1");
     await first.until(() => first.status(id)?.status === "idle");
-    const before = first.log.snapshot();
+    const before = { pushes: pushesIn(first.log), seq: first.log.list().seq };
 
     const second = daemon(db);
-    const after = second.log.snapshot();
+    const after = { pushes: pushesIn(second.log), seq: second.log.list().seq };
     expect(after.pushes).toEqual(
       before.pushes.filter((p) => !(p.kind === "event" && p.event.type === "message_delta")),
     );
@@ -68,7 +68,7 @@ describe("storage", () => {
     const run = daemon(db);
     const id = run.threads.start("fix it", "sp_1");
     await run.until(() => run.status(id)?.status === "idle");
-    const stored = createEventStore(db).load().pushes;
+    const stored = createEventStore(db).events([id]);
     expect(stored.some((p) => p.kind === "event" && p.event.type === "message_delta")).toBe(false);
     expect(stored.some((p) => p.kind === "event" && p.event.type === "message")).toBe(true);
   });
@@ -106,7 +106,7 @@ describe("storage", () => {
     });
 
     const second = daemon(db);
-    const tail = second.log.snapshot().pushes.slice(-4);
+    const tail = pushesIn(second.log).slice(-4);
     expect(tail).toMatchObject([
       { kind: "approval_resolved", approvalId: "ap_1", decision: "deny", by: "ended" },
       { kind: "event", event: { type: "error", message: RESTARTED_MESSAGE } },
@@ -115,14 +115,14 @@ describe("storage", () => {
     ]);
     // Recovery is saved too, so a third start has nothing left to fix.
     const third = daemon(db);
-    expect(third.log.snapshot().pushes).toEqual(second.log.snapshot().pushes);
+    expect(pushesIn(third.log)).toEqual(pushesIn(second.log));
     // The first run's turn is left hanging on purpose: that run is "dead".
   });
 
   it("creates the database file and its folder", () => {
     const path = join(mkdtempSync(join(tmpdir(), "nok-db-")), "nested", "nok.db");
     const db = openDb(path);
-    expect(createEventStore(db).load().pushes).toEqual([]);
+    expect(createEventStore(db).load().rows).toEqual([]);
   });
 });
 
@@ -138,7 +138,7 @@ describe("threads in spaces", () => {
       reposFor: (spaceId) => (spaceId === "sp_1" ? repos : []),
     });
     const id = threads.start("go", "sp_1");
-    expect(log.snapshot().pushes[0]).toMatchObject({
+    expect(pushesIn(log)[0]).toMatchObject({
       kind: "thread_space",
       threadId: id,
       spaceId: "sp_1",
@@ -152,7 +152,7 @@ describe("threads in spaces", () => {
       publish: () => {},
       reposFor: (spaceId) => (spaceId === "sp_1" ? repos : []),
     });
-    restarted.restore(createEventStore(db).load().pushes);
+    restarted.restore(createPushLog(createEventStore(db)));
     restarted.send(id, "more");
     await new Promise((r) => setTimeout(r, 5));
     expect(again.inputs[0]?.repos).toEqual(repos);
@@ -165,9 +165,11 @@ describe("threads in spaces", () => {
       publish: (p) =>
         pushes.push(p.kind === "thread_space" ? `${p.threadId}>${p.spaceId}` : p.kind),
     });
-    threads.restore([
-      { kind: "thread_status", seq: 1, threadId: "th_old", status: "idle", turnStartedAt: null },
-    ]);
+    threads.restore(
+      historyOf([
+        { kind: "thread_status", seq: 1, threadId: "th_old", status: "idle", turnStartedAt: null },
+      ]),
+    );
     threads.adopt("sp_1");
     threads.adopt("sp_2");
     expect(pushes).toEqual(["th_old>sp_1"]);
@@ -197,7 +199,7 @@ describe("threads in spaces", () => {
     store.append({ ...event("error"), seq: 1 });
     store.append({ ...event("from_the_future"), seq: 2 });
     const log = createPushLog(createEventStore(db));
-    expect(log.snapshot().pushes.map((p) => p.seq)).toEqual([1]);
+    expect(pushesIn(log).map((p) => p.seq)).toEqual([1]);
     expect(log.append(event("error"))?.seq).toBe(3);
   });
 });

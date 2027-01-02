@@ -11,6 +11,7 @@ import {
   rememberForSession,
   rememberScopes,
 } from "../../src/permissions/session.ts";
+import { historyOf } from "../helpers/history.ts";
 
 const repo = mkdtempSync(join(tmpdir(), "nok-session-"));
 mkdirSync(join(repo, "src"));
@@ -182,7 +183,7 @@ describe("planning", () => {
         ? { ...p, seq, mode: "plan", planning: undefined }
         : { ...p, seq },
     );
-    threads.restore(saved as never);
+    threads.restore(historyOf(saved as never));
     threads.send(t.threadId, "again");
     await expect.poll(() => seen).toEqual(["plan"]);
   });

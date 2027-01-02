@@ -12,11 +12,13 @@ import {
   type LineCount,
   type PlanStep,
   type RepoChanges,
+  type ThreadHead,
   type ThreadMode,
   type ThreadPush,
   type ThreadRepo,
   type ThreadStatus,
 } from "@nok/contracts";
+import { createdPulls } from "./pulls.ts";
 
 export type RateLimitView = Omit<Extract<AgentEvent, { type: "rate_limit" }>, "type">;
 
@@ -77,6 +79,8 @@ export interface ThreadState {
   status: ThreadStatus;
   turnStartedAt: number | null;
   unread: boolean;
+  /** The last push its transcript includes. Null until it's loaded: `items` isn't all of it. */
+  loadedTo: number | null;
   items: TranscriptItem[];
   mode: ThreadMode;
   permission: AccessMode;
@@ -96,6 +100,8 @@ export interface ThreadState {
   tokens: { input: number; output: number };
   scheduled: { at: number; prompt: string } | null;
   statusAt: number | null;
+  /** Pull requests from before it was loaded; see `createdPulls`. */
+  pulls: string[];
 }
 
 export interface ThreadsState {
@@ -117,6 +123,7 @@ function newThread(id: string): ThreadState {
     status: "running",
     turnStartedAt: null,
     unread: false,
+    loadedTo: 0,
     items: [],
     mode: "local",
     permission: "supervised",
@@ -133,6 +140,7 @@ function newThread(id: string): ThreadState {
     tokens: { input: 0, output: 0 },
     scheduled: null,
     statusAt: null,
+    pulls: [],
   };
 }
 
@@ -355,6 +363,7 @@ function forkOf(
     turnAgent: null,
     turnStartedAt: null,
     unread: false,
+    loadedTo: from && from.loadedTo !== null ? msg.seq : null,
     items: itemsBefore(source.items, msg.messageId),
     plan: msg.plan,
     limit: null,
@@ -362,6 +371,7 @@ function forkOf(
     tokens: { input: 0, output: 0 },
     scheduled: null,
     statusAt: msg.at,
+    pulls: [],
   };
 }
 
@@ -461,11 +471,25 @@ function applyToThread(
 }
 
 /** One report may name only some of the windows, so the others keep what was last said. */
-function mergeWindows(before: LimitWindow[] = [], limit: RateLimitView): LimitWindow[] {
-  const { window, usedPercent, resetsAt } = limit;
-  const now = limit.windows?.length ? limit.windows : [{ window, usedPercent, resetsAt }];
+function mergeWindows(before: LimitWindow[] = [], now: LimitWindow[] = []): LimitWindow[] {
   const names = new Set(now.map((w) => w.window));
   return [...before.filter((w) => w.window !== null && !names.has(w.window)), ...now];
+}
+
+/** Plan limits from two places, where `now` was reported last. */
+export function mergeUsage(
+  before: ThreadsState["usage"],
+  now: ThreadsState["usage"],
+): ThreadsState["usage"] {
+  const agents = Object.entries(now);
+  return {
+    ...before,
+    ...Object.fromEntries(agents.map(([id, limits]) => [id, mergeWindows(before[id], limits)])),
+  };
+}
+
+function windowsOf({ window, usedPercent, resetsAt, windows }: RateLimitView): LimitWindow[] {
+  return windows?.length ? windows : [{ window, usedPercent, resetsAt }];
 }
 
 export function applyPush(
@@ -479,6 +503,7 @@ export function applyPush(
     return { ...state, byId, order: state.order.filter((id) => id !== msg.threadId), seq: msg.seq };
   }
   const existing = state.byId[msg.threadId];
+  if (existing && msg.seq <= (existing.loadedTo ?? 0)) return state;
   const next =
     msg.kind === "thread_forked"
       ? forkOf(state.byId[msg.fromId], msg)
@@ -488,7 +513,7 @@ export function applyPush(
     msg.kind === "event" && msg.event.type === "rate_limit" && next.limit
       ? {
           ...state.usage,
-          [reporter]: mergeWindows(state.usage[reporter], next.limit),
+          [reporter]: mergeWindows(state.usage[reporter], windowsOf(next.limit)),
         }
       : state.usage;
   return {
@@ -499,14 +524,81 @@ export function applyPush(
   };
 }
 
+export function headOf(thread: ThreadState): ThreadHead {
+  const { id, spaceId, parent, title, status, turnStartedAt, statusAt, mode, permission } = thread;
+  const { planning, model, effort, agent, turnAgent, repos, tokens, scheduled } = thread;
+  return {
+    id,
+    spaceId,
+    parent,
+    title,
+    status,
+    turnStartedAt,
+    statusAt,
+    mode,
+    permission,
+    planning,
+    model,
+    effort,
+    agent,
+    turnAgent,
+    repos,
+    tokens,
+    scheduled,
+    pulls: createdPulls(thread),
+  };
+}
+
 /**
- * Rebuilds every thread from a daemon snapshot. Nothing comes back unread: after a reload
- * there's no telling what the user already saw.
+ * Every thread, still without its transcript. None is unread: after a reload there's no telling
+ * what the user already saw.
  */
-export function fromSnapshot(pushes: ThreadPush[], seq: number): ThreadsState {
+export function fromHeads(
+  heads: ThreadHead[],
+  usage: ThreadsState["usage"],
+  seq: number,
+): ThreadsState {
+  return {
+    order: heads.map((h) => h.id),
+    byId: Object.fromEntries(
+      heads.map((h) => [h.id, { ...newThread(h.id), ...h, loadedTo: null }]),
+    ),
+    seq,
+    usage,
+  };
+}
+
+/** Applies pushes from the start, with nothing coming out unread. */
+export function replay(pushes: ThreadPush[]): ThreadsState {
   // Passing each push's own thread as "active" keeps applyPush from marking it unread.
-  const state = pushes.reduce((acc, push) => applyPush(acc, push, push.threadId), emptyThreads);
-  return { ...state, seq };
+  return pushes.reduce((acc, push) => applyPush(acc, push, push.threadId), {
+    ...emptyThreads,
+    seq: -1,
+  });
+}
+
+/** Rebuilds one thread from its pushes and those it was forked from. */
+export const readThread = (pushes: ThreadPush[], threadId: string): ThreadState | undefined =>
+  replay(pushes).byId[threadId];
+
+/** Gives a listed thread its transcript. `missed` came in while it was being loaded. */
+export function withTranscript(
+  state: ThreadsState,
+  threadId: string,
+  { pushes, seq }: { pushes: ThreadPush[]; seq: number },
+  missed: ThreadPush[] = [],
+): ThreadsState {
+  const listed = state.byId[threadId];
+  const later = missed.filter((p) => p.seq > seq);
+  const read = listed && readThread([...pushes, ...later], threadId);
+  if (!read) return state;
+  const thread = {
+    ...read,
+    unread: listed.unread,
+    changes: read.changes ?? listed.changes,
+    loadedTo: later.at(-1)?.seq ?? seq,
+  };
+  return { ...state, byId: { ...state.byId, [threadId]: thread } };
 }
 
 /** The threads its agents started, oldest first. */

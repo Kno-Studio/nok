@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ApprovalDecision, RunTurn, TurnInput } from "../../src/adapters/types.ts";
 import { PLAN_APPROVED, PLAN_HOLD } from "../../src/orchestrator/permissions.ts";
 import { createThreadManager } from "../../src/orchestrator/threads.ts";
+import { historyOf } from "../helpers/history.ts";
 
 /** A turn that asks once for `toolName` with `input` (null: asks nothing), then ends. */
 function askingTurn(
@@ -185,7 +186,7 @@ describe("permission modes in threads", () => {
     await first.idle();
 
     const second = setup(askingTurn(null, {}, seen));
-    second.threads.restore(first.pushes.map((p, seq) => ({ ...p, seq }) as never));
+    second.threads.restore(historyOf(first.pushes.map((p, seq) => ({ ...p, seq }) as never)));
     second.threads.send(threadId, "again");
     await second.idle();
     expect(seen.inputs.at(-1)).toMatchObject({

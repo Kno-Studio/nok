@@ -2,6 +2,7 @@ import type { AgentEvent, ThreadPush, UnsequencedPush } from "@nok/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { RunTurn, TurnInput } from "../src/adapters/types.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
+import { historyOf } from "./helpers/history.ts";
 
 interface Options {
   history?: ThreadPush[];
@@ -46,7 +47,7 @@ function setUp({ history = [], noCheckpoints = false }: Options = {}) {
     reposFor: () => [{ name: "shop-api", path: "/dev/shop-api" }],
     newId: () => `id${++ids}`,
   });
-  threads.restore(history);
+  threads.restore(historyOf(history));
   const all = () => [...history, ...published];
   const messageId = (threadId: string, text: string) => {
     const push = all().findLast(

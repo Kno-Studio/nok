@@ -54,6 +54,7 @@ import type { RegisterTools, ToolScope } from "../tools/scope.ts";
 import { briefFor } from "./brief.ts";
 import { type CommandEdits, createCommandEdits } from "./command-edits.ts";
 import { buildHandoff, remember, withHandoff } from "./handoff.ts";
+import type { ThreadHistory } from "./history.ts";
 import {
   gitEnv,
   PLAN_APPROVED,
@@ -188,7 +189,9 @@ export function createThreadManager({
   newId = () => randomUUID().slice(0, 8),
   now = Date.now,
 }: ThreadManagerOptions) {
+  /** Threads used since the start. `find` reads the others from `history` when they're needed. */
   const threads = new Map<string, Thread>();
+  let history: ThreadHistory | undefined;
 
   const setStatus = (thread: Thread, status: ThreadStatus, workedMs?: number) => {
     thread.status = status;
@@ -734,8 +737,26 @@ export function createThreadManager({
     return run;
   }
 
+  /** Loads a thread with its sub-threads, and says which approvals were still open. */
+  function load(threadId: string): Map<string, Set<string>> {
+    const family = new Map<string, Thread>();
+    const open = replay(history?.family(threadId) ?? [], family);
+    const found = family.get(threadId);
+    for (const thread of family.values()) {
+      // The others are only there because this one is a fork of them.
+      if (found && rootId(thread) === rootId(found)) threads.set(thread.id, thread);
+      else open.delete(thread.id);
+    }
+    return open;
+  }
+
+  function find(threadId: string): Thread | undefined {
+    if (!threads.has(threadId)) load(threadId);
+    return threads.get(threadId);
+  }
+
   function get(threadId: string): Thread {
-    const thread = threads.get(threadId);
+    const thread = find(threadId);
     if (!thread) throw rpcError("not_found", `No thread ${threadId}.`);
     return thread;
   }
@@ -767,9 +788,10 @@ export function createThreadManager({
     };
   }
 
-  function replay(history: ThreadPush[]) {
+  /** Rebuilds threads from their pushes into `threads`. */
+  function replay(pushes: ThreadPush[], threads: Map<string, Thread>) {
     const open = new Map<string, Set<string>>();
-    for (const push of history) {
+    for (const push of pushes) {
       if (push.kind === "thread_forked") {
         const from = threads.get(push.fromId);
         if (!from) continue;
@@ -865,7 +887,7 @@ export function createThreadManager({
         ids.delete(push.approvalId);
       }
     }
-    // A fresh memory snapshot per space: the old one went with the last run.
+    // A fresh memory snapshot: the old one went with the last run.
     const memory = new Map<string | undefined, string | undefined>();
     for (const threadId of open.keys()) {
       const thread = threads.get(threadId);
@@ -878,11 +900,17 @@ export function createThreadManager({
 
   return {
     /**
-     * Loads threads saved by an earlier daemon run. A turn can't outlive the daemon, so threads
-     * that were mid-turn end as failed, and their open approvals as ended.
+     * Picks up from an earlier daemon run. Only threads with something to do are loaded now:
+     * scheduled messages are set again, and as a turn can't outlive the daemon, threads that were
+     * mid-turn end as failed, and their open approvals as ended.
      */
-    restore(history: ThreadPush[]): void {
-      const open = replay(history);
+    restore(from: ThreadHistory): void {
+      history = from;
+      const open = new Map<string, Set<string>>();
+      for (const { id, status, scheduled } of from.threads()) {
+        if (threads.has(id) || (!scheduled && !isWorking(status))) continue;
+        for (const [threadId, approvals] of load(id)) open.set(threadId, approvals);
+      }
       for (const thread of threads.values()) {
         if (thread.schedule) arm(thread, thread.schedule.at, thread.schedule.prompt);
       }
@@ -918,6 +946,7 @@ export function createThreadManager({
       };
     },
     adopt(spaceId: string): void {
+      for (const { id, spaceId: known } of history?.threads() ?? []) if (!known) find(id);
       for (const thread of threads.values()) {
         if (thread.spaceId) continue;
         thread.spaceId = spaceId;
@@ -978,6 +1007,7 @@ export function createThreadManager({
       return thread.id;
     },
     hasSession: (sessionId: string): boolean =>
+      history?.hasSession(sessionId) ||
       [...threads.values()].some(
         (t) =>
           t.sessionId === sessionId ||
@@ -1011,7 +1041,7 @@ export function createThreadManager({
     },
     /** Tells the agent something once it's free. */
     report(threadId: string, text: string): void {
-      const thread = threads.get(threadId);
+      const thread = find(threadId);
       if (!thread) return;
       thread.reports.push(text);
       deliver(thread);
@@ -1132,8 +1162,9 @@ export function createThreadManager({
       if (thread.schedule) clearTimeout(thread.schedule.timer);
       for (const { id } of [...children, thread]) {
         threads.delete(id);
-        closeTerminals?.(id);
         publish({ kind: "thread_deleted", threadId: id });
+        // After it's known to be gone, or a closing job's report would load it again.
+        closeTerminals?.(id);
       }
     },
     interrupt(threadId: string): void {

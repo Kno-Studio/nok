@@ -3,10 +3,12 @@ import { AgentId, DEFAULT_AGENT, Effort, ModelId, Resume } from "../agent.ts";
 import { Images } from "../attachments.ts";
 import { Commit, RepoChanges, ThreadMode } from "../changes.ts";
 import { Ok, Prompt, Seq, SpaceId, ThreadId } from "../common.ts";
+import { LimitWindow } from "../events.ts";
 import { AccessMode } from "../permissions.ts";
 import { ThreadPush } from "../pushes.ts";
 import { QuestionAnswers } from "../questions.ts";
 import { ApprovalDecision, RememberScope } from "../thread.ts";
+import { ThreadHead } from "../thread-head.ts";
 
 /** Text, images or both: a message needs one of them. */
 const Message = {
@@ -119,8 +121,19 @@ export const threadMethods = {
     params: z.object({ threadId: ThreadId }),
     result: Ok,
   },
-  "threads.snapshot": {
+  /** Every thread, newest first, without transcripts. `seq` is the last push they include. */
+  "threads.list": {
     params: z.object({}),
+    result: z.object({
+      threads: z.array(ThreadHead),
+      /** Each agent's plan limits, as last reported. */
+      usage: z.record(AgentId, z.array(LimitWindow)),
+      seq: Seq,
+    }),
+  },
+  /** What one thread is rebuilt from: its own pushes, and those a fork was copied from. */
+  "thread.events": {
+    params: z.object({ threadId: ThreadId }),
     result: z.object({ pushes: z.array(ThreadPush), seq: Seq }),
   },
 } as const;

@@ -25,10 +25,11 @@ import { connectDaemon, type DaemonClient, type DaemonStatus } from "./daemon-cl
 import {
   applyPush,
   emptyThreads,
-  fromSnapshot,
+  fromHeads,
   markRead,
   setChanges,
   type ThreadsState,
+  withTranscript,
 } from "./thread-store.ts";
 
 /** The slice of localStorage the session needs; a Map-backed one works in tests. */
@@ -238,14 +239,17 @@ export function createSession({
     if (threads !== state.threads) set({ threads });
   };
 
-  // Between (re)connecting and the snapshot arriving, live pushes wait here.
+  // Between (re)connecting and the threads arriving, live pushes wait here.
   let buffer: ThreadPush[] | null = null;
+  /** Transcripts on their way, with what's been pushed to each thread since it was asked for. */
+  const loading = new Map<string, ThreadPush[]>();
   let restored = false;
   const client = connect({
     url,
     token,
     onStatus: (status) => set({ status }),
     onPush: (msg) => {
+      loading.get(msg.threadId)?.push(msg);
       if (buffer) buffer.push(msg);
       else setThreads((t) => applyPush(t, msg, state.activeThreadId));
     },
@@ -259,20 +263,29 @@ export function createSession({
     },
     onConnect: (c) => {
       buffer = [];
-      c.request("threads.snapshot", {}).then(
-        ({ pushes, seq }) => {
-          // Pushes that arrived meanwhile; applyPush skips any the snapshot covers.
+      loading.clear();
+      // With the list, so a reconnect doesn't blank the open thread in between.
+      const shown = state.activeThreadId;
+      const transcript = shown
+        ? c.request("thread.events", { threadId: shown }).catch(() => null)
+        : null;
+      Promise.all([c.request("threads.list", {}), transcript]).then(
+        ([list, events]) => {
+          const listed = fromHeads(list.threads, list.usage, list.seq);
+          const threads = shown && events ? withTranscript(listed, shown, events) : listed;
+          // Pushes that arrived meanwhile; applyPush skips any already covered.
           const pending = buffer ?? [];
           buffer = null;
           set({
             threads: pending.reduce(
               (acc, msg) => applyPush(acc, msg, state.activeThreadId),
-              fromSnapshot(pushes, seq),
+              threads,
             ),
           });
           // The thread that was open before a reload, unless it's gone.
           const open = state.activeThreadId;
           if (!restored && open) openThread(state.threads.byId[open] ? open : null);
+          else if (open) loadTranscript(open);
           restored = true;
         },
         () => {
@@ -350,6 +363,22 @@ export function createSession({
     }
   };
 
+  const loadTranscript = (threadId: string) => {
+    if (state.threads.byId[threadId]?.loadedTo !== null || loading.has(threadId)) return;
+    const missed: ThreadPush[] = [];
+    loading.set(threadId, missed);
+    // A reconnect starts over, so an answer from before it doesn't count.
+    const finish = () => loading.get(threadId) === missed && loading.delete(threadId);
+    request("thread.events", { threadId }).then(
+      (events) => {
+        if (finish()) setThreads((t) => withTranscript(t, threadId, events, missed));
+      },
+      (err: Error) => {
+        if (finish() && state.status === "connected") set({ requestError: err.message });
+      },
+    );
+  };
+
   const openThread = (threadId: string | null) => {
     // The thread's space (and its profile) become the active ones, so ⌘N starts beside it.
     const spaceId = threadId ? state.threads.byId[threadId]?.spaceId : null;
@@ -362,6 +391,7 @@ export function createSession({
       activeProfileId: profileId ?? state.activeProfileId,
     });
     if (!threadId) return;
+    loadTranscript(threadId);
     setThreads((t) => markRead(t, threadId));
     // Changes aren't kept across daemon restarts; read them fresh from disk.
     request("thread.changes", { threadId }).then(

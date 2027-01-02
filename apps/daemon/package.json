@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@nok/client-runtime": "workspace:*",
     "@nok/contracts": "workspace:*",
     "@vscode/ripgrep": "1.18.0",
     "@xterm/headless": "6.0.0",

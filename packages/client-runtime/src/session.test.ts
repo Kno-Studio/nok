@@ -9,6 +9,7 @@ import {
   newThreadPermission,
   profileSpaces,
 } from "./session.ts";
+import { headOf, readThread, type ThreadState } from "./thread-store.ts";
 
 const space = (id: string, profileId = "pr_personal", trusted = false): Space => ({
   id,
@@ -61,16 +62,20 @@ function fakeDaemon(answers: Partial<Record<RpcMethod, unknown>>) {
   };
 }
 
+/** A daemon's list with one thread in it. */
+const listed = (spaceId: string, threadId = "t1") => {
+  const push: ThreadPush = { kind: "thread_space", seq: 1, threadId, spaceId };
+  const thread = readThread([push], threadId) as ThreadState;
+  return { threads: [{ ...headOf(thread), status: "idle" }], usage: {}, seq: 1 };
+};
+
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 describe("createSession", () => {
   it("loads spaces and the snapshot on connect, applying pushes that raced it", async () => {
     const daemon = fakeDaemon({
       "spaces.list": { spaces: [space("a"), space("b")] },
-      "threads.snapshot": {
-        pushes: [{ kind: "thread_space", seq: 1, threadId: "t1", spaceId: "a" }],
-        seq: 1,
-      },
+      "threads.list": listed("a"),
     });
     const session = createSession({
       url: "ws://x",
@@ -84,6 +89,74 @@ describe("createSession", () => {
     expect(state.status).toBe("connected");
     expect(activeSpace(state)?.id).toBe("a");
     expect(state.threads.byId.t1?.title).toBe("Fix login");
+  });
+
+  const said = (seq: number, text: string): ThreadPush => ({
+    kind: "event",
+    seq,
+    threadId: "t1",
+    event: { type: "message", messageId: `m${seq}`, role: "assistant", text },
+  });
+  const texts = (session: ReturnType<typeof createSession>) =>
+    session
+      .getState()
+      .threads.byId.t1?.items.map((i) => (i.kind === "assistant" ? i.text : i.kind));
+
+  it("loads a transcript when its thread is opened, without losing what comes in meanwhile", async () => {
+    let answer = (_: unknown) => {};
+    const daemon = fakeDaemon({
+      "spaces.list": { spaces: [space("a")] },
+      "threads.list": listed("a"),
+      "thread.events": new Promise((resolve) => {
+        answer = resolve;
+      }),
+    });
+    const session = createSession({
+      url: "ws://x",
+      storage: memoryStorage(),
+      connect: daemon.connect,
+    });
+    daemon.open();
+    await flush();
+    expect(session.getState().threads.byId.t1?.loadedTo).toBeNull();
+    expect(daemon.calls.some((c) => c.method === "thread.events")).toBe(false);
+
+    session.openThread("t1");
+    session.openThread("t1");
+    daemon.push(said(3, "three"));
+    daemon.push(said(4, "four"));
+    answer({ pushes: [said(2, "two"), said(3, "three")], seq: 3 });
+    await flush();
+    daemon.push(said(5, "five"));
+    expect(texts(session)).toEqual(["two", "three", "four", "five"]);
+    expect(daemon.calls.filter((c) => c.method === "thread.events")).toHaveLength(1);
+  });
+
+  it("keeps the open thread in view over a reconnect, and catches up", async () => {
+    const answers: Partial<Record<RpcMethod, unknown>> = {
+      "spaces.list": { spaces: [space("a")] },
+      "threads.list": listed("a"),
+      "thread.events": { pushes: [said(2, "two")], seq: 2 },
+    };
+    const daemon = fakeDaemon(answers);
+    const session = createSession({
+      url: "ws://x",
+      storage: memoryStorage({ "nok.activeThread": "t1" }),
+      connect: daemon.connect,
+    });
+    daemon.open();
+    await flush();
+    expect(texts(session)).toEqual(["two"]);
+
+    answers["threads.list"] = { ...listed("a"), seq: 4 };
+    answers["thread.events"] = { pushes: [said(2, "two"), said(4, "four")], seq: 4 };
+    const seen: unknown[] = [];
+    session.subscribe(() => seen.push(texts(session)?.length));
+    daemon.open();
+    daemon.push(said(5, "five"));
+    await flush();
+    expect(texts(session)).toEqual(["two", "four", "five"]);
+    expect(seen).not.toContain(0);
   });
 
   it("remembers the chosen space and each space's thread mode", async () => {
@@ -190,10 +263,7 @@ describe("openThread", () => {
     const storage = memoryStorage();
     const daemon = fakeDaemon({
       "spaces.list": { spaces: [space("a"), space("b")] },
-      "threads.snapshot": {
-        pushes: [{ kind: "thread_space", seq: 1, threadId: "t1", spaceId: "b" }],
-        seq: 1,
-      },
+      "threads.list": listed("b"),
     });
     const session = createSession({ url: "ws://x", storage, connect: daemon.connect });
     daemon.open();
@@ -226,10 +296,7 @@ describe("onTerminal", () => {
 describe("continueWith", () => {
   it("switches the open thread to the other agent, then sends", async () => {
     const daemon = fakeDaemon({
-      "threads.snapshot": {
-        pushes: [{ kind: "thread_space", seq: 1, threadId: "t1", spaceId: "a" }],
-        seq: 1,
-      },
+      "threads.list": listed("a"),
       "thread.model": { ok: true },
       "thread.send": { ok: true },
     });
@@ -244,7 +311,7 @@ describe("continueWith", () => {
     session.continueWith("codex", "Continue.");
     await flush();
     const calls = daemon.calls.filter(
-      (c) => c.method.startsWith("thread.") && c.method !== "thread.changes",
+      (c) => c.method === "thread.model" || c.method === "thread.send",
     );
     expect(calls).toEqual([
       { method: "thread.model", params: { threadId: "t1", model: "default", agent: "codex" } },
@@ -287,10 +354,7 @@ describe("continueWith", () => {
     const daemon = fakeDaemon({
       "spaces.list": { spaces: [space("a"), space("w", "pr_work")] },
       "profiles.list": { profiles: [profile("pr_personal"), profile("pr_work")] },
-      "threads.snapshot": {
-        pushes: [{ kind: "thread_space", seq: 1, threadId: "t1", spaceId: "a" }],
-        seq: 1,
-      },
+      "threads.list": listed("a"),
     });
     const session = createSession({
       url: "ws://x",
@@ -311,10 +375,7 @@ describe("continueWith", () => {
     const load = async (threadId: string) => {
       const daemon = fakeDaemon({
         "spaces.list": { spaces: [space("a")] },
-        "threads.snapshot": {
-          pushes: [{ kind: "thread_space", seq: 1, threadId, spaceId: "a" }],
-          seq: 1,
-        },
+        "threads.list": listed("a", threadId),
       });
       const session = createSession({ url: "ws://x", storage, connect: daemon.connect });
       daemon.open();
