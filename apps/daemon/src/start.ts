@@ -3,6 +3,7 @@ import { builtInAgents, createAgentRegistry } from "./agents/registry.ts";
 import { createBrowserRelay } from "./browser/relay.ts";
 import { createEventStore } from "./db/event-store.ts";
 import { defaultDbPath, openDb } from "./db/open.ts";
+import { createAttachments } from "./files/attachments.ts";
 import { createHandler } from "./handlers.ts";
 import { createHub } from "./hub.ts";
 import { type Logger, silentLogger } from "./log.ts";
@@ -63,7 +64,15 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
     migrationsDir: options.native?.migrations,
   });
   const hub = createHub();
-  const pushes = createPushLog(createEventStore(db));
+  const attachments = createAttachments();
+  const pushes = createPushLog(createEventStore(db), (images) => {
+    try {
+      attachments.remove(images);
+    } catch (err) {
+      // An image that can't be removed mustn't keep the thread, or stop Nok from starting.
+      log.error("couldn't remove images", { code: (err as NodeJS.ErrnoException).code });
+    }
+  });
   const spaces = createSpaceStore(db);
   const profiles = createProfileStore(db);
   // Threads of a removed space still restore, so a missing space or profile means "none".
@@ -109,6 +118,7 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
     threads,
     spaces,
     profiles,
+    attachments,
     log: pushes,
     terminals,
     browser,

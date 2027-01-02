@@ -146,6 +146,6 @@ export const REWIND_COPY: ConfirmCopy = {
 export const DELETE_COPY: ConfirmCopy = {
   title: "Delete this thread?",
   description:
-    "Its transcript leaves Nok. Files it changed, commits and any worktree stay on disk.",
+    "Its messages and images are erased from Nok. Files it changed, commits and any worktree stay on disk.",
   action: "Delete thread",
 };

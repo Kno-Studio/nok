@@ -33,6 +33,8 @@ export function openDb(path: string = defaultDbPath(), options: OpenDbOptions = 
   const sqlite = new Database(path, { nativeBinding: options.nativeBinding });
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
+  // Overwrites deleted rows, so an erased conversation can't be read back from the file.
+  sqlite.pragma("secure_delete = ON");
   const db = drizzle(sqlite, { schema });
   migrate(db, { migrationsFolder: options.migrationsDir ?? migrationsDir() });
   return db;

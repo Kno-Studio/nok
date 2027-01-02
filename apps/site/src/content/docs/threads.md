@@ -37,7 +37,7 @@ Turn on **Plan** to see the agent's plan before it changes anything. When the pl
 Turn on **Worktree** to give the thread its own copy of the code, on a new branch. Several threads can then work on one repo.
 
 - The copy starts from your last commit.
-- Deleting the thread doesn't delete the copy. It stays in `~/.nok/worktrees`.
+- Deleting the thread doesn't delete this copy of the code. It stays in `~/.nok/worktrees`.
 
 ## Run a command from a reply
 

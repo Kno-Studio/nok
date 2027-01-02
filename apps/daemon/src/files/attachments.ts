@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { rmSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { AttachmentId, IMAGE_TYPES, type ImageMime, MAX_IMAGE_BYTES } from "@nok/contracts";
@@ -58,6 +59,9 @@ export function createAttachments(dir = join(nokHome(), "attachments")) {
       } catch {
         throw rpcError("not_found", "That image is gone.");
       }
+    },
+    remove(ids: string[]): void {
+      for (const id of ids) rmSync(locate(id).path, { force: true });
     },
   };
 }

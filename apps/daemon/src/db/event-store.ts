@@ -1,5 +1,5 @@
 import { type ThreadPush, ThreadPush as ThreadPushSchema } from "@nok/contracts";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { Db } from "./open.ts";
 import { threadEvents, threads } from "./schema.ts";
 
@@ -7,6 +7,8 @@ export interface EventStore {
   /** Everything saved, and the number of the last one. */
   load(): { pushes: ThreadPush[]; seq: number };
   append(push: ThreadPush): void;
+  /** Removes these threads for good, except for the pushes numbered in `keep`. */
+  erase(threadIds: Iterable<string>, keep: ReadonlySet<number>): void;
 }
 
 export function createEventStore(db: Db, now: () => number = Date.now): EventStore {
@@ -44,6 +46,29 @@ export function createEventStore(db: Db, now: () => number = Date.now): EventSto
           })
           .run();
       });
+    },
+    erase(threadIds, keep) {
+      db.transaction((tx) => {
+        for (const id of threadIds) {
+          // Read from the table: it can hold events this version doesn't know.
+          const rows = tx
+            .select({ seq: threadEvents.seq })
+            .from(threadEvents)
+            .where(eq(threadEvents.threadId, id))
+            .all();
+          const gone = rows.filter((r) => !keep.has(r.seq));
+          if (gone.length === rows.length) {
+            tx.delete(threads).where(eq(threads.id, id)).run();
+            known.delete(id);
+            continue;
+          }
+          for (const { seq } of gone) {
+            tx.delete(threadEvents).where(eq(threadEvents.seq, seq)).run();
+          }
+        }
+      });
+      // The write-ahead log still has the old pages until it's emptied.
+      db.$client.pragma("wal_checkpoint(TRUNCATE)");
     },
   };
 }
