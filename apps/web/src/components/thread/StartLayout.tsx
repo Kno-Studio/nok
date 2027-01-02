@@ -10,6 +10,7 @@ export function StartLayout({
   heading,
   below,
   backdrop,
+  corner,
   onMark,
   children,
 }: {
@@ -17,6 +18,8 @@ export function StartLayout({
   below?: ReactNode;
   /** Drawn behind everything. */
   backdrop?: ReactNode;
+  /** At the bottom right, out of the way. */
+  corner?: ReactNode;
   onMark?: () => void;
   children: ReactNode;
 }) {
@@ -31,7 +34,7 @@ export function StartLayout({
             {onMark ? (
               <button
                 type="button"
-                aria-label="Change the scene"
+                aria-label="Next animation"
                 onClick={onMark}
                 className="self-start transition-transform active:scale-90"
               >
@@ -46,6 +49,9 @@ export function StartLayout({
           <div className="min-w-0">{below}</div>
         </div>
       </div>
+      {corner && (
+        <div className="absolute right-3 bottom-3 rounded-control bg-canvas">{corner}</div>
+      )}
     </div>
   );
 }
