@@ -1,5 +1,3 @@
-import { desktopBridge } from "@nok/client-runtime";
-import { PROTOCOL_VERSION } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { Segmented } from "@nok/ui/components/segmented";
 import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
@@ -13,24 +11,11 @@ import {
   enableNotifications,
   notificationsOn,
 } from "@/hooks/useSystemNotifications";
-import { formatDebugInfo } from "@/lib/debug-info";
-import { getSession } from "@/state/session";
+import { readDebugInfo } from "@/state/debug-info";
 import { setEditor, ui, useUi } from "@/state/ui";
 
 async function copyDebugInfo() {
-  const session = getSession();
-  const { status, agents } = session.getState();
-  const daemon = await session
-    .request("hello", { client: "web" })
-    .then((r) => ({ version: r.daemonVersion, protocol: PROTOCOL_VERSION }))
-    .catch(() => null);
-  const text = formatDebugInfo({
-    app: desktopBridge()?.app ?? null,
-    browser: navigator.userAgent,
-    daemon,
-    connection: status,
-    agents,
-  });
+  const text = await readDebugInfo();
   try {
     await navigator.clipboard.writeText(text);
     toast("Debug info copied");
@@ -88,6 +73,15 @@ export function GeneralSettings() {
           control={
             <Button variant="soft" onClick={() => ui.set({ view: "welcome", settingsOpen: false })}>
               Show again
+            </Button>
+          }
+        />
+        <SettingRow
+          label="Feedback"
+          hint="Something broken or missing? It opens as an issue on GitHub."
+          control={
+            <Button variant="soft" onClick={() => ui.set({ feedbackOpen: true })}>
+              Send feedback
             </Button>
           }
         />

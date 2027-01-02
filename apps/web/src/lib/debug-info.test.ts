@@ -39,4 +39,28 @@ describe("formatDebugInfo", () => {
     expect(text).toContain("Codex: not installed, installed no, signed in no");
     expect(text).not.toContain("/Users");
   });
+
+  it("keeps only the number from a version, whatever else a command printed", () => {
+    const text = formatDebugInfo({
+      app: null,
+      browser: "Safari",
+      daemon: null,
+      connection: "connected",
+      agents: {
+        claude: {
+          installed: true,
+          version: "/Users/someone/bin/claude 2.1.0-beta.1 token=abc",
+          signedIn: true,
+          message: null,
+          fix: null,
+          update: null,
+          models: [],
+          plan: null,
+          reportsLimits: true,
+        },
+      },
+    });
+    expect(text).toContain("Claude Code: 2.1.0-beta.1, installed yes");
+    expect(text).not.toMatch(/someone|abc/);
+  });
 });

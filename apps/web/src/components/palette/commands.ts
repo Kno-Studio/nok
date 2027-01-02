@@ -11,6 +11,7 @@ import {
   Keyboard,
   LayoutPanelLeft,
   type LucideIcon,
+  MessageSquareText,
   Mic,
   Monitor,
   Moon,
@@ -265,6 +266,13 @@ function useCommands(): Omit<PaletteCommand, "group">[] {
       keywords: "keys help",
       keys: "shortcuts",
       run: () => ui.set({ shortcutsOpen: true }),
+    },
+    {
+      id: "feedback",
+      label: "Send feedback",
+      icon: MessageSquareText,
+      keywords: "bug report issue help github idea",
+      run: () => ui.set({ feedbackOpen: true }),
     },
   ];
 }

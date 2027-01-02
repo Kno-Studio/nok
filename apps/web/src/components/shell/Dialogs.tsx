@@ -18,6 +18,7 @@ import { openProject } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
 import { ui, useUi } from "@/state/ui";
 import { CommandRunDialog } from "./CommandRunDialog";
+import { FeedbackDialog } from "./FeedbackDialog";
 
 /** Every dialog the shell can open, driven by the UI store. */
 export function Dialogs() {
@@ -64,6 +65,7 @@ export function Dialogs() {
         onRemove={(s) => session.removeSpace(s.id)}
       />
       <TrustDialog />
+      <FeedbackDialog />
       <AlertDialog
         open={confirm !== null}
         onOpenChange={(open) => !open && ui.set({ confirm: null })}

@@ -34,4 +34,4 @@ gh auth login
 
 ## Something else
 
-[Open an issue](https://github.com/Kno-Studio/nok/issues). Add the debug info from **Settings > General**.
+Click **Send feedback** at the bottom of the sidebar. It fills in an issue on GitHub, and you see all of it before you post it.

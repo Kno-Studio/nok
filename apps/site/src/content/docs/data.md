@@ -9,6 +9,7 @@ order: 9
 - Nok has no server, no account and no tracking.
 - Nok never reads your passwords or tokens.
 - Nok asks GitHub if a new version is out, when it opens and every four hours. It sends nothing about you or your code.
+- **Send feedback** opens GitHub in your browser. Nok adds only what the window shows you: your text, and versions if you leave them on.
 - This website counts visits, without cookies. The app doesn't count anything.
 - Your data is in `~/.nok`. Deleting the app doesn't delete it.
 
