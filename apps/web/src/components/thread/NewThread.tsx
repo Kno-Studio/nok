@@ -78,7 +78,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
 
   return (
     <StartLayout
-      backdrop={<StartScene crowded={(sessions?.length ?? 0) > 0} />}
+      backdrop={<StartScene />}
       corner={<SceneMenu trigger={<Button variant="soft" size="sm" />} />}
       onMark={changeScene}
       heading={
