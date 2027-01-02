@@ -86,6 +86,7 @@ function PaneEdge({
   min,
   max,
   toward,
+  open = true,
   quiet = false,
   sliding = false,
   onResize,
@@ -100,6 +101,8 @@ function PaneEdge({
   max: number;
   /** Whether moving right or down makes the sized pane bigger. */
   toward: 1 | -1;
+  /** Once shut it hides, after sliding along with its pane. */
+  open?: boolean;
   /** The panes differ in surface, so only flat themes draw a line. */
   quiet?: boolean;
   sliding?: boolean;
@@ -113,7 +116,9 @@ function PaneEdge({
     // biome-ignore lint/a11y/useSemanticElements: a focusable splitter, which <hr> isn't.
     <div
       role="separator"
+      inert={!open}
       data-slot="pane-edge"
+      data-state={open ? "open" : "closed"}
       aria-orientation={row ? "vertical" : "horizontal"}
       aria-label={label}
       aria-valuenow={value}
@@ -149,7 +154,12 @@ function PaneEdge({
         row
           ? "cursor-col-resize before:inset-y-0 before:-left-1 before:w-2 after:inset-y-0 after:-left-px after:w-0.5"
           : "cursor-row-resize before:inset-x-0 before:-top-1 before:h-2 after:inset-x-0 after:-top-px after:h-0.5",
-        sliding && "transition-[left,top,width,height] duration-200 ease-out",
+        sliding && "duration-200 ease-out",
+        sliding &&
+          (open
+            ? "transition-[left,top,width,height]"
+            : "transition-[left,top,width,height,visibility]"),
+        !open && "invisible",
       )}
     >
       <span
