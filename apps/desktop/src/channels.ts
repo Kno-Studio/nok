@@ -21,4 +21,5 @@ export const CHANNELS = {
   browserStill: "nok:browser-still",
   browserRun: "nok:browser-run",
   browserPage: "nok:browser-page",
+  browserTab: "nok:browser-tab",
 } as const;

@@ -20,6 +20,10 @@ await build({
   logLevel: "warning",
 });
 const electron = createRequire(import.meta.url)("electron");
-const { status } = spawnSync(electron, [outfile], { stdio: "inherit", timeout: 90_000 });
+const { status } = spawnSync(electron, [outfile], {
+  stdio: "inherit",
+  timeout: 75_000,
+  killSignal: "SIGKILL",
+});
 rmSync(out, { recursive: true, force: true });
 process.exit(status ?? 1);

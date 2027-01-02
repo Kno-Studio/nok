@@ -43,6 +43,9 @@ const TOOLS: Record<string, Wording> = {
     target: (i) => page(i.url) || "a page",
   },
   nok_browser_read: { kind: "web", verbs: ["Read", "Read"], target: () => "the page" },
+  nok_browser_tabs: { kind: "web", verbs: ["List", "Listed"], target: () => "the browser tabs" },
+  nok_browser_switch_tab: { kind: "web", verbs: ["Switch", "Switched"], target: () => "tabs" },
+  nok_browser_close_tab: { kind: "web", verbs: ["Close", "Closed"], target: () => "a tab" },
   nok_browser_click: { kind: "web", verbs: ["Click", "Clicked"], target: () => "on the page" },
   nok_browser_type: {
     kind: "web",

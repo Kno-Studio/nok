@@ -12,6 +12,20 @@ export interface BrowserPage {
   error: string | null;
 }
 
+export type BrowserTabNews =
+  /** A page opened a window, which gets a tab of its own. */
+  | {
+      kind: "opened";
+      tab: string;
+      opener: string;
+      url: string;
+      byAgent: boolean;
+      /** Opened with ⌘-click, so it waits its turn. */
+      behind: boolean;
+    }
+  /** A tab's page is no more; `closed` when it closed itself, so its tab goes too. */
+  | { kind: "gone"; tab: string; closed: boolean };
+
 /** Part of the window, in the page's own pixels. */
 export interface Area {
   x: number;
@@ -35,4 +49,5 @@ export interface BrowserBridge {
   run(tab: string, command: BrowserCommand): Promise<{ result: BrowserResult } | { error: string }>;
   /** Called on every change of a page. Returns an unsubscribe. */
   onPage(listener: (page: BrowserPage) => void): () => void;
+  onTab(listener: (news: BrowserTabNews) => void): () => void;
 }

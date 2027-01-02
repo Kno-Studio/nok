@@ -1,6 +1,13 @@
-import type { Area, BrowserMove, BrowserPage } from "@nok/client-runtime";
+import { randomUUID } from "node:crypto";
+import type { Area, BrowserMove, BrowserPage, BrowserTabNews } from "@nok/client-runtime";
 import type { BrowserCommand, BrowserResult } from "@nok/contracts";
-import { type BrowserWindow, session, type WebContents, WebContentsView } from "electron";
+import {
+  type BrowserWindow,
+  session,
+  type WebContents,
+  WebContentsView,
+  type WebPreferences,
+} from "electron";
 import { runCommand } from "./commands.ts";
 import { createDevtools, type Devtools } from "./devtools.ts";
 import { createInput } from "./input.ts";
@@ -9,15 +16,31 @@ import { mayOpen } from "./rules.ts";
 
 /** Kept apart from the app's own storage, and from the user's real browser. */
 const PARTITION = "persist:nok-browser";
-const MAX_PAGES = 8;
+const MAX_PAGES = 12;
+/** A page that opens more windows than this in ten seconds is being a nuisance. */
+const MAX_POPUPS = 4;
 const OFF_SCREEN = { width: 1280, height: 800 };
 /** Chromium's code for a load that another one replaced. */
 const ABORTED = -3;
 /** Electron's own event for a page's alert or confirm. test:browser notices if it changes. */
 const RUN_DIALOG = "-run-dialog";
 
+const PREFERENCES: WebPreferences = {
+  partition: PARTITION,
+  sandbox: true,
+  contextIsolation: true,
+  nodeIntegration: false,
+  webSecurity: true,
+  // Agents work on pages that aren't on the screen.
+  backgroundThrottling: false,
+};
+
 export interface Open {
   view: WebContentsView;
+  /** The tab whose page opened this one. */
+  opener: string | null;
+  /** When its own page opened windows lately. */
+  popups: number[];
   error: string | null;
   /** The page's own errors, for the agent. */
   problems: string[];
@@ -41,10 +64,12 @@ export interface BrowserHostOptions {
   window: () => BrowserWindow | undefined;
   appOrigins: readonly string[];
   onPage: (page: BrowserPage) => void;
+  /** Tabs that pages open and close themselves, and ones closed to save memory. */
+  onTab: (news: BrowserTabNews) => void;
 }
 
 /** The pages of the Browser tabs, one per tab. The least recently used close when there are many. */
-export function createBrowserHost({ window, appOrigins, onPage }: BrowserHostOptions) {
+export function createBrowserHost({ window, appOrigins, onPage, onTab }: BrowserHostOptions) {
   const pages = new Map<string, Open>();
   let guarded = false;
 
@@ -87,9 +112,27 @@ export function createBrowserHost({ window, appOrigins, onPage }: BrowserHostOpt
     };
     page.on("will-frame-navigate", refuse);
     page.on("will-redirect", refuse);
-    page.setWindowOpenHandler(({ url }) => {
-      if (mayOpen(url, appOrigins)) void page.loadURL(url).catch(() => {});
-      return { action: "deny" };
+    page.setWindowOpenHandler(({ url, disposition }) => {
+      const now = Date.now();
+      open.popups = open.popups.filter((at) => now - at < 10_000);
+      const blank = url === "" || url === "about:blank";
+      if ((!blank && !mayOpen(url, appOrigins)) || open.popups.length >= MAX_POPUPS) {
+        return { action: "deny" };
+      }
+      open.popups.push(now);
+      return {
+        action: "allow",
+        outlivesOpener: true,
+        overrideBrowserWindowOptions: { webPreferences: PREFERENCES },
+        createWindow: (options) =>
+          popUp(tab, open, options, { url, behind: disposition === "background-tab" }),
+      };
+    });
+    // The page called window.close(). Electron leaves the rest to whoever holds the view.
+    (page as NodeJS.EventEmitter).on("close", () => {
+      if (pages.get(tab) !== open) return;
+      forget(tab, open, true);
+      setImmediate(() => page.close());
     });
     page.on("will-prevent-unload", (event) => event.preventDefault());
     page.on("did-start-navigation", (e) => {
@@ -154,12 +197,35 @@ export function createBrowserHost({ window, appOrigins, onPage }: BrowserHostOpt
     });
   }
 
+  /** Gives a window that a page opened a tab of its own, which the page can still talk to. */
+  function popUp(
+    opener: string,
+    from: Open,
+    options: object,
+    { url, behind }: { url: string; behind: boolean },
+  ): WebContents {
+    const view = new WebContentsView(options);
+    const id = randomUUID().slice(0, 8);
+    const tab = `${opener.split("#")[0]}#${id}`;
+    const byAgent = from.acting !== null;
+    if (byAgent) from.notes.push(`The page opened a new tab, ${id}.`);
+    onTab({ kind: "opened", tab, opener, url, byAgent, behind });
+    adopt(tab, view, opener);
+    return view.webContents;
+  }
+
+  function forget(tab: string, { view }: Open, closed: boolean) {
+    pages.delete(tab);
+    window()?.contentView.removeChildView(view);
+    onTab({ kind: "gone", tab, closed });
+  }
+
   function close(tab: string) {
     const open = pages.get(tab);
     if (!open) return;
-    pages.delete(tab);
-    window()?.contentView.removeChildView(open.view);
-    open.view.webContents.close();
+    const page = open.view.webContents;
+    forget(tab, open, false);
+    page.close();
   }
 
   function ensure(tab: string): Open {
@@ -170,23 +236,18 @@ export function createBrowserHost({ window, appOrigins, onPage }: BrowserHostOpt
       return found;
     }
     guardSession();
-    const view = new WebContentsView({
-      webPreferences: {
-        partition: PARTITION,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        webSecurity: true,
-        // Agents work on pages that aren't on the screen.
-        backgroundThrottling: false,
-      },
-    });
+    return adopt(tab, new WebContentsView({ webPreferences: PREFERENCES }), null);
+  }
+
+  function adopt(tab: string, view: WebContentsView, opener: string | null): Open {
     view.setVisible(false);
     view.setBounds({ x: 0, y: 0, ...OFF_SCREEN });
     window()?.contentView.addChildView(view);
     const devtools = createDevtools(view.webContents);
     const open: Open = {
       view,
+      opener,
+      popups: [],
       error: null,
       problems: [],
       shown: false,
@@ -201,10 +262,16 @@ export function createBrowserHost({ window, appOrigins, onPage }: BrowserHostOpt
     };
     pages.set(tab, open);
     watch(tab, open);
-    const idle = [...pages].find(([key, p]) => key !== tab && !p.shown);
+    // A page that waits for the window it opened stays too.
+    const waiting = new Set([...pages.values()].map((p) => p.opener));
+    const idle = [...pages].find(
+      ([key, p]) => key !== tab && !p.shown && !p.acting && !waiting.has(key),
+    );
     if (pages.size > MAX_PAGES && idle) close(idle[0]);
     return open;
   }
+
+  const gone = (open: Open) => ![...pages.values()].includes(open);
 
   const hide = (open: Open) => {
     open.shown = false;
@@ -220,7 +287,7 @@ export function createBrowserHost({ window, appOrigins, onPage }: BrowserHostOpt
     try {
       return await work();
     } finally {
-      if (!open.shown) open.view.setVisible(false);
+      if (!open.shown && !gone(open)) open.view.setVisible(false);
     }
   }
 
@@ -248,10 +315,10 @@ export function createBrowserHost({ window, appOrigins, onPage }: BrowserHostOpt
       try {
         return await drawn(open, go);
       } finally {
-        if (kind === "click" || kind === "press") await choosing(false);
+        if ((kind === "click" || kind === "press") && !gone(open)) await choosing(false);
       }
     } finally {
-      if (open.typing && open.view.webContents.isFocused()) app?.focus();
+      if (open.typing && !gone(open) && open.view.webContents.isFocused()) app?.focus();
       open.acting = null;
       open.typing = false;
     }
@@ -313,6 +380,11 @@ export function createBrowserHost({ window, appOrigins, onPage }: BrowserHostOpt
         const result = await turn;
         return { result };
       } catch (err) {
+        // A sign-in window closes itself when it's done.
+        if (gone(open)) {
+          const notes = [...open.notes, "The tab closed itself."];
+          return { result: { url: "", title: "", notes } };
+        }
         return { error: err instanceof Error ? err.message : String(err) };
       }
     },

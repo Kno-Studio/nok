@@ -1,4 +1,4 @@
-import { activeSpace, desktopBridge } from "@nok/client-runtime";
+import { activeSpace, type BrowserTabNews, desktopBridge } from "@nok/client-runtime";
 import type { TerminalInfo } from "@nok/contracts";
 import { toast } from "@nok/ui/components/sonner";
 import { ancestors } from "@/lib/file-tree";
@@ -7,11 +7,14 @@ import { createStore, readJson, setRecent, useStore, writeJson } from "@/lib/sto
 import {
   activeIn,
   addTerminal,
+  type BrowserTab,
   closeTab,
   DEFAULT_TABS,
   type FileTarget,
   keepFile,
+  latestBrowser,
   movedPage,
+  newBrowserId,
   openBrowser,
   openFile,
   openTab,
@@ -20,6 +23,7 @@ import {
   syncTerminals,
   type Tab,
   type TabSet,
+  tabForUrl,
   tabId,
 } from "@/lib/workbench-tabs";
 import { getExpanded, getLayout, showPane, showTool, toggleWork } from "./layout";
@@ -51,8 +55,17 @@ const workbench = createStore<WorkbenchState>({
   folders: readJson(FOLDERS_KEY, {}),
 });
 
-/** Names a scope, for its tabs and for its page in the desktop app's browser. */
+/** Names a scope, for its tabs. */
 export const scopeKey = ({ spaceId, threadId }: Scope) => threadId ?? `space:${spaceId}`;
+
+/** Names the page of a Browser tab in the desktop app. */
+export const pageKey = (scope: Scope, id: string | undefined) =>
+  id ? `${scopeKey(scope)}#${id}` : scopeKey(scope);
+
+const fromPageKey = (key: string) => {
+  const [scope = "", id] = key.split("#");
+  return { scope, id, tab: tabId({ kind: "browser", id, url: null }) };
+};
 
 function currentScope(): Scope | null {
   const state = getSession().getState();
@@ -131,26 +144,63 @@ export function closeWorkbenchTab(tab: Tab) {
       .request("terminal.close", { terminalId })
       .catch(() => {});
   }
-  if (tab.kind === "browser") desktopBridge()?.browser.close(scopeKey(scope));
+  if (tab.kind === "browser") closeBrowserTab(scope, tab);
+  else change(scope, (set) => closeTab(set, tabId(tab), together));
+}
+
+export function closeBrowserTab(scope: Scope, tab: BrowserTab) {
+  desktopBridge()?.browser.close(pageKey(scope, tab.id));
   change(scope, (set) => closeTab(set, tabId(tab), together));
 }
 
-/** Opens the Browser tab, on a page if one is given. */
+export const tabsOf = (scope: Scope): TabSet =>
+  workbench.get().tabs[scopeKey(scope)] ?? DEFAULT_TABS;
+
+/** Opens the browser: the tab it was on, or the right one for an address. */
 export function showBrowser(url: string | null = null) {
   const scope = currentScope();
   if (!scope) return;
-  if (url) void desktopBridge()?.browser.open(scopeKey(scope), url);
-  reveal((set) => openBrowser(set, url));
+  const set = tabsOf(scope);
+  const tab = url === null ? latestBrowser(set) : tabForUrl(set, url);
+  const id = tab ? tab.id : newBrowserId(set);
+  if (url) void desktopBridge()?.browser.open(pageKey(scope, id), url);
+  reveal((s) => openBrowser(s, { id, url }));
 }
 
-/** An agent opened a page: bring it up when its thread is on screen, else leave its tab there. */
-export function showAgentPage(scope: Scope, url: string) {
-  if (currentScope()?.threadId === scope.threadId) reveal((set) => openBrowser(set, url));
-  else change(scope, (set) => openBrowser(set, url, true));
+export const newBrowserTab = () => reveal((set) => openBrowser(set, { id: newBrowserId(set) }));
+
+/** An agent went to a tab: bring it up when its thread is on screen, else leave its tab there. */
+export function showAgentPage(scope: Scope, id: string | undefined, url: string | null) {
+  if (currentScope()?.threadId === scope.threadId) reveal((set) => openBrowser(set, { id, url }));
+  else change(scope, (set) => openBrowser(set, { id, url, behind: true }));
 }
 
-export const keepPage = (key: string, url: string, title: string) =>
-  changeKey(key, (set) => movedPage(set, url, title));
+export function keepPage(key: string, url: string, title: string) {
+  const { scope, id } = fromPageKey(key);
+  changeKey(scope, (set) => movedPage(set, id, url, title));
+}
+
+/** Gives a window that a page opened its tab, in front only if that page was. */
+export function addPopup({
+  tab,
+  opener,
+  url,
+  behind,
+}: Extract<BrowserTabNews, { kind: "opened" }>) {
+  const { scope, id } = fromPageKey(tab);
+  const from = fromPageKey(opener).tab;
+  const page = /^https?:/.test(url) ? url : null;
+  changeKey(scope, (set) =>
+    openBrowser(set, { id, url: page, after: from, behind: behind || set.active !== from }),
+  );
+}
+
+/** Closes the tab of a page that closed itself, and goes back to the one that opened it. */
+export function dropPopup(key: string, opener: string | undefined) {
+  const { scope, tab } = fromPageKey(key);
+  const back = opener === undefined ? undefined : fromPageKey(opener).tab;
+  changeKey(scope, (set) => closeTab(set, tab, together, back));
+}
 
 export function toggleWorkbench() {
   const opened = toggleWork();

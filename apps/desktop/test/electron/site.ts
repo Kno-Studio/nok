@@ -17,6 +17,7 @@ const SHOP = (frame: string) => `<!doctype html><title>Shop</title>
 <div style="position:relative"><button>Under</button><div style="position:absolute;inset:0;background:#fff">Cookie notice</div></div>
 <iframe src="${frame}/pay" width="300" height="80" style="border:3px solid;padding:5px"></iframe>
 <iframe srcdoc="<button>Inline</button>" width="200" height="60"></iframe>
+<button id="signin">Sign in</button> <a href="/help" target="_blank">Help</a>
 <ul id="log"></ul><div style="height:2000px"></div><p>The end</p>
 <script>
 const log = (t) => { const li = document.createElement("li"); li.textContent = t; document.getElementById("log").append(li); };
@@ -27,6 +28,8 @@ on("buy", "contextmenu", (e) => { e.preventDefault(); log("right-clicked"); });
 on("ask", "click", () => log("deleted: " + confirm("Delete it?")));
 on("tell", "click", () => { alert("Hello"); log("told"); });
 on("late", "click", () => setTimeout(() => log("Loaded at last"), 900));
+on("signin", "click", () => open("/signin", "signin", "width=400,height=500"));
+addEventListener("message", (e) => log("signed in as " + e.data));
 on("pick", "click", () => document.getElementById("hidden").click());
 for (const id of ["hidden", "file"]) on(id, "change", (e) => log(id + " has " + e.target.files[0].name));
 on("gift", "change", (e) => log("gift " + e.target.checked));
@@ -40,15 +43,23 @@ addEventListener("scroll", () => { if (scrollY > 1000) document.title = "Scrolle
 
 const PAY = `<!doctype html><button onclick="this.textContent='Paid, real '+event.isTrusted">Pay</button>`;
 
+const SIGN_IN = `<!doctype html><title>Sign in</title>
+<button onclick="opener.postMessage('ada','*');window.close()">Continue as Ada</button>`;
+
 /** A page with the things that are hard to use by script alone. */
-export async function serveSite() {
+export async function serveSite(at = 0) {
   const server = createServer((req, res) => {
     const port = (server.address() as AddressInfo).port;
     res.setHeader("content-type", "text/html");
     // Another host is another site, so Chromium gives its frame a process of its own.
-    res.end(req.url === "/pay" ? PAY : SHOP(`http://127.0.0.1:${port}`));
+    const others: Record<string, string> = {
+      "/pay": PAY,
+      "/signin": SIGN_IN,
+      "/help": "<!doctype html><title>Help</title><h1>Help</h1>",
+    };
+    res.end(others[req.url ?? ""] ?? SHOP(`http://127.0.0.1:${port}`));
   });
-  await new Promise<void>((done) => server.listen(0, done));
+  await new Promise<void>((done) => server.listen(at, done));
   const { port } = server.address() as AddressInfo;
   return { url: `http://localhost:${port}/`, close: () => server.close() };
 }

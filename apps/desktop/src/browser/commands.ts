@@ -51,7 +51,10 @@ async function open(tab: Open, url: string, load: (url: string) => Promise<void>
 }
 
 /** The ones that use the page, as a person would. */
-type Act = Exclude<BrowserAction, { kind: "state" | "open" | "read" | "screenshot" }>;
+type Act = Exclude<
+  BrowserAction,
+  { kind: "state" | "open" | "read" | "screenshot" | "tabs" | "switch_tab" | "close_tab" }
+>;
 
 async function act(tab: Open, action: Act, command: BrowserCommand) {
   const { reader, input, devtools } = tab;
@@ -137,6 +140,10 @@ export async function runCommand(
     // Most apps draw themselves after the page has loaded.
     await wait(SETTLE_MS);
     return where();
+  }
+  // The app itself has the tabs, and answers these.
+  if (action.kind === "tabs" || action.kind === "switch_tab" || action.kind === "close_tab") {
+    throw new Error("That isn't something a page can do.");
   }
   if (!origin || originOf(page.getURL()) !== origin) {
     throw new Error("The page moved to another site.");

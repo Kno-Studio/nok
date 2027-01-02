@@ -34,6 +34,7 @@ const browser = createBrowserHost({
   window: () => win,
   appOrigins,
   onPage: (page) => win?.webContents.send(CHANNELS.browserPage, page),
+  onTab: (news) => win?.webContents.send(CHANNELS.browserTab, news),
 });
 const speech = createSpeech(paths.speech, (news) =>
   win?.webContents.send(CHANNELS.speechNews, news),
@@ -63,9 +64,9 @@ function openWindow(info: { url: string; token: string }) {
     }
   });
   win.on("closed", () => {
+    win = undefined;
     browser.closeAll();
     speech?.cancel();
-    win = undefined;
   });
   // Only for the first window, not for ones opened later from the Dock.
   launch = undefined;

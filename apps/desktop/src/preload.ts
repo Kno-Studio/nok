@@ -1,4 +1,10 @@
-import type { BrowserPage, DesktopBridge, ShortcutId, SpeechNews } from "@nok/client-runtime";
+import type {
+  BrowserPage,
+  BrowserTabNews,
+  DesktopBridge,
+  ShortcutId,
+  SpeechNews,
+} from "@nok/client-runtime";
 import { contextBridge, type IpcRendererEvent, ipcRenderer, webFrame, webUtils } from "electron";
 import { CHANNELS } from "./channels.ts";
 
@@ -53,6 +59,7 @@ if (info) {
       still: (tab) => ipcRenderer.invoke(CHANNELS.browserStill, tab),
       run: (tab, command) => ipcRenderer.invoke(CHANNELS.browserRun, tab, command),
       onPage: (listener) => listen<BrowserPage>(CHANNELS.browserPage, listener),
+      onTab: (listener) => listen<BrowserTabNews>(CHANNELS.browserTab, listener),
     },
   };
   contextBridge.exposeInMainWorld("nok", bridge);
