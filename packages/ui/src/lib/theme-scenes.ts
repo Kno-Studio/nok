@@ -60,15 +60,16 @@ export const tiles: Scene = {
 export const embers: Scene = {
   ramp: ".'*o@",
   start: (_, lines) => (t) => {
+    const tall = Math.max(3, lines * 0.16);
     const sway = (line: number) => 2.5 * Math.sin(line * 0.22 + t * 0.7) + Math.sin(line * 0.5 - t);
     return (col, line) => {
       const up = lines - line;
       const heat =
         1.1 -
-        up / (lines * 0.16) +
+        up / tall +
         0.35 * Math.sin(col * 0.16 + t * 1.3) * Math.sin(col * 0.07 - t * 0.9) +
         0.5 * (hash(col, Math.floor(line + t * 9)) - 0.5);
-      const fire = up < lines * 0.25 ? Math.max(0, heat * 0.8) : 0;
+      const fire = up < tall * 1.6 ? Math.max(0, heat * 0.8) : 0;
       const lane = Math.round(col - sway(line));
       if (hash(lane, 7) > 0.3) return fire;
       const span = 9 + hash(lane, 8) * 22;

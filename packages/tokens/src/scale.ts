@@ -1,5 +1,7 @@
 /** Type scale: 12 / 13 / 14 / 16 / 20, each with a fixed line height. 13 is body text. */
 export const type = {
+  /** Pictures made of characters, drawn small. Never for reading. */
+  speck: { size: 5, line: 7 },
   xs: { size: 12, line: 16 },
   sm: { size: 13, line: 20 },
   base: { size: 14, line: 22 },

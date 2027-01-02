@@ -23,10 +23,13 @@ const SHADE_ALPHA = [0.35, 0.65, 1];
 function AsciiField({
   scene,
   knocks = 0,
+  small = false,
   className,
 }: {
   scene: SceneName;
   knocks?: number;
+  /** For a preview. */
+  small?: boolean;
   className?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -118,6 +121,8 @@ function AsciiField({
     <canvas
       ref={ref}
       data-slot="ascii-field"
+      // As a class, `cn` takes it for a colour.
+      style={small ? { fontSize: "var(--text-speck)" } : undefined}
       className={cn(
         "pointer-events-none absolute inset-0 size-full font-mono text-xs text-fg-4",
         className,

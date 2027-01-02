@@ -3,6 +3,7 @@ import type { AgentSession, Space } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { FolderOpen } from "lucide-react";
 import { useEffect, useState } from "react";
+import { SceneMenu } from "@/components/SceneMenu";
 import { useProfileSpaces } from "@/hooks/useProfileSpaces";
 import { greeting } from "@/lib/greeting";
 import { repoHolding } from "@/lib/paths";
@@ -78,6 +79,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
   return (
     <StartLayout
       backdrop={<StartScene crowded={(sessions?.length ?? 0) > 0} />}
+      corner={<SceneMenu trigger={<Button variant="soft" size="sm" />} />}
       onMark={changeScene}
       heading={
         <>
