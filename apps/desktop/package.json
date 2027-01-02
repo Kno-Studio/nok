@@ -15,7 +15,8 @@
     "icon": "node scripts/icon.mjs",
     "dmg-art": "electron scripts/dmg-art.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:browser": "node scripts/test-browser.mjs"
   },
   "devDependencies": {
     "@electron/rebuild": "4.2.1",

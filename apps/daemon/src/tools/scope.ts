@@ -8,6 +8,8 @@ export interface ToolScope {
   threadId: string;
   spaceId: string;
   cwd: string;
+  /** The folders the thread works in. */
+  roots: string[];
   /** Read when it's needed, so a change of mode counts at once. */
   permission: () => PermissionMode;
   ask: (request: ApprovalRequest) => Promise<ApprovalDecision>;

@@ -388,12 +388,13 @@ export function createThreadManager({
     });
   }
 
-  function toolScope(thread: Thread, cwd: string): ToolScope {
+  function toolScope(thread: Thread, roots: string[]): ToolScope {
     thread.granted ??= new Set();
     return {
       threadId: thread.id,
       spaceId: thread.spaceId ?? "",
-      cwd,
+      cwd: roots[0] ?? "",
+      roots,
       permission: () => turnMode(thread),
       ask: (request) => askUser(thread, request),
       granted: thread.granted,
@@ -555,7 +556,12 @@ export function createThreadManager({
         env: thread.spaceId ? gitEnv(gitIdentity(thread.spaceId)) : {},
         signal: controller.signal,
         requestApproval: (request) => requestApproval(thread, request),
-        registerTools: toolsFor?.(toolScope(thread, repos[0]?.path ?? "")),
+        registerTools: toolsFor?.(
+          toolScope(
+            thread,
+            repos.map((r) => r.path),
+          ),
+        ),
         startJob:
           startJob &&
           ((job) =>

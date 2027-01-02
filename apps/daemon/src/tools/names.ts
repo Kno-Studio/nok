@@ -13,5 +13,11 @@ export const NOK_TOOLS = [
   "nok_browser_read",
   "nok_browser_click",
   "nok_browser_type",
+  "nok_browser_press",
+  "nok_browser_hover",
+  "nok_browser_scroll",
+  "nok_browser_drag",
+  "nok_browser_wait",
+  "nok_browser_upload",
   "nok_browser_screenshot",
 ] as const;

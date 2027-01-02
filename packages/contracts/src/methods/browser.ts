@@ -9,12 +9,39 @@ export const BrowserAction = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("state") }),
   z.object({ kind: z.literal("open"), url: z.url() }),
   z.object({ kind: z.literal("read") }),
-  z.object({ kind: z.literal("click"), ref: Ref }),
+  z.object({
+    kind: z.literal("click"),
+    ref: Ref,
+    button: z.enum(["left", "right"]).optional(),
+    double: z.boolean().optional(),
+    /** Answers OK when the page asks to confirm; otherwise it's told Cancel. */
+    accept: z.boolean().optional(),
+  }),
+  z.object({ kind: z.literal("hover"), ref: Ref }),
   z.object({
     kind: z.literal("type"),
     ref: Ref,
     text: z.string().max(10_000),
     submit: z.boolean(),
+  }),
+  z.object({ kind: z.literal("press"), key: z.string().min(1).max(40), ref: Ref.optional() }),
+  z.object({
+    kind: z.literal("scroll"),
+    to: z.enum(["up", "down", "top", "bottom"]),
+    ref: Ref.optional(),
+  }),
+  z.object({ kind: z.literal("drag"), ref: Ref, to: Ref }),
+  z.object({
+    kind: z.literal("wait"),
+    text: z.string().min(1).max(500),
+    gone: z.boolean(),
+    seconds: z.number().min(1).max(30),
+  }),
+  /** Without `ref`, for the file the page just asked for. */
+  z.object({
+    kind: z.literal("upload"),
+    ref: Ref.optional(),
+    paths: z.array(z.string()).min(1).max(10),
   }),
   z.object({ kind: z.literal("screenshot"), ref: Ref.optional() }),
 ]);
@@ -24,6 +51,8 @@ export const BrowserCommand = z.object({
   action: BrowserAction,
   /** The only site the action may run on, checked right before it does. */
   origin: z.string().nullable(),
+  /** Sites whose embedded frames may be read and used too. */
+  frames: z.union([z.literal("all"), z.array(z.string())]),
 });
 export type BrowserCommand = z.infer<typeof BrowserCommand>;
 
@@ -31,6 +60,8 @@ export const BrowserResult = z.object({
   url: z.string(),
   title: z.string(),
   text: z.string().optional(),
+  /** What happened on the way, such as a question the page asked. */
+  notes: z.array(z.string()).optional(),
   image: z.object({ mime: z.string(), data: z.string() }).optional(),
 });
 export type BrowserResult = z.infer<typeof BrowserResult>;

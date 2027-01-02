@@ -49,6 +49,20 @@ const TOOLS: Record<string, Wording> = {
     verbs: ["Fill in", "Filled in"],
     target: (i) => `“${str(i.text)}”`,
   },
+  nok_browser_press: { kind: "web", verbs: ["Press", "Pressed"], target: (i) => str(i.key) },
+  nok_browser_hover: { kind: "web", verbs: ["Point", "Pointed"], target: () => "at the page" },
+  nok_browser_scroll: { kind: "web", verbs: ["Scroll", "Scrolled"], target: () => "the page" },
+  nok_browser_drag: { kind: "web", verbs: ["Drag", "Dragged"], target: () => "on the page" },
+  nok_browser_wait: {
+    kind: "web",
+    verbs: ["Wait for", "Waited for"],
+    target: (i) => `“${str(i.text)}”`,
+  },
+  nok_browser_upload: {
+    kind: "web",
+    verbs: ["Upload", "Uploaded"],
+    target: (i) => (Array.isArray(i.paths) ? i.paths.map(str).join(", ") : "a file"),
+  },
   nok_browser_screenshot: {
     kind: "web",
     verbs: ["Take", "Took"],
