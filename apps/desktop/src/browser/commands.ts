@@ -94,7 +94,10 @@ async function act(tab: Open, action: Act, command: BrowserCommand) {
     case "click": {
       const at = await reader.spotOf(action.ref, command, { orClick: true });
       if (!at) return;
-      return input.click(at, { right: action.button === "right", double: action.double });
+      await input.move(at);
+      // Leaving a menu may close it and move the rest. What the mouse opens over it is fine.
+      const now = (await spot(action.ref, false).catch(() => null)) ?? at;
+      return input.click(now, { right: action.button === "right", double: action.double });
     }
     case "hover":
       tab.pointing = await seen(action.ref);

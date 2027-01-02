@@ -247,6 +247,14 @@ async function main() {
       const contents = webContents.getAllWebContents().find((c) => c.getURL() === site.url);
       assert.equal(contents?.navigationHistory.canGoBack(), false, "a blank page to go back to");
     },
+    "a click right after the page scrolls to where a frame was": async () => {
+      host.place(tab, { x: 500, y: 50, width: 480, height: 735 });
+      for (let times = 1; times <= 4; times++) {
+        await run({ kind: "open", url: site.url, newTab: false });
+        await click("Ping");
+        await run({ kind: "wait", text: "cart of 3", gone: false, seconds: 2 });
+      }
+    },
     "a picture": async () => {
       const { image } = await run({ kind: "screenshot" });
       assert((image?.data.length ?? 0) > 5000);

@@ -152,7 +152,13 @@ export function createDevtools(page: WebContents) {
   async function evaluate(frame: Frame, expression: string, byValue = true) {
     const { result, exceptionDetails } = await send<Evaluated>(
       "Runtime.evaluate",
-      { expression, contextId: await world(frame), returnByValue: byValue, userGesture: true },
+      {
+        expression,
+        contextId: await world(frame),
+        returnByValue: byValue,
+        userGesture: true,
+        awaitPromise: true,
+      },
       frame.session,
     );
     if (exceptionDetails) throw new Error("The page couldn't be read. Try again.");
