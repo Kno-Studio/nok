@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { BrowserAction, BrowserResult } from "@nok/contracts";
-import { app, BrowserWindow, dialog } from "electron";
+import { app, BrowserWindow, dialog, webContents } from "electron";
 import { createBrowserHost } from "../../src/browser/host.ts";
 import { serveSite } from "./site.ts";
 
@@ -58,7 +58,9 @@ async function main() {
     "a real click, and the keyboard stays with the user": async () => {
       await click('"Buy"');
       await sees("bought, real true");
-      assert(win.webContents.isFocused(), "the page took the keyboard");
+      // Nothing has it when another app is in front.
+      const focused = webContents.getFocusedWebContents();
+      assert(!focused || focused === win.webContents, "the page took the keyboard");
     },
     "double and right clicks": async () => {
       await click('"Buy"', { double: true });
@@ -148,6 +150,7 @@ async function main() {
       console.log(`FAIL  ${name}\n${err instanceof Error ? err.message : err}`);
     }
   }
+  host.closeAll();
   site.close();
   return failed;
 }
