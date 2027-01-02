@@ -95,7 +95,7 @@ describe("deleting a thread", () => {
     const log = open();
     expect(savedThreads()).toEqual(["b"]);
     expect(removed).toEqual([image(1)]);
-    expect(log.append(said("b", "m3", "next")).seq).toBe(4);
+    expect(log.append(said("b", "m3", "next"))?.seq).toBe(4);
   });
 
   it("erases events this version doesn't know", () => {
@@ -117,12 +117,48 @@ describe("deleting a thread", () => {
     expect(open().snapshot().pushes).toEqual([]);
   });
 
+  it("tells clients about the delete, and nothing about the thread after it", () => {
+    const log = open();
+    const { seq } = log.append(said("a", "m1", "hi")) as ThreadPush;
+    expect(log.append(deleted("a"))).toEqual({ ...deleted("a"), seq: seq + 1 });
+    expect(log.append({ kind: "thread_committed", threadId: "a", commits: [] })).toBeNull();
+  });
+
   it("removes its images, except those another thread uses", () => {
     const log = open();
     log.append(said("a", "m1", "look", [image(1), image(2)]));
     log.append(said("b", "m2", "look", [image(2)]));
     log.append(deleted("a"));
     expect(removed).toEqual([image(1)]);
+  });
+});
+
+describe("numbering", () => {
+  const delta = {
+    kind: "event",
+    threadId: "b",
+    event: { type: "message_delta", messageId: "m9", text: "…" },
+  } satisfies UnsequencedPush;
+
+  it.each([
+    ["the newest thread was deleted", deleted("a")],
+    ["the last push wasn't saved", delta],
+  ])("never goes back after a restart when %s", (_, last) => {
+    const log = open();
+    log.append(said("b", "m1", "one"));
+    log.append(said("a", "m2", "two"));
+    const before = log.append(last)?.seq as number;
+
+    const again = open();
+    expect(again.snapshot().seq).toBeGreaterThanOrEqual(before);
+    expect(again.append(said("b", "m3", "three"))?.seq).toBeGreaterThan(before);
+  });
+
+  it("never goes back when many pushes weren't saved", () => {
+    const log = open();
+    let last = 0;
+    for (let i = 0; i < 2_500; i++) last = log.append(delta)?.seq as number;
+    expect(open().snapshot().seq).toBeGreaterThanOrEqual(last);
   });
 });
 

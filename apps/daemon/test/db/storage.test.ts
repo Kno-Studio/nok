@@ -53,7 +53,7 @@ describe("storage", () => {
     expect(after.pushes).toEqual(
       before.pushes.filter((p) => !(p.kind === "event" && p.event.type === "message_delta")),
     );
-    expect(after.seq).toBe(before.seq);
+    expect(after.seq).toBeGreaterThanOrEqual(before.seq);
     expect(
       db
         .select()
@@ -115,7 +115,7 @@ describe("storage", () => {
     ]);
     // Recovery is saved too, so a third start has nothing left to fix.
     const third = daemon(db);
-    expect(third.log.snapshot().seq).toBe(second.log.snapshot().seq);
+    expect(third.log.snapshot().pushes).toEqual(second.log.snapshot().pushes);
     // The first run's turn is left hanging on purpose: that run is "dead".
   });
 
@@ -198,6 +198,6 @@ describe("threads in spaces", () => {
     store.append({ ...event("from_the_future"), seq: 2 });
     const log = createPushLog(createEventStore(db));
     expect(log.snapshot().pushes.map((p) => p.seq)).toEqual([1]);
-    expect(log.append(event("error")).seq).toBe(3);
+    expect(log.append(event("error"))?.seq).toBe(3);
   });
 });

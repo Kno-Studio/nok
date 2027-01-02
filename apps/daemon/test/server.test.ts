@@ -37,7 +37,10 @@ beforeEach(async () => {
       { type: "message", messageId: "m1", role: "assistant", text: "Hi." },
       { type: "done", reason: "completed" },
     ]),
-    publish: (push) => hub.broadcast(log.append(push)),
+    publish: (push) => {
+      const stored = log.append(push);
+      if (stored) hub.broadcast(stored);
+    },
     reposFor: (spaceId) => spaces.repoPaths(spaceId).map((path) => repo(path)),
   });
   const handle = createHandler({

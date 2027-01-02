@@ -6,6 +6,9 @@ const isDelta = (p: ThreadPush) => p.kind === "event" && p.event.type === "messa
 /** Not saved: deltas end in a final message, and changes are re-read from disk. */
 const isTransient = (p: ThreadPush) => isDelta(p) || p.kind === "thread_changes";
 
+/** Reserved together, so most pushes cost no extra write. */
+const RESERVE = 1_000;
+
 /**
  * Every thread push, numbered and in order, so a client that (re)connects can rebuild its
  * view. Streaming deltas are dropped once their final message arrives, and older change lists
@@ -15,7 +18,17 @@ const isTransient = (p: ThreadPush) => isDelta(p) || p.kind === "thread_changes"
  */
 export function createPushLog(store?: EventStore, removeImages?: (ids: string[]) => void) {
   let { pushes, seq } = store?.load() ?? { pushes: [] as ThreadPush[], seq: 0 };
+  let reserved = seq;
   const deleted = new Set<string>();
+
+  function nextSeq() {
+    seq++;
+    if (seq > reserved) {
+      reserved = seq + RESERVE - 1;
+      store?.reserve(reserved);
+    }
+    return seq;
+  }
 
   function eraseDeleted() {
     const kept = withoutDeleted(pushes);
@@ -34,10 +47,10 @@ export function createPushLog(store?: EventStore, removeImages?: (ids: string[])
   eraseDeleted();
 
   return {
-    append(push: UnsequencedPush): ThreadPush {
-      const stamped = { ...push, seq: ++seq } as ThreadPush;
-      // Something still finishing when its thread was deleted would bring it back.
-      if (deleted.has(stamped.threadId)) return stamped;
+    /** Null when its thread was just deleted: something finishing late would bring it back. */
+    append(push: UnsequencedPush): ThreadPush | null {
+      if (deleted.has(push.threadId)) return null;
+      const stamped = { ...push, seq: nextSeq() } as ThreadPush;
       if (stamped.kind === "event" && stamped.event.type === "message") {
         const id = stamped.event.messageId;
         pushes = pushes.filter(

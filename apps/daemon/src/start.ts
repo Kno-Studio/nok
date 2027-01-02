@@ -94,6 +94,7 @@ export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon
     adapters: agents.adapters,
     publish: (push) => {
       const stored = pushes.append(push);
+      if (!stored) return;
       logPush(log, stored);
       hub.broadcast(stored);
     },
