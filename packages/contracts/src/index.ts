@@ -17,4 +17,5 @@ export * from "./rpc.ts";
 export * from "./spaces.ts";
 export * from "./terminal-report.ts";
 export * from "./thread.ts";
+export * from "./thread-head.ts";
 export * from "./web-address.ts";
