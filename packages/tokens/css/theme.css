@@ -55,6 +55,8 @@
   --font-sans: var(--nok-font-sans);
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --text-*: initial;
+  --text-speck: 5px;
+  --text-speck--line-height: 7px;
   --text-xs: 12px;
   --text-xs--line-height: 16px;
   --text-sm: 13px;
