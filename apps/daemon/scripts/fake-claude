@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+// A stand-in claude for trying Nok without the real one: it gives every message the same reply.
+// Start Nok with NOK_CLAUDE_COMMAND="$PWD/apps/daemon/scripts/fake-claude"
+import { randomUUID } from "node:crypto";
+import { createInterface } from "node:readline";
+
+const REPLY = "Hello from the fake agent.";
+const args = process.argv.slice(2);
+const print = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
+
+if (args[0] === "--version") {
+  console.log("0.0.0 (fake)");
+} else if (args[0] === "auth") {
+  print({ loggedIn: true });
+} else {
+  const resumed = args.indexOf("--resume");
+  const session_id = resumed === -1 ? randomUUID() : args[resumed + 1];
+  createInterface({ input: process.stdin }).on("line", (line) => {
+    const message = JSON.parse(line);
+    if (message.type === "user") reply(session_id);
+    if (message.type === "control_request") {
+      const { request_id } = message;
+      const response = { subtype: "success", request_id, response: {} };
+      print({ type: "control_response", response });
+    }
+  });
+}
+
+function reply(session_id) {
+  const id = `msg_${randomUUID()}`;
+  const from = { session_id, parent_tool_use_id: null };
+  print({ type: "system", subtype: "init", session_id });
+  for (const text of REPLY.split(/(?<= )/)) {
+    const event = { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } };
+    print({ type: "stream_event", event, api_message_id: id, ...from });
+  }
+  const content = [{ type: "text", text: REPLY }];
+  print({ type: "assistant", uuid: randomUUID(), message: { id, content }, ...from });
+  print({ type: "result", subtype: "success", is_error: false, result: REPLY, session_id });
+}
