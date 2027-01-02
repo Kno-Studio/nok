@@ -2,6 +2,8 @@
 export interface Spot {
   x: number;
   y: number;
+  /** The page scrolled to get there. */
+  moved?: boolean;
 }
 
 /** What a field needs next: nothing, or the text typed as keys. */
@@ -163,6 +165,7 @@ export function pageScript(task: PageTask, origin: string | null, mark: string):
       if (orClick) el.click();
       return null;
     }
+    const before = target.getBoundingClientRect();
     if (scroll) target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
     const box = shown(target) as DOMRect;
     const x = (Math.max(box.left, 0) + Math.min(box.right, innerWidth)) / 2;
@@ -176,7 +179,7 @@ export function pageScript(task: PageTask, origin: string | null, mark: string):
         `Something covers that${over ? `: "${over}"` : ""}. Close it or scroll, then read the page again.`,
       );
     }
-    return { x, y };
+    return { x, y, moved: box.top !== before.top || box.left !== before.left };
   };
 
   const changed = (el: Element, text: string) => {
