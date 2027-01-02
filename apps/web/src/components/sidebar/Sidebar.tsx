@@ -10,7 +10,7 @@ import { PageDots } from "@nok/ui/components/page-dots";
 import { SwipePages } from "@nok/ui/components/swipe-pages";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@nok/ui/components/tooltip";
 import { cn } from "cn";
-import { Search, Settings } from "lucide-react";
+import { MessageSquareText, Search, Settings } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { NokMark } from "@/components/NokMark";
 import { useFolderDrop } from "@/hooks/useFolderDrop";
@@ -33,7 +33,7 @@ function FooterAction({
   children,
 }: {
   label: string;
-  keys: ShortcutId;
+  keys?: ShortcutId;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -47,7 +47,7 @@ function FooterAction({
         }
       />
       <TooltipContent side="top">
-        {label} <Keys id={keys} />
+        {label} {keys && <Keys id={keys} />}
       </TooltipContent>
     </Tooltip>
   );
@@ -149,9 +149,14 @@ export function Sidebar() {
             }))}
           />
         )}
-        <FooterAction label="Search" keys="palette" onClick={() => ui.set({ paletteOpen: true })}>
-          <Search className="size-4" strokeWidth={1.75} />
-        </FooterAction>
+        <div className="flex items-center gap-1">
+          <FooterAction label="Send feedback" onClick={() => ui.set({ feedbackOpen: true })}>
+            <MessageSquareText className="size-4" strokeWidth={1.75} />
+          </FooterAction>
+          <FooterAction label="Search" keys="palette" onClick={() => ui.set({ paletteOpen: true })}>
+            <Search className="size-4" strokeWidth={1.75} />
+          </FooterAction>
+        </div>
       </div>
     </aside>
   );

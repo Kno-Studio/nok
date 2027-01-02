@@ -28,6 +28,7 @@ export interface UiState {
   profileDraft: boolean;
   paletteOpen: boolean;
   shortcutsOpen: boolean;
+  feedbackOpen: boolean;
   spaceDialog: { open: false } | { open: true; space?: Space };
   folderDialog: boolean;
   /** The window that manages every project. */
@@ -58,6 +59,7 @@ export const ui = createStore<UiState>({
   profileDraft: false,
   paletteOpen: false,
   shortcutsOpen: false,
+  feedbackOpen: false,
   spaceDialog: { open: false },
   folderDialog: false,
   projectsOpen: false,
