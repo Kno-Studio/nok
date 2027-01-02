@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BrowserLook } from "../browser-look.ts";
 import { Ok, SpaceId, ThreadId } from "../common.ts";
 
 const Ref = z.number().int().positive();
@@ -14,6 +15,7 @@ export const BrowserAction = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("switch_tab"), tab: TabId }),
   z.object({ kind: z.literal("close_tab"), tab: TabId }),
   z.object({ kind: z.literal("read") }),
+  z.object({ kind: z.literal("look"), look: BrowserLook.partial() }),
   z.object({
     kind: z.literal("click"),
     ref: Ref,

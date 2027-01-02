@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { Area, BrowserMove, BrowserPage, BrowserTabNews } from "@nok/client-runtime";
-import type { BrowserCommand, BrowserResult } from "@nok/contracts";
+import {
+  type BrowserCommand,
+  type BrowserLook,
+  type BrowserResult,
+  DEFAULT_LOOK,
+  screenOf,
+} from "@nok/contracts";
 import {
   type BrowserWindow,
   session,
@@ -12,6 +18,7 @@ import { runCommand } from "./commands.ts";
 import { createDevtools, type Devtools } from "./devtools.ts";
 import { createInput } from "./input.ts";
 import { createReader, type Reader } from "./page.ts";
+import type { Spot } from "./page-script.ts";
 import { mayOpen } from "./rules.ts";
 
 /** Kept apart from the app's own storage, and from the user's real browser. */
@@ -39,6 +46,7 @@ export interface Open {
   view: WebContentsView;
   /** The tab whose page opened this one. */
   opener: string | null;
+  look: BrowserLook;
   /** When its own page opened windows lately. */
   popups: number[];
   error: string | null;
@@ -56,8 +64,16 @@ export interface Open {
   notes: string[];
   /** The field an agent's click made the page ask for files with. */
   chooser: { backendNodeId: number; session?: string } | null;
+  /** What the agent points at, until it does something else. */
+  pointing: Spot | null;
   /** Commands wait for the one before. */
   queue: Promise<unknown>;
+}
+
+/** How much smaller a page is drawn than the screen it's on. */
+function scaleOf(view: WebContentsView, look: BrowserLook): number {
+  const screen = screenOf(look);
+  return screen ? view.getBounds().width / screen.width : 1;
 }
 
 export interface BrowserHostOptions {
@@ -90,7 +106,7 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
     });
   }
 
-  const report = (tab: string, { view, error }: Open) => {
+  const report = (tab: string, { view, look, error }: Open) => {
     const { webContents: page } = view;
     if (page.isDestroyed()) return;
     onPage({
@@ -100,6 +116,7 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
       loading: page.isLoading(),
       canGoBack: page.navigationHistory.canGoBack(),
       canGoForward: page.navigationHistory.canGoForward(),
+      look,
       error,
     });
   };
@@ -197,6 +214,37 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
     });
   }
 
+  /** Tells the page the size of its screen. The pane draws it smaller when that doesn't fit. */
+  async function fitScreen({ view, look, devtools }: Open) {
+    const screen = screenOf(look);
+    await devtools.connect();
+    if (!screen) return void (await devtools.send("Emulation.clearDeviceMetricsOverride"));
+    await devtools.send("Emulation.setDeviceMetricsOverride", {
+      ...screen,
+      deviceScaleFactor: 0,
+      mobile: look.size !== "laptop",
+      scale: scaleOf(view, look),
+      // Or it grows the view itself to the whole screen.
+      dontSetVisibleSize: true,
+    });
+  }
+
+  async function show(tab: string, next: Partial<BrowserLook>) {
+    const open = pages.get(tab);
+    if (!open) return;
+    const before = open.look;
+    open.look = { ...before, ...next };
+    if (!open.shown) open.view.setBounds({ x: 0, y: 0, ...(screenOf(open.look) ?? OFF_SCREEN) });
+    await fitScreen(open);
+    if (open.look.theme !== before.theme) {
+      const { theme } = open.look;
+      await open.devtools.tellAll("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-color-scheme", value: theme === "system" ? "" : theme }],
+      });
+    }
+    report(tab, open);
+  }
+
   /** Gives a window that a page opened a tab of its own, which the page can still talk to. */
   function popUp(
     opener: string,
@@ -247,17 +295,19 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
     const open: Open = {
       view,
       opener,
+      look: DEFAULT_LOOK,
       popups: [],
       error: null,
       problems: [],
       shown: false,
       devtools,
       reader: createReader(devtools),
-      input: createInput(devtools),
+      input: createInput(devtools, () => scaleOf(view, open.look)),
       acting: null,
       typing: false,
       notes: [],
       chooser: null,
+      pointing: null,
       queue: Promise.resolve(),
     };
     pages.set(tab, open);
@@ -295,7 +345,13 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
   async function carryOut(tab: string, command: BrowserCommand): Promise<BrowserResult> {
     const open = ensure(tab);
     const { kind } = command.action;
-    const go = () => runCommand(open, command, (url) => load(tab, url));
+    const go = () =>
+      runCommand(
+        open,
+        command,
+        (url) => load(tab, url),
+        (look) => show(tab, look),
+      );
     if (kind === "state") return go();
     const app = window()?.webContents;
     open.typing = app?.isFocused() === true;
@@ -346,6 +402,7 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
         width: Math.round((area.x + area.width) * zoom) - x,
         height: Math.round((area.y + area.height) * zoom) - y,
       });
+      if (screenOf(open.look)) fitScreen(open).catch(() => {});
       if (!open.shown) {
         win.contentView.addChildView(open.view);
         open.view.setVisible(true);
@@ -353,6 +410,9 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
       open.shown = true;
     },
     open: load,
+    look(tab: string, look: BrowserLook) {
+      show(tab, look).catch(() => {});
+    },
     move(tab: string, move: BrowserMove) {
       const page = pages.get(tab)?.view.webContents;
       if (move === "back") page?.navigationHistory.goBack();

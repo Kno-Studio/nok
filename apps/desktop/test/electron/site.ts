@@ -3,7 +3,8 @@ import type { AddressInfo } from "node:net";
 
 const SHOP = (frame: string) => `<!doctype html><title>Shop</title>
 <style>#menu{display:none} #more:hover #menu{display:block} .box{width:80px;height:40px;border:1px solid}</style>
-<h1>Shop</h1>
+<meta name="viewport" content="width=device-width">
+<h1>Shop</h1><p id="screen"></p>
 <button id="buy">Buy</button> <button id="ask">Delete</button> <button id="tell">Tell</button>
 <button id="late">Load</button> <button id="pick">Choose a file</button>
 <label><input type="checkbox" id="gift" style="position:absolute;opacity:0;width:0;height:0">Gift wrap</label>
@@ -38,6 +39,9 @@ on("card", "dragstart", (e) => e.dataTransfer.setData("text/plain", "card"));
 on("done", "dragover", (e) => e.preventDefault());
 on("done", "drop", (e) => { e.preventDefault(); log("dropped " + e.dataTransfer.getData("text/plain")); });
 addEventListener("keydown", (e) => { if (e.key === "k" && (e.metaKey || e.ctrlKey)) log("shortcut"); });
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const tell = () => { document.getElementById("screen").textContent = innerWidth + " wide, " + (dark.matches ? "dark" : "light"); };
+tell(); addEventListener("resize", tell); dark.addEventListener("change", tell);
 addEventListener("scroll", () => { if (scrollY > 1000) document.title = "Scrolled"; });
 </script>`;
 

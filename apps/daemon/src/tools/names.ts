@@ -22,5 +22,6 @@ export const NOK_TOOLS = [
   "nok_browser_drag",
   "nok_browser_wait",
   "nok_browser_upload",
+  "nok_browser_look",
   "nok_browser_screenshot",
 ] as const;

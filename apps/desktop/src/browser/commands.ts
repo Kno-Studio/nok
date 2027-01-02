@@ -1,6 +1,7 @@
 import {
   type BrowserAction,
   type BrowserCommand,
+  type BrowserLook,
   type BrowserResult,
   isLocalUrl,
 } from "@nok/contracts";
@@ -50,10 +51,17 @@ async function open(tab: Open, url: string, load: (url: string) => Promise<void>
   if (tab.error) throw new Error(`${url} didn't load: ${tab.error}`);
 }
 
+/** The user's own mouse may have closed the menu that the agent's opened. */
+async function pointAgain({ input, pointing }: Open) {
+  if (!pointing) return;
+  await input.move(pointing);
+  await wait(LOOK_MS);
+}
+
 /** The ones that use the page, as a person would. */
 type Act = Exclude<
   BrowserAction,
-  { kind: "state" | "open" | "read" | "screenshot" | "tabs" | "switch_tab" | "close_tab" }
+  { kind: "state" | "open" | "read" | "look" | "screenshot" | "tabs" | "switch_tab" | "close_tab" }
 >;
 
 async function act(tab: Open, action: Act, command: BrowserCommand) {
@@ -76,7 +84,8 @@ async function act(tab: Open, action: Act, command: BrowserCommand) {
       return input.click(at, { right: action.button === "right", double: action.double });
     }
     case "hover":
-      await input.move(await seen(action.ref));
+      tab.pointing = await seen(action.ref);
+      await input.move(tab.pointing);
       return;
     case "type": {
       if ((await reader.fill(action.ref, action.text, command)) === "type")
@@ -125,6 +134,7 @@ export async function runCommand(
   tab: Open,
   command: BrowserCommand,
   load: (url: string) => Promise<void>,
+  show: (look: Partial<BrowserLook>) => Promise<void>,
 ): Promise<BrowserResult> {
   const { action, origin } = command;
   const page = tab.view.webContents;
@@ -150,19 +160,28 @@ export async function runCommand(
   }
   if (action.kind === "read") {
     await loaded(tab);
+    await pointAgain(tab);
     const text = await tab.reader.read(command);
     const problems = tab.problems.length
       ? `\n\nErrors in the console:\n${tab.problems.join("\n")}`
       : "";
     return { ...where(), text: text + problems };
   }
+  if (action.kind === "look") {
+    await show(action.look);
+    await wait(SETTLE_MS);
+    return where();
+  }
   if (action.kind === "screenshot") {
     if (action.ref) await tab.reader.spotOf(action.ref, command);
+    else await pointAgain(tab);
     await wait(SETTLE_MS / 2);
     const image = await screenshot(tab);
     if (originOf(page.getURL()) !== origin) throw new Error("The page moved to another site.");
     return { ...where(), image };
   }
+  await pointAgain(tab);
+  tab.pointing = null;
   await act(tab, action, command);
   if (action.kind !== "wait") await wait(SETTLE_MS);
   await loaded(tab);
