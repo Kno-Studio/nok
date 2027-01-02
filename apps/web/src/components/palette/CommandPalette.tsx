@@ -14,6 +14,7 @@ import { Kbd } from "@nok/ui/components/kbd";
 import { StatusMark } from "@nok/ui/components/status-mark";
 import { MessageSquare } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { NokMark } from "@/components/NokMark";
 import { paletteScore } from "@/lib/palette-match";
 import { markFor } from "@/lib/thread-mark";
 import { age } from "@/lib/time";
@@ -25,6 +26,7 @@ import { type PaletteCommand, usePaletteCommands } from "./commands";
 
 /** Shown before you type; searching looks through all of them. */
 const RECENT = 5;
+const KNOCK = /^\s*(k?noc?k)\s+(k?noc?k)\s*$/i;
 const GROUPS = ["Commands", "Themes", "Profiles"] as const;
 
 const matchedText = (label: string, keywords = "") => `${label} ${keywords}`;
@@ -138,7 +140,8 @@ function Palette() {
   const recent = threads.order
     .flatMap((id) => threads.byId[id] ?? [])
     .sort((a, b) => (b.statusAt ?? 0) - (a.statusAt ?? 0));
-  const shown = search ? recent : recent.filter((t) => !t.parent).slice(0, RECENT);
+  const knock = KNOCK.test(search);
+  const shown = knock ? [] : search ? recent : recent.filter((t) => !t.parent).slice(0, RECENT);
 
   // cmdk sorts items inside a group, but not the groups.
   if (search) {
@@ -156,6 +159,19 @@ function Palette() {
       />
       {/* cmdk moves rows while it searches. A new list puts them back. */}
       <CommandList key={search ? "search" : "all"}>
+        {knock && (
+          <Item
+            id="knock"
+            icon={<NokMark size={14} />}
+            label="Who’s there?"
+            keywords={search}
+            onSelect={() => {
+              getSession().openThread(null);
+              showThread();
+              ui.set({ knocked: true });
+            }}
+          />
+        )}
         <CommandEmpty>Nothing matches “{search}”.</CommandEmpty>
         {shown.length > 0 && (
           <CommandGroup heading={search ? "Threads" : "Recent threads"}>
@@ -170,6 +186,7 @@ function Palette() {
         )}
         {groups.map(
           ({ heading, items }) =>
+            !knock &&
             items.length > 0 && (
               <CommandGroup key={heading} heading={heading}>
                 {items.map((command) => (
