@@ -49,10 +49,22 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 
 ## Now
 
-- [ ] Finish Grok Build. It works, but not every feature is tested
-- [ ] Add OpenCode
-- [ ] Add any agent that supports [ACP](https://agentclientprotocol.com)
+### Beta
+
+- [ ] Change agent while one is working, without losing the thread
+- [ ] Deleting a thread erases its messages
+- [ ] Only one Nok can use a data folder at a time
+- [ ] Start faster when you have many threads
+- [ ] Send feedback from the app
+- [ ] Test the Mac app on every change
+- [ ] 10 outside developers using Nok
+
+### After the beta
+
+- [ ] No macOS warning on first open
+- [ ] Automatic updates
 - [ ] Combine open projects into a space
+- [ ] Add OpenCode
 
 ## Next
 
@@ -62,15 +74,16 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 - [ ] Memory for each space and repo
 - [ ] Edit memory in the app
 - [ ] Search old threads
-- [ ] Automatic updates
-- [ ] No macOS warning on first open
+- [ ] Undo file changes on rewind
+- [ ] Warnings when a change in one repo breaks another
 
 ## Later
 
+- [ ] Finish Grok Build. It works, but not every feature is tested
+- [ ] Add any agent that supports [ACP](https://agentclientprotocol.com)
 - [ ] Push and open pull requests from Nok
 - [ ] Phone app
 - [ ] Skills shared by every agent
-- [ ] Warnings when a change in one repo breaks another
 - [ ] Windows and Linux
 
 ## Not planned
