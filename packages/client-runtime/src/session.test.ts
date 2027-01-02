@@ -15,6 +15,7 @@ const space = (id: string, profileId = "pr_personal", trusted = false): Space =>
   id,
   name: id,
   profileId,
+  checkChanges: false,
   repos: [{ path: `/r/${id}`, name: id, branch: "main", git: true, trusted }],
 });
 

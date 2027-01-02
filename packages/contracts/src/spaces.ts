@@ -17,6 +17,8 @@ export const Space = z.object({
   name: z.string().min(1),
   profileId: z.string().min(1),
   repos: z.array(SpaceRepo),
+  /** Agents look at their changes in the browser before they finish. */
+  checkChanges: z.boolean(),
 });
 export type Space = z.infer<typeof Space>;
 

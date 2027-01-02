@@ -1,0 +1,1 @@
+ALTER TABLE `spaces` ADD `check_changes` integer DEFAULT false NOT NULL;

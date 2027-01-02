@@ -14,6 +14,7 @@ export const spaces = sqliteTable("spaces", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   profileId: text("profile_id").notNull().default("pr_personal"),
+  checkChanges: integer("check_changes", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at").notNull(),
   removedAt: integer("removed_at"),
 });

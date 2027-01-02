@@ -138,6 +138,8 @@ export interface ThreadManagerOptions {
   /** GLOBAL.md plus the memory of the space's profile. */
   readMemory?: (spaceId?: string) => string | undefined;
   gitIdentity?: (spaceId: string) => GitIdentity | null;
+  /** Whether agents look at their changes in the browser. */
+  checksChanges?: (spaceId: string) => boolean;
   /** Full access is only for spaces whose repos are all trusted. */
   canFullAccess?: (spaceId: string) => boolean;
   rules?: RuleStore;
@@ -178,6 +180,7 @@ export function createThreadManager({
   publish,
   readMemory = () => undefined,
   gitIdentity = () => null,
+  checksChanges = () => false,
   canFullAccess = () => false,
   rules,
   startJob,
@@ -546,6 +549,7 @@ export function createThreadManager({
             repos,
             worktree: thread.mode === "worktree",
             tools: toolsFor !== undefined,
+            check: !!thread.spaceId && checksChanges(thread.spaceId),
           }),
           // After the brief, so the user's own rules have the last word.
           thread.systemPrompt,

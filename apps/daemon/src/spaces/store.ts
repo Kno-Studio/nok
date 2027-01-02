@@ -58,7 +58,7 @@ export function createSpaceStore(
     return new Set(rows.map((r) => r.path));
   }
 
-  async function toSpace(r: { id: string; name: string; profileId: string }): Promise<Space> {
+  async function toSpace(r: typeof spaces.$inferSelect): Promise<Space> {
     const paths = repoPaths(r.id);
     const trusted = trustedAmong(paths);
     const repos = await Promise.all(paths.map(describe));
@@ -66,6 +66,7 @@ export function createSpaceStore(
       id: r.id,
       name: r.name,
       profileId: r.profileId,
+      checkChanges: r.checkChanges,
       repos: repos.map((repo, i) => ({ ...repo, trusted: trusted.has(paths[i] as string) })),
     };
   }
@@ -122,6 +123,9 @@ export function createSpaceStore(
     isEmpty(): boolean {
       return db.select({ id: spaces.id }).from(spaces).limit(1).all().length === 0;
     },
+    checksChanges(spaceId: string): boolean {
+      return row(spaceId).checkChanges;
+    },
     profileOf(spaceId: string): string {
       return row(spaceId).profileId;
     },
@@ -143,15 +147,17 @@ export function createSpaceStore(
     },
     async update(
       spaceId: string,
-      changes: { name?: string; repoPaths?: string[]; profileId?: string },
+      changes: { name?: string; repoPaths?: string[]; profileId?: string; checkChanges?: boolean },
     ) {
       row(spaceId);
       const checked = changes.repoPaths ? await checkRepos(changes.repoPaths) : undefined;
-      if (changes.name || changes.profileId) {
+      const { checkChanges } = changes;
+      if (changes.name || changes.profileId || checkChanges !== undefined) {
         db.update(spaces)
           .set({
             ...(changes.name ? { name: changes.name.trim() } : {}),
             ...(changes.profileId ? { profileId: changes.profileId } : {}),
+            ...(checkChanges !== undefined ? { checkChanges } : {}),
           })
           .where(eq(spaces.id, spaceId))
           .run();

@@ -23,7 +23,7 @@ export const NOK_TOOLS = [
   "nok_browser_drag",
   "nok_browser_wait",
   "nok_browser_upload",
-  "nok_browser_look",
+  "nok_browser_screen_size",
   "nok_browser_console",
   "nok_browser_requests",
   "nok_browser_screenshot",

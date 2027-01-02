@@ -49,6 +49,22 @@ describe("browser tools", () => {
     expect(done.find((c) => c.action.kind === "click")?.origin).toBe("http://localhost:3000");
   });
 
+  it("does one thing at a time, so each answer is about its own page", async () => {
+    const { call } = setup();
+    const [cart, shop] = await Promise.all([
+      call("nok_browser_open", { url: "localhost:3000" }),
+      call("nok_browser_open", { url: "localhost:4000", new_tab: true }),
+    ]);
+    expect(cart?.text).toContain("page at http://localhost:3000/");
+    expect(shop?.text).toContain("page at http://localhost:4000/");
+  });
+
+  it("says which screens there are when it gets one it doesn't know", async () => {
+    const { text, isError } = await setup().call("nok_browser_screen_size", { width: 390 });
+    expect(isError).toBe(true);
+    expect(text).toContain("fit, phone, tablet, laptop");
+  });
+
   it("asks once for each other site", async () => {
     const { call, asked } = setup();
     await call("nok_browser_open", { url: "example.com" });
@@ -143,7 +159,7 @@ describe("browser tools", () => {
   it("changes only the part of the look it's asked to", async () => {
     const { call, done } = setup();
     await call("nok_browser_open", { url: "localhost:3000" });
-    await call("nok_browser_look", { theme: "dark" });
+    await call("nok_browser_screen_size", { theme: "dark" });
     const looks = done.flatMap((c) => (c.action.kind === "look" ? c.action.look : []));
     expect(looks).toEqual([{ theme: "dark" }]);
   });
