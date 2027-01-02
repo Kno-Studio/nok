@@ -11,7 +11,7 @@ import {
 import type { AgentRegistry } from "./agents/registry.ts";
 import { type BrowserRelay, createBrowserRelay } from "./browser/relay.ts";
 import { type Attachments, createAttachments } from "./files/attachments.ts";
-import { rootNamed, workRoots } from "./files/roots.ts";
+import { rootNamed, serverPlaces, workRoots } from "./files/roots.ts";
 import { listCommits, readCommit } from "./git/log.ts";
 import type { PushLog } from "./orchestrator/push-log.ts";
 import type { ThreadManager } from "./orchestrator/threads.ts";
@@ -20,6 +20,7 @@ import type { ProfileStore } from "./profiles/store.ts";
 import type { Terminals } from "./pty/terminals.ts";
 import { createPullLister, type ListPulls } from "./pulls/list.ts";
 import { rpcError, unhandled } from "./rpc-error.ts";
+import { createServerList, type ServerList } from "./servers/list.ts";
 import { listRepoFiles } from "./spaces/files.ts";
 import { listFolders } from "./spaces/folders.ts";
 import { initRepo, inspectFolder } from "./spaces/git.ts";
@@ -32,6 +33,7 @@ export interface HandlerDeps {
   spaces: SpaceStore;
   profiles: ProfileStore;
   browser?: BrowserRelay;
+  servers?: ServerList;
   agentStatus: () => Promise<AgentStatuses>;
   suggestRepos: () => Promise<RepoInfo[]>;
   history?: AgentRegistry["history"];
@@ -63,6 +65,7 @@ export function createHandler({
   listPulls = createPullLister(),
   broadcast,
   browser = createBrowserRelay({ broadcast }),
+  servers = createServerList(),
 }: HandlerDeps) {
   const workbench = createWorkbench({
     terminals,
@@ -97,6 +100,10 @@ export function createHandler({
       case "browser.finish":
         browser.finish(req.params.requestId, req.params.outcome);
         return { ok: true };
+      case "servers.list": {
+        const { spaceId, threadId } = req.params;
+        return { servers: await servers(serverPlaces({ spaces, threads }, spaceId, threadId)) };
+      }
       case "agents.status":
         return agentStatus();
       case "thread.start":

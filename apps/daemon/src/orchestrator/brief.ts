@@ -3,6 +3,7 @@ import type { RepoRef } from "../mcp/types.ts";
 
 const TOOLS = `Use ${PRODUCT_NAME}'s tools for what the user should see:
 - nok_terminal_run starts dev servers, watchers and anything else that keeps running, in a terminal they can watch and stop. Never leave one running out of sight with &, nohup or a background shell.
+- nok_dev_servers lists the web servers already running from these repos. Look before you start another.
 - nok_browser_open opens a page beside the chat, such as the app you're working on, and the other nok_browser tools read and use it.
 - nok_search and nok_repo_map cover every repo here at once.
 Commands that end, such as tests and builds, stay in your own shell tool unless the user wants to see them.`;

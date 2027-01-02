@@ -6,6 +6,7 @@ import { fileMethods } from "./methods/files.ts";
 import { profileMethods } from "./methods/profiles.ts";
 import { pullMethods } from "./methods/pulls.ts";
 import { ruleMethods } from "./methods/rules.ts";
+import { serverMethods } from "./methods/servers.ts";
 import { setupMethods } from "./methods/setup.ts";
 import { spaceMethods } from "./methods/spaces.ts";
 import { systemMethods } from "./methods/system.ts";
@@ -23,6 +24,7 @@ export const rpcMethods = {
   ...spaceMethods,
   ...terminalMethods,
   ...browserMethods,
+  ...serverMethods,
   ...commitMethods,
   ...fileMethods,
   ...profileMethods,

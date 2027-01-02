@@ -25,6 +25,18 @@ export function workRoots(
   return work.repos.length > 0 ? work.repos : space;
 }
 
+/** Where servers may run from: where the thread works, and the user's own copies. */
+export function serverPlaces(deps: RootDeps, spaceId: string, threadId: string | null) {
+  const work = workRoots(deps, spaceId, threadId);
+  const own = labelRepos(deps.spaces.repoPaths(spaceId)).filter(
+    (repo) => !work.some((w) => w.path === repo.path),
+  );
+  return [
+    ...work.map((repo) => ({ ...repo, elsewhere: false })),
+    ...own.map((repo) => ({ ...repo, elsewhere: true })),
+  ];
+}
+
 export function rootNamed(roots: RepoRef[], name: string): RepoRef {
   const root = roots.find((r) => r.name === name);
   if (!root) throw rpcError("not_found", `No repo named ${name} here.`);
