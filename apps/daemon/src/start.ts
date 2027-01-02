@@ -2,6 +2,7 @@ import type { AgentId, ThreadPush } from "@nok/contracts";
 import { builtInAgents, createAgentRegistry } from "./agents/registry.ts";
 import { createBrowserRelay } from "./browser/relay.ts";
 import { createEventStore } from "./db/event-store.ts";
+import { lockData } from "./db/lock.ts";
 import { defaultDbPath, openDb } from "./db/open.ts";
 import { createAttachments } from "./files/attachments.ts";
 import { createHandler } from "./handlers.ts";
@@ -57,9 +58,22 @@ function logPush(log: Logger, push: ThreadPush): void {
 }
 
 export async function startDaemon(options: DaemonOptions): Promise<RunningDaemon> {
+  const dbPath = options.dbPath ?? defaultDbPath();
+  // Before the database opens: opening can change it.
+  const lock = lockData(dbPath, { nativeBinding: options.native?.sqlite });
+  try {
+    const daemon = await start(options, dbPath);
+    return { ...daemon, close: () => daemon.close().finally(lock.release) };
+  } catch (err) {
+    lock.release();
+    throw err;
+  }
+}
+
+async function start(options: DaemonOptions, dbPath: string): Promise<RunningDaemon> {
   const log = options.log ?? silentLogger;
   if (options.native?.ripgrep) useRgBinary(options.native.ripgrep);
-  const db = openDb(options.dbPath ?? defaultDbPath(), {
+  const db = openDb(dbPath, {
     nativeBinding: options.native?.sqlite,
     migrationsDir: options.native?.migrations,
   });

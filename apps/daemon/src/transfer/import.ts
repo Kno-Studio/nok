@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import * as tar from "tar";
+import { lockData } from "../db/lock.ts";
 import { migrationCount, openDb } from "../db/open.ts";
 import { trustedRepos } from "../db/schema.ts";
 import { nokHome } from "../paths.ts";
@@ -62,13 +63,16 @@ export async function importData(
 ): Promise<ImportResult> {
   const root = nokHome(home);
   if (!existsSync(file)) throw new Error(`There's no file ${file}.`);
-  if (isInUse(join(root, DB_FILE))) {
-    throw new Error("Nok is running. Quit the app and stop the daemon, then retry.");
-  }
-  await mkdir(root, { recursive: true });
-  // Inside ~/.nok, so the moves below are renames on one disk.
-  const staging = await mkdtemp(join(root, ".import-"));
+  // Held to the end, so Nok can't start halfway through.
+  const lock = lockData(join(root, DB_FILE));
+  let staging: string | undefined;
   try {
+    // A Nok from before the lock existed doesn't hold it.
+    if (isInUse(join(root, DB_FILE))) {
+      throw new Error("Nok is running. Quit the app and stop the daemon, then retry.");
+    }
+    // Inside ~/.nok, so the moves below are renames on one disk.
+    staging = await mkdtemp(join(root, ".import-"));
     await tar.extract({
       file,
       cwd: staging,
@@ -80,7 +84,8 @@ export async function importData(
     prepareDatabase(join(staging, DB_FILE));
     return { manifest, backup: await swap(root, staging, now()) };
   } finally {
-    await rm(staging, { recursive: true, force: true });
+    if (staging) await rm(staging, { recursive: true, force: true });
+    lock.release();
   }
 }
 

@@ -14,7 +14,7 @@ Private notes are in `.private/`, which git ignores and only the owner has. Neve
 - `pnpm typecheck`, `pnpm test`, `pnpm lint` (`pnpm format` fixes formatting)
 - `pnpm nok export <file>` / `pnpm nok import <file>`: back up and restore `~/.nok`
 
-Never run two daemons on the same data folder: they don't see each other's threads and can clash when saving.
+Two daemons can't share a data folder: the second one stops with a message. Quit the Nok app before `pnpm dev`, or use `pnpm dev:try`.
 
 ## Layout
 - `apps/daemon` (Node: adapters, orchestrator, SQLite with Drizzle), `apps/web` (React, Vite), `apps/desktop` (Electron), `apps/site` (public website: Astro, static)
