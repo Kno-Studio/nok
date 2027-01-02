@@ -1,20 +1,6 @@
 import { MARK } from "@nok/tokens";
-
-/** How dark each character is, 0 to 1. Lines are about twice as tall as characters are wide. */
-type Ink = (col: number, line: number) => number;
-
-export interface Scene {
-  /** Lightest to darkest. */
-  ramp: string;
-  /** Makes each frame, `t` seconds in. */
-  start: (cols: number, lines: number) => (t: number) => Ink;
-}
-
-/** The same number for the same spot every time, 0 to 1. */
-function hash(a: number, b = 0): number {
-  const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
-  return n - Math.floor(n);
-}
+import { hash, type Ink, type Scene } from "./scene.ts";
+import { dunes, embers, ink, tiles } from "./theme-scenes.ts";
 
 /** Contour lines over slow hills. */
 const tide: Scene = {
@@ -126,7 +112,7 @@ const mark: Scene = {
   },
 };
 
-export const SCENES = { tide, rain, stars, life, mark };
+export const SCENES = { tide, ink, tiles, embers, dunes, rain, stars, life, mark };
 export type SceneName = keyof typeof SCENES;
 
 export interface Ripple {

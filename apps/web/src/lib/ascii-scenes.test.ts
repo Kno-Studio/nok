@@ -2,7 +2,7 @@ import { frameLines, rippleInk, SCENES } from "@nok/ui/lib/ascii-scenes";
 import { describe, expect, it } from "vitest";
 
 // "mark" needs a real canvas.
-const names = ["tide", "rain", "stars", "life"] as const;
+const names = ["tide", "ink", "tiles", "embers", "dunes", "rain", "stars", "life"] as const;
 const inked = (rows: string[][]) => rows.flat().join("").replaceAll(" ", "").length;
 
 describe("scenes", () => {
