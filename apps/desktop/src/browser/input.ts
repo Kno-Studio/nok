@@ -6,10 +6,18 @@ const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 /** Steps of a drag: lists that reorder watch the way, not only where it ends. */
 const STEPS = 8;
 
-/** The mouse and keyboard, as the page would get them from a person. */
-export function createInput({ send, on }: Devtools, mac = process.platform === "darwin") {
-  const mouse = (type: string, { x, y }: Spot, more: Record<string, unknown> = {}) =>
-    send("Input.dispatchMouseEvent", { type, x, y, ...more });
+/**
+ * The mouse and keyboard, as the page would get them from a person. `scale` is how much smaller
+ * the page is drawn than it thinks it is.
+ */
+export function createInput(
+  { send, on }: Devtools,
+  scale: () => number,
+  mac = process.platform === "darwin",
+) {
+  const drawnAt = ({ x, y }: Spot) => ({ x: x * scale(), y: y * scale() });
+  const mouse = (type: string, at: Spot, more: Record<string, unknown> = {}) =>
+    send("Input.dispatchMouseEvent", { type, ...drawnAt(at), ...more });
 
   const move = (to: Spot) => mouse("mouseMoved", to);
 
@@ -25,8 +33,8 @@ export function createInput({ send, on }: Devtools, mac = process.platform === "
   async function drag(from: Spot, to: Spot) {
     let carried: unknown;
     const held = { button: "left", buttons: 1, clickCount: 1 };
-    const carry = (type: string, { x, y }: Spot) =>
-      send("Input.dispatchDragEvent", { type, x, y, data: carried });
+    const carry = (type: string, at: Spot) =>
+      send("Input.dispatchDragEvent", { type, ...drawnAt(at), data: carried });
     const stop = on("Input.dragIntercepted", ({ data }) => {
       carried = data;
     });

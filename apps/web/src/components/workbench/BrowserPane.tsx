@@ -1,14 +1,15 @@
-import { isLocalUrl, toWebUrl } from "@nok/contracts";
+import { type BrowserLook, DEFAULT_LOOK, isLocalUrl, screenOf, toWebUrl } from "@nok/contracts";
 import { Button } from "@nok/ui/components/button";
 import { EmptyState } from "@nok/ui/components/empty-state";
 import { Input } from "@nok/ui/components/input";
 import { cn } from "cn";
 import { ArrowLeft, ArrowRight, ExternalLink, RotateCw, X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useNativeView } from "@/hooks/useNativeView";
 import { openInBrowser } from "@/lib/open-link";
 import { browserBridge, usePage } from "@/state/browser";
 import { pageKey, type Scope } from "@/state/workbench";
+import { LookMenu } from "./LookMenu";
 
 const isPage = (url: string | undefined) => url !== undefined && /^https?:/.test(url);
 
@@ -38,6 +39,18 @@ function BarButton({
   );
 }
 
+/** As large as the pane allows, in the shape of the screen and no larger than it. */
+function screenStyle(look: BrowserLook): CSSProperties | undefined {
+  const screen = screenOf(look);
+  if (!screen) return undefined;
+  const { width, height } = screen;
+  return {
+    width: `min(${width}px, 100cqw - 2rem, (100cqh - 2rem) * ${width / height})`,
+    height: "auto",
+    aspectRatio: `${width} / ${height}`,
+  };
+}
+
 /** A web page the user and the thread's agent both see and use. Only the desktop app has it. */
 export function BrowserPane({
   scope,
@@ -57,6 +70,7 @@ export function BrowserPane({
   const open = isPage(page?.url);
   const error = page && !page.loading ? page.error : null;
   const still = useNativeView(host, tab, open && !error);
+  const look = page?.look ?? DEFAULT_LOOK;
   const address = open ? (page?.url ?? "") : (url ?? "");
 
   // The app was closed since: bring back the page the tab had.
@@ -129,6 +143,7 @@ export function BrowserPane({
             }}
           />
         </form>
+        <LookMenu look={look} disabled={!open} onChange={(next) => bridge.look(tab, next)} />
         <BarButton
           label="Open in your browser"
           disabled={!open}
@@ -137,7 +152,13 @@ export function BrowserPane({
           <ExternalLink />
         </BarButton>
       </div>
-      <div ref={host} className={cn("relative min-h-0 flex-1", open && !error && "bg-canvas")}>
+      <div
+        className={cn(
+          "@container-size relative min-h-0 flex-1",
+          open && !error && "bg-canvas",
+          screenOf(look) && "flex items-center justify-center",
+        )}
+      >
         {error ? (
           <EmptyState
             title="The page didn’t load"
@@ -151,7 +172,15 @@ export function BrowserPane({
             {error}
           </EmptyState>
         ) : open ? (
-          still && <img src={still} alt="" className="absolute inset-0 size-full" />
+          <div ref={host} className="relative size-full" style={screenStyle(look)}>
+            {still && (
+              <>
+                <img src={still} alt="" className="absolute inset-0 size-full" />
+                {/* Menus are see-through, and only readable over the app's own colour. */}
+                <div className="absolute inset-0 hidden bg-canvas/75 in-[:has(>[data-base-ui-portal]>*)]:block" />
+              </>
+            )}
+          </div>
         ) : (
           !url && (
             <EmptyState title="Nothing open">

@@ -1,5 +1,5 @@
 import type { DesktopBridge } from "@nok/client-runtime";
-import { BrowserCommand } from "@nok/contracts";
+import { BrowserCommand, BrowserLook } from "@nok/contracts";
 import type { Logger } from "@nok/daemon/log";
 import { type BrowserWindow, dialog, ipcMain, Notification, shell } from "electron";
 import type { BrowserHost } from "./browser/host.ts";
@@ -132,6 +132,12 @@ export function registerIpc(ctx: IpcContext): void {
     CHANNELS.browserMove,
     guard("browserMove", (tab: unknown, move: unknown) =>
       browser.move(TabKey.parse(tab), BrowserMove.parse(move)),
+    ),
+  );
+  ipcMain.on(
+    CHANNELS.browserLook,
+    guard("browserLook", (tab: unknown, look: unknown) =>
+      browser.look(TabKey.parse(tab), BrowserLook.parse(look)),
     ),
   );
   ipcMain.on(

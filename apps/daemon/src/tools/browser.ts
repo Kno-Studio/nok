@@ -1,6 +1,7 @@
 import { isAbsolute, relative } from "node:path";
 import {
   type BrowserAction,
+  BrowserLook,
   type BrowserResult,
   type BrowserTab,
   isLocalUrl,
@@ -20,6 +21,11 @@ import {
 } from "./scope.ts";
 
 const ref = z.number().int().positive().describe("The number in [brackets] from the page's text");
+interface LookArgs {
+  screen?: BrowserLook["size"];
+  theme?: BrowserLook["theme"];
+}
+
 const tab = z.string().min(1).max(40);
 const originOf = (url: string) => (URL.canParse(url) ? new URL(url).origin : null);
 
@@ -291,6 +297,24 @@ export function browserTools(relay: BrowserRelay, scope: ToolScope): RegisterToo
         const { url } = await run({ kind: "state" });
         await askUser(scope, "nok_browser_upload", { paths, url });
         return act({ kind: "upload", paths, ref: args.ref });
+      }),
+    );
+
+    server.registerTool(
+      "nok_browser_look",
+      {
+        title: "Change the screen or theme",
+        description:
+          "Try the open page on a phone, tablet or laptop screen, or in light or dark, and read it after. Take a screenshot to see it. Put back `fit` and `system` when you're done.",
+        inputSchema: {
+          screen: BrowserLook.shape.size.optional(),
+          theme: BrowserLook.shape.theme.optional(),
+        },
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      answer(async ({ screen: size, theme }: LookArgs) => {
+        await onPage({ kind: "look", look: { ...(size && { size }), ...(theme && { theme }) } });
+        return readPage();
       }),
     );
 

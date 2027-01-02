@@ -31,6 +31,8 @@ export function createDevtools(page: WebContents) {
   const cdp = page.debugger;
   const sessions = new Map<string, { frameId: string; outer?: string }>();
   const listeners = new Map<string, Set<Listener>>();
+  /** What embedded sites need to be told too, as each connects. */
+  const everywhere = new Map<string, Params>();
   let ready: Promise<void> | undefined;
 
   const send = <T = Params>(method: string, params: Params = {}, session?: string): Promise<T> =>
@@ -53,6 +55,7 @@ export function createDevtools(page: WebContents) {
       { autoAttach: true, waitForDebuggerOnStart: false, flatten: true },
       session,
     );
+    for (const [method, params] of everywhere) await send(method, params, session);
     if (!session) await send("Emulation.setFocusEmulationEnabled", { enabled: true });
   }
 
@@ -81,6 +84,14 @@ export function createDevtools(page: WebContents) {
     }
     ready ??= prepare();
     return ready;
+  }
+
+  /** Tells the page and all that's embedded in it, now and later. */
+  async function tellAll(method: string, params: Params) {
+    everywhere.set(method, params);
+    await connect();
+    const told = [undefined, ...sessions.keys()].map((session) => send(method, params, session));
+    await Promise.allSettled(told);
   }
 
   /** The page first, then what's embedded, each after the frame around it. */
@@ -173,7 +184,7 @@ export function createDevtools(page: WebContents) {
     return result.value as T;
   }
 
-  return { send, on, connect, frames, evaluate, holder, callOn };
+  return { send, on, connect, tellAll, frames, evaluate, holder, callOn };
 }
 
 export type Devtools = ReturnType<typeof createDevtools>;

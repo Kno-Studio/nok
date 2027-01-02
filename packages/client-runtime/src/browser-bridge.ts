@@ -1,4 +1,4 @@
-import type { BrowserCommand, BrowserResult } from "@nok/contracts";
+import type { BrowserCommand, BrowserLook, BrowserResult } from "@nok/contracts";
 
 /** What the desktop app shows in one Browser tab. */
 export interface BrowserPage {
@@ -8,6 +8,7 @@ export interface BrowserPage {
   loading: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
+  look: BrowserLook;
   /** Why the page didn't load. */
   error: string | null;
 }
@@ -42,6 +43,8 @@ export interface BrowserBridge {
   place(tab: string, area: Area | null): void;
   open(tab: string, url: string): Promise<void>;
   move(tab: string, move: BrowserMove): void;
+  /** Tries the page on another screen, or in another theme. */
+  look(tab: string, look: BrowserLook): void;
   close(tab: string): void;
   /** A picture of the page as it is now, as a data URL. */
   still(tab: string): Promise<string | null>;

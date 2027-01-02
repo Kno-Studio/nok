@@ -140,6 +140,14 @@ describe("browser tools", () => {
     expect(done.some((c) => c.action.kind === "switch_tab")).toBe(true);
   });
 
+  it("changes only the part of the look it's asked to", async () => {
+    const { call, done } = setup();
+    await call("nok_browser_open", { url: "localhost:3000" });
+    await call("nok_browser_look", { theme: "dark" });
+    const looks = done.flatMap((c) => (c.action.kind === "look" ? c.action.look : []));
+    expect(looks).toEqual([{ theme: "dark" }]);
+  });
+
   describe("files", () => {
     const root = realpathSync(mkdtempSync(join(tmpdir(), "nok-upload-")));
     writeFileSync(join(root, "photo.png"), "x");

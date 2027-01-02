@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { BrowserTabNews } from "@nok/client-runtime";
 import type { BrowserAction, BrowserResult } from "@nok/contracts";
-import { app, BrowserWindow, dialog, webContents } from "electron";
+import { app, BrowserWindow, dialog, nativeImage, webContents } from "electron";
 import { createBrowserHost } from "../../src/browser/host.ts";
 import { serveSite } from "./site.ts";
 
@@ -157,6 +157,25 @@ async function main() {
     "scrolling to the end": async () => {
       await run({ kind: "scroll", to: "bottom" });
       assert.equal((await run({ kind: "state" })).title, "Scrolled");
+    },
+    "a phone in the dark, drawn smaller in the pane": async () => {
+      host.place(tab, { x: 500, y: 50, width: 195, height: 422 });
+      await run({ kind: "look", look: { size: "phone", theme: "dark" } });
+      await sees("390 wide, dark");
+      await click('"Buy"', { double: true });
+      const { text = "" } = await run({ kind: "read" });
+      assert.equal(text.split("bought twice").length, 3, "the click missed");
+      const still = nativeImage.createFromDataURL((await host.still(tab)) ?? "");
+      assert.equal((still.getSize().width / still.getSize().height).toFixed(2), "0.46");
+      assert(still.getSize().width % 195 === 0, `drawn ${still.getSize().width} wide`);
+      const { image } = await run({ kind: "screenshot" });
+      const { width } = nativeImage
+        .createFromBuffer(Buffer.from(image?.data ?? "", "base64"))
+        .getSize();
+      assert(width >= 390, `a picture only ${width} wide`);
+      host.place(tab, null);
+      await run({ kind: "look", look: { size: "fit", theme: "light" } });
+      await sees("wide, light");
     },
     "a picture": async () => {
       const { image } = await run({ kind: "screenshot" });
