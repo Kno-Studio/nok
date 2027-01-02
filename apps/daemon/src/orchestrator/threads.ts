@@ -112,6 +112,10 @@ interface Thread extends Rewindable, ThreadAccess {
   allows: SessionAllows;
   model: string;
   effort?: Effort;
+  /** Chosen while `agent` was working: it takes over once that turn ends. */
+  nextAgent?: AgentId;
+  /** What the running turn was sent with; `model` may already be the next agent's. */
+  turnModel?: string;
   title: string;
   repos: ThreadRepo[];
   edited: Set<string>;
@@ -148,6 +152,8 @@ export interface ThreadManagerOptions {
   newId?: () => string;
   now?: () => number;
 }
+
+const isWorking = (status: ThreadStatus) => status === "running" || status === "waiting";
 
 const firstLine = (text: string) => text.split("\n")[0]?.trim().slice(0, 80) ?? "";
 
@@ -413,6 +419,7 @@ export function createThreadManager({
     const workedMs = Math.max(0, now() - (thread.turnStartedAt ?? now()));
     thread.workedMs = workedMs;
     thread.controller = undefined;
+    handOver(thread);
     thread.commandEdits = undefined;
     denyAll(thread, "ended");
     thread.turnStartedAt = null;
@@ -450,7 +457,7 @@ export function createThreadManager({
   function startSubthread(starter: Thread, subagent: Subagent): SubagentHandle {
     const parent = threads.get(rootId(starter)) ?? starter;
     const { spaceId, agent, mode, permission, planning, allows, repos } = parent;
-    const model = subagent.model ?? parent.model;
+    const model = subagent.model ?? parent.turnModel ?? parent.model;
     const thread: Thread = {
       id: `th_${newId()}`,
       parentId: parent.id,
@@ -513,12 +520,14 @@ export function createThreadManager({
       thread.permission = "supervised";
       publishAccess(thread);
     }
+    const { agent, model, effort } = thread;
+    thread.turnModel = model;
     beginTurn(thread, prompt, images);
 
     await takeTurn(thread, async () => {
       const space = thread.spaceId ? reposFor(thread.spaceId) : [];
       const repos = sessionRepoFirst(await prepareRepos(thread, space), thread.resumeCwd);
-      const run = runnerFor(thread.agent);
+      const run = runnerFor(agent);
       await watchCommands(thread);
       return run({
         prompt: handoffPrompt(thread, prompt),
@@ -526,8 +535,8 @@ export function createThreadManager({
         repos: repos.map((r) => ({ name: r.name, path: r.path })),
         resumeSessionId: thread.sessionId,
         branchAt: thread.branching ? thread.checkpoint : undefined,
-        model: thread.model,
-        effort: thread.effort,
+        model,
+        effort,
         systemPrompt: [
           briefFor({
             repos,
@@ -549,7 +558,7 @@ export function createThreadManager({
           ((job) =>
             startJob({
               ...job,
-              agent: thread.agent,
+              agent,
               threadId: thread.id,
               spaceId: thread.spaceId ?? "",
             })),
@@ -599,7 +608,7 @@ export function createThreadManager({
         if (event.type === "done") reason = event.reason;
         if (event.type === "rate_limit") limited = event.status === "limited";
         // The limit notice already says why the turn stopped.
-        if (limited && event.type === "error") continue;
+        if (limited && !thread.nextAgent && event.type === "error") continue;
         await applyEvent(thread, event);
       }
     } catch (err) {
@@ -610,10 +619,9 @@ export function createThreadManager({
       turnDone(thread);
       publishEvent(thread, { type: "done", reason: "failed" });
     } finally {
-      await endTurn(
-        thread,
-        limited && reason !== "interrupted" ? "paused" : reason === "failed" ? "failed" : "idle",
-      );
+      // The limit isn't the next agent's, so there's nothing for it to wait for.
+      const paused = limited && reason !== "interrupted" && !thread.nextAgent;
+      await endTurn(thread, paused ? "paused" : reason === "failed" ? "failed" : "idle");
       // Stopped means stopped: what is left waits for the next turn.
       if (reason !== "interrupted") deliver(thread);
     }
@@ -641,9 +649,7 @@ export function createThreadManager({
    * The old session is parked, and a new one starts on the next turn. Switching back before
    * that turn picks the parked session up again, with no handoff.
    */
-  function switchAgent(thread: Thread, agent: AgentId, from: AgentId | null) {
-    thread.agent = agent;
-    if (from === null) return;
+  function switchAgent(thread: Thread, agent: AgentId, from: AgentId) {
     if (thread.parked?.agent === agent) {
       moveTo(thread, { ...thread.parked, messages: thread.messages, plan: thread.plan });
       return;
@@ -660,6 +666,21 @@ export function createThreadManager({
     const seeded = messages.length > 0 ? (parked.handoffFrom ?? parked.agent) : undefined;
     moveTo(thread, { agent, messages, plan, handoffFrom: seeded });
     thread.parked = parked;
+  }
+
+  /** Call once a turn is over: an agent chosen while it ran takes over from here. */
+  function handOver(thread: Thread) {
+    const next = thread.nextAgent;
+    thread.nextAgent = undefined;
+    if (next) switchAgent(thread, next, thread.agent);
+  }
+
+  const chosenAgent = (thread: Thread) => thread.nextAgent ?? thread.agent;
+
+  /** The running turn, if any, keeps its agent and session to the end. */
+  function chooseAgent(thread: Thread, agent: AgentId, working: boolean) {
+    if (working) thread.nextAgent = agent === thread.agent ? undefined : agent;
+    else if (agent !== thread.agent) switchAgent(thread, agent, thread.agent);
   }
 
   function sessionStarted(thread: Thread, sessionId: string) {
@@ -723,7 +744,7 @@ export function createThreadManager({
   function copyThread(from: Thread, id: string, messageId: string, title: string): Thread {
     const point = findPoint(from, messageId);
     return {
-      ...resumeFrom(point, from.agent),
+      ...resumeFrom(point, chosenAgent(from)),
       id,
       spaceId: from.spaceId,
       status: "idle",
@@ -793,6 +814,7 @@ export function createThreadManager({
       } else if (push.kind === "thread_status") {
         thread.status = push.status;
         thread.turnStartedAt = push.turnStartedAt;
+        if (!isWorking(push.status)) handOver(thread);
       } else if (push.kind === "thread_resumed") {
         thread.sessionId ??= push.sessionId;
         thread.resumeCwd = push.cwd;
@@ -814,7 +836,8 @@ export function createThreadManager({
       } else if (push.kind === "thread_permission") {
         Object.assign(thread, accessOf(push));
       } else if (push.kind === "thread_agent") {
-        switchAgent(thread, push.agent, push.from);
+        if (push.from === null) thread.agent = push.agent;
+        else chooseAgent(thread, push.agent, isWorking(thread.status));
       } else if (push.kind === "thread_workspace") {
         thread.mode = push.mode;
         thread.repos = push.repos;
@@ -829,7 +852,11 @@ export function createThreadManager({
         if (thread.parentId) threads.get(thread.parentId)?.edited.add(push.event.path);
       } else if (push.kind === "event" && push.event.type === "message") {
         const { role, text, messageId } = push.event;
-        if (role === "user") markPoint(thread, messageId);
+        if (role === "user") {
+          // A turn can begin before the last one's status was saved.
+          handOver(thread);
+          markPoint(thread, messageId);
+        }
         if (!thread.title) thread.title = firstLine(text);
         thread.messages = remember(thread.messages, { role, agent: thread.agent, text });
       } else if (push.kind === "approval_requested") {
@@ -861,7 +888,7 @@ export function createThreadManager({
       }
       for (const [threadId, approvalIds] of open) {
         const thread = get(threadId);
-        if (thread.status !== "running" && thread.status !== "waiting") continue;
+        if (!isWorking(thread.status)) continue;
         for (const approvalId of approvalIds) {
           publish({
             kind: "approval_resolved",
@@ -872,6 +899,7 @@ export function createThreadManager({
           });
         }
         turnDone(thread);
+        handOver(thread);
         publishEvent(thread, { type: "error", message: RESTARTED_MESSAGE });
         publishEvent(thread, { type: "done", reason: "failed" });
         thread.turnStartedAt = null;
@@ -959,10 +987,10 @@ export function createThreadManager({
     /** A new agent takes over on the next turn; the running turn, if any, finishes first. */
     setModel(threadId: string, model: string, agent?: AgentId): void {
       const thread = get(threadId);
-      if (agent && agent !== thread.agent) {
+      const from = chosenAgent(thread);
+      if (agent && agent !== from) {
         runnerFor(agent);
-        const from = thread.agent;
-        switchAgent(thread, agent, from);
+        chooseAgent(thread, agent, thread.controller !== undefined);
         publish({ kind: "thread_agent", threadId, agent, from });
       }
       if (thread.model === model) return;
