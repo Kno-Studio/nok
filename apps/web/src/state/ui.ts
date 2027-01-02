@@ -45,6 +45,8 @@ export interface UiState {
   /** Asks the terminal on screen to take focus; it answers by clearing this. */
   focusTerminal: boolean;
   editor: EditorId | null;
+  /** Someone said "nok nok": the start screen answers with the logo. */
+  knocked: boolean;
 }
 
 const THEME_KEY = "nok.theme";
@@ -71,6 +73,7 @@ export const ui = createStore<UiState>({
   collapsed: readJson(COLLAPSED_KEY, {}),
   findFile: 0,
   focusTerminal: false,
+  knocked: false,
   editor: (localStorage.getItem(EDITOR_KEY) as EditorId | null) ?? null,
 });
 

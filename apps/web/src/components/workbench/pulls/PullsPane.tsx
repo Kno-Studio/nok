@@ -82,7 +82,11 @@ export function PullsPane({ space, thread }: { space?: Space; thread?: ThreadSta
         ) : shown.length > 0 ? (
           <PullList pulls={shown} ages />
         ) : (
-          problems.size === 0 && <EmptyState title={nothing.title}>{nothing.text}</EmptyState>
+          problems.size === 0 && (
+            <EmptyState doodle="coffee" title={nothing.title}>
+              {nothing.text}
+            </EmptyState>
+          )
         )}
       </div>
     </>

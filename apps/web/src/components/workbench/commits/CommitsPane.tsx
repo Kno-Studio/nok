@@ -104,7 +104,7 @@ export function CommitsPane({ space, thread }: { space: Space; thread?: ThreadSt
             <SkeletonRows rows={12} icon meta />
           </Loading>
         ) : rows.length === 0 ? (
-          <EmptyState title="No commits yet" />
+          <EmptyState doodle="sprout" title="No commits yet" />
         ) : (
           rows.map((row) => (
             <Fragment key={row.commit.sha}>

@@ -1,13 +1,28 @@
+import { Segmented } from "@nok/ui/components/segmented";
 import { SettingGroup, SettingRow } from "@nok/ui/components/setting-group";
 import { Switch } from "@nok/ui/components/switch";
-import { setAppearance, useAppearance } from "@/state/appearance";
+import { START_SCENES, setAppearance, useAppearance } from "@/state/appearance";
 import { ThemeSettings } from "./ThemeSettings";
 
 export function AppearanceSettings() {
-  const { treeLines, swipeProfiles } = useAppearance((a) => a);
+  const { treeLines, swipeProfiles, scene } = useAppearance((a) => a);
   return (
     <>
       <ThemeSettings title="Theme" />
+      <SettingGroup title="New thread">
+        <SettingRow
+          label="Scene"
+          hint="Moves quietly behind an empty thread. Click the logo there for the next one."
+          control={
+            <Segmented
+              label="Scene"
+              options={START_SCENES}
+              value={scene}
+              onChange={(next) => setAppearance({ scene: next })}
+            />
+          }
+        />
+      </SettingGroup>
       <SettingGroup title="Sidebar">
         <SettingRow
           label="Tree lines"

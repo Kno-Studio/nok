@@ -42,7 +42,7 @@ export function Changes({ thread }: { thread?: ThreadState }) {
         ) : thread?.changes && count > 0 ? (
           <ChangeList key={thread.id} repos={thread.changes} mode={thread.mode} />
         ) : (
-          <EmptyState title="No changes">
+          <EmptyState doodle="cat" title="No changes">
             {thread
               ? "Edits this thread makes show up here."
               : "Changes show up here once a thread edits files."}

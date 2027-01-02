@@ -4,6 +4,7 @@ import { Button } from "@nok/ui/components/button";
 import { FolderOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useProfileSpaces } from "@/hooks/useProfileSpaces";
+import { greeting } from "@/lib/greeting";
 import { repoHolding } from "@/lib/paths";
 import { openFolder, pickUp } from "@/state/projects";
 import { getSession, useNok } from "@/state/session";
@@ -13,6 +14,7 @@ import { Composer } from "./Composer";
 import { ComposerOptions } from "./ComposerOptions";
 import { PickUp, ResumeChip } from "./PickUp";
 import { StartLayout } from "./StartLayout";
+import { changeScene, StartScene } from "./StartScene";
 
 interface NewThreadProps {
   space: Space | null;
@@ -33,6 +35,7 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
   const worktree = useNok((s) => (space ? s.newThreadModes[space.id] === "worktree" : false));
   const resume = useUi((s) => s.resume);
   const [sessions, setSessions] = useState<AgentSession[] | null>(null);
+  const [asks] = useState(() => greeting(new Date()));
   const needsSpace = spaces !== null && spaces.length === 0;
 
   const spaceId = space?.id;
@@ -69,15 +72,17 @@ export function NewThread({ space, notice, canSend }: NewThreadProps) {
         : undefined,
       images,
     );
-    ui.set({ resume: null });
+    ui.set({ resume: null, knocked: false });
   };
 
   return (
     <StartLayout
+      backdrop={<StartScene crowded={(sessions?.length ?? 0) > 0} />}
+      onMark={changeScene}
       heading={
         <>
           <h1 className="text-xl font-semibold text-fg">
-            {needsSpace ? "Open a folder to start" : "What should we work on?"}
+            {needsSpace ? "Open a folder to start" : asks}
           </h1>
           {notice && <BlockedNotice {...notice} />}
         </>
