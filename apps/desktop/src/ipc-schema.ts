@@ -25,7 +25,7 @@ export const TabKey = z.string().min(1).max(200);
 const Pixels = z.number().min(-100_000).max(100_000);
 export const Area = z.object({ x: Pixels, y: Pixels, width: Pixels, height: Pixels });
 
-export const BrowserMove = z.enum(["back", "forward", "reload", "stop"]);
+export const BrowserMove = z.enum(["back", "forward", "reload", "stop", "inspect"]);
 
 export const PointAt = z.enum(["element", "area"]);
 

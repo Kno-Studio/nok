@@ -11,6 +11,9 @@ import {
 type Sites = Pick<BrowserCommand, "origin" | "frames">;
 
 const MAX_TEXT = 20_000;
+const DRAWN_MS = 500;
+
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 /** Which frame each number of the last reading is in. */
 export interface Numbers {
@@ -119,6 +122,18 @@ export function createReader(tools: Devtools) {
     return onPage(frame.parent, { x: corner.x + spot.x, y: corner.y + spot.y });
   }
 
+  /**
+   * Waits until the page is on the screen as it is now. Before that, a click goes to an embedded
+   * frame that was in that place. A hidden page draws nothing, hence the limit.
+   */
+  async function drawn(frame: Frame) {
+    const frames = tools.evaluate(
+      frame,
+      "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(1))))",
+    );
+    await Promise.race([frames.catch(() => {}), wait(DRAWN_MS)]);
+  }
+
   async function spotOf(
     wanted: number,
     command: Sites,
@@ -126,6 +141,10 @@ export function createReader(tools: Devtools) {
   ): Promise<Spot | null> {
     const { frame, ref } = await locate(wanted, command);
     const spot = await inFrame(frame, { kind: "spot", ref, scroll, orClick });
+    if (spot?.moved) {
+      await drawn(frame);
+      return spotOf(wanted, command, { scroll: false, orClick });
+    }
     return spot && onPage(frame, spot);
   }
 

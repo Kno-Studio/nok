@@ -24,6 +24,7 @@ import {
 import { runCommand } from "./commands.ts";
 import { createDevtools, type Devtools } from "./devtools.ts";
 import { createInput } from "./input.ts";
+import { createJournal, type Journal } from "./journal.ts";
 import { createReader, type Reader } from "./page.ts";
 import type { Spot } from "./page-script.ts";
 import { createPointer } from "./point.ts";
@@ -58,8 +59,9 @@ export interface Open {
   /** When its own page opened windows lately. */
   popups: number[];
   error: string | null;
-  /** The page's own errors, for the agent. */
-  problems: string[];
+  journal: Journal;
+  /** Set once the journal is being written. */
+  recording: Promise<void> | null;
   shown: boolean;
   devtools: Devtools;
   reader: Reader;
@@ -164,7 +166,7 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
     page.on("did-start-navigation", (e) => {
       if (!e.isMainFrame || e.isSameDocument) return;
       open.error = null;
-      open.problems = [];
+      open.journal.newPage();
       open.pointer.stop();
     });
     page.on("did-fail-load", (_e, code, description, _url, isMainFrame) => {
@@ -176,9 +178,9 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
       open.error = "The page crashed.";
       changed();
     });
-    page.on("console-message", ({ level, message }) => {
-      if (level === "error") open.problems = [...open.problems, message.slice(0, 500)].slice(-20);
-    });
+    page.on("console-message", ({ level, message, sourceId, lineNumber }) =>
+      open.journal.log(level, message, sourceId, lineNumber),
+    );
     // A real click takes the keyboard too, and the user may be typing to the agent.
     page.on("focus", () => {
       if (open.typing) window()?.webContents.focus();
@@ -186,7 +188,11 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
     watchQuestions(open);
     page.on("did-start-loading", changed);
     page.on("did-stop-loading", changed);
-    page.on("did-navigate", changed);
+    page.on("did-navigate", () => {
+      changed();
+      // A window that a page opened has a page from the start.
+      void record(open);
+    });
     page.on("did-navigate-in-page", changed);
     page.on("page-title-updated", changed);
   }
@@ -310,7 +316,8 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
       look: DEFAULT_LOOK,
       popups: [],
       error: null,
-      problems: [],
+      journal: createJournal(devtools),
+      recording: null,
       shown: false,
       devtools,
       reader,
@@ -354,6 +361,22 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
     }
   }
 
+  /** Keeps what the page asks for, from now on. */
+  function record(open: Open): Promise<void> {
+    const start = async () => {
+      await open.devtools.connect();
+      await open.journal.start();
+      await open.devtools.tellAll("Network.enable", {
+        maxTotalBufferSize: 20_000_000,
+        maxResourceBufferSize: 2_000_000,
+      });
+    };
+    open.recording ??= start().catch(() => {
+      open.recording = null;
+    });
+    return open.recording;
+  }
+
   /** Carries out one command, with the page drawn and its questions answered. */
   async function carryOut(tab: string, command: BrowserCommand): Promise<BrowserResult> {
     const open = ensure(tab);
@@ -373,9 +396,7 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
     try {
       // A tab that never had a page has nothing to connect to.
       if (kind === "open" && !open.view.webContents.getURL()) {
-        const result = await drawn(open, go);
-        await open.devtools.connect();
-        return result;
+        return await drawn(open, go);
       }
       await open.devtools.connect();
       const choosing = (enabled: boolean) =>
@@ -395,10 +416,16 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
 
   async function load(tab: string, url: string) {
     if (!mayOpen(url, appOrigins)) throw new Error("Nok's browser can't open that address.");
+    const open = ensure(tab);
+    const page = open.view.webContents;
+    if (!page.getURL()) {
+      // There has to be a page before its requests can be followed.
+      await page.loadURL("about:blank").catch(() => {});
+      await record(open);
+      page.once("did-navigate", () => page.navigationHistory.removeEntryAtIndex(0));
+    }
     // A failed load is told through the page's error.
-    await ensure(tab)
-      .view.webContents.loadURL(url)
-      .catch(() => {});
+    await page.loadURL(url).catch(() => {});
   }
 
   return {
@@ -431,6 +458,7 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
       if (move === "back") page?.navigationHistory.goBack();
       else if (move === "forward") page?.navigationHistory.goForward();
       else if (move === "reload") page?.reload();
+      else if (move === "inspect") page?.openDevTools({ mode: "detach" });
       else page?.stop();
     },
     close,

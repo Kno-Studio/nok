@@ -21,6 +21,12 @@ import {
 } from "./scope.ts";
 
 const ref = z.number().int().positive().describe("The number in [brackets] from the page's text");
+interface RequestArgs {
+  search?: string;
+  failed: boolean;
+  request?: number;
+}
+
 interface LookArgs {
   screen?: BrowserLook["size"];
   theme?: BrowserLook["theme"];
@@ -298,6 +304,42 @@ export function browserTools(relay: BrowserRelay, scope: ToolScope): RegisterToo
         await askUser(scope, "nok_browser_upload", { paths, url });
         return act({ kind: "upload", paths, ref: args.ref });
       }),
+    );
+
+    server.registerTool(
+      "nok_browser_console",
+      {
+        title: "Read the console",
+        description:
+          "Read what the open page logged since it loaded, with the file and line of each. Gives errors and warnings unless `all` is true.",
+        inputSchema: { all: z.boolean().default(false) },
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      answer(async ({ all }: { all: boolean }) =>
+        text(pageText(await onPage({ kind: "console", onlyErrors: !all }))),
+      ),
+    );
+
+    server.registerTool(
+      "nok_browser_requests",
+      {
+        title: "Look at network requests",
+        description:
+          "List the requests the open page made since it loaded, with the status and time of each. `search` keeps addresses that hold it, `failed` only what went wrong. Give a `request` number to read its answer. Headers, cookies and what the page sent are never shown.",
+        inputSchema: {
+          search: z.string().max(500).optional(),
+          failed: z.boolean().default(false),
+          request: z.number().int().positive().optional(),
+        },
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      answer(async ({ request, ...which }: RequestArgs) =>
+        text(
+          pageText(
+            await onPage(request ? { kind: "request", request } : { kind: "requests", ...which }),
+          ),
+        ),
+      ),
     );
 
     server.registerTool(

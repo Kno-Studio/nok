@@ -15,6 +15,13 @@ export const BrowserAction = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("switch_tab"), tab: TabId }),
   z.object({ kind: z.literal("close_tab"), tab: TabId }),
   z.object({ kind: z.literal("read") }),
+  z.object({ kind: z.literal("console"), onlyErrors: z.boolean() }),
+  z.object({
+    kind: z.literal("requests"),
+    search: z.string().max(500).optional(),
+    failed: z.boolean().optional(),
+  }),
+  z.object({ kind: z.literal("request"), request: z.number().int().positive() }),
   z.object({ kind: z.literal("look"), look: BrowserLook.partial() }),
   z.object({
     kind: z.literal("click"),

@@ -18,6 +18,7 @@ const SHOP = (frame: string) => `<!doctype html><title>Shop</title>
 <div style="position:relative"><button>Under</button><div style="position:absolute;inset:0;background:#fff">Cookie notice</div></div>
 <iframe src="${frame}/pay" width="300" height="80" style="border:3px solid;padding:5px"></iframe>
 <iframe srcdoc="<button>Inline</button>" width="200" height="60"></iframe>
+<button id="ping">Ping</button>
 <button id="signin">Sign in</button> <a href="/help" target="_blank">Help</a>
 <ul id="log"></ul><div style="height:2000px"></div><p>The end</p>
 <script>
@@ -38,6 +39,7 @@ on("find", "submit", (e) => { e.preventDefault(); log("searched for " + e.target
 on("card", "dragstart", (e) => e.dataTransfer.setData("text/plain", "card"));
 on("done", "dragover", (e) => e.preventDefault());
 on("done", "drop", (e) => { e.preventDefault(); log("dropped " + e.dataTransfer.getData("text/plain")); });
+on("ping", "click", () => { console.warn("careful"); fetch("/api/cart?token=abc&page=2").then((r) => r.json()).then((c) => log("cart of " + c.items)); fetch("/api/missing"); fetch("http://127.0.0.1:1/").catch(() => {}); });
 addEventListener("keydown", (e) => { if (e.key === "k" && (e.metaKey || e.ctrlKey)) log("shortcut"); });
 const dark = matchMedia("(prefers-color-scheme: dark)");
 const tell = () => { document.getElementById("screen").textContent = innerWidth + " wide, " + (dark.matches ? "dark" : "light"); };
@@ -56,6 +58,11 @@ export async function serveSite(at = 0) {
     const port = (server.address() as AddressInfo).port;
     res.setHeader("content-type", "text/html");
     // Another host is another site, so Chromium gives its frame a process of its own.
+    if (req.url?.startsWith("/api/")) {
+      res.statusCode = req.url.startsWith("/api/cart") ? 200 : 404;
+      res.setHeader("content-type", "application/json");
+      return res.end('{"items":3}');
+    }
     const others: Record<string, string> = {
       "/pay": PAY,
       "/signin": SIGN_IN,
