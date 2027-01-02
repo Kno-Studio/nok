@@ -113,6 +113,9 @@ describe("space store", () => {
     expect(
       (await store.update(id, { name: "Storefront", repoPaths: [web, api] })).repos,
     ).toMatchObject([{ name: "web" }, { name: "api" }]);
+    expect(store.checksChanges(id)).toBe(false);
+    expect((await store.update(id, { checkChanges: true })).checkChanges).toBe(true);
+    expect((await store.update(id, { name: "Shop" })).checkChanges).toBe(true);
     store.remove(id);
     expect(await store.list()).toEqual([]);
     expect(() => store.repoPaths(id)).toThrow(/removed/);

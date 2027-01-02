@@ -143,7 +143,7 @@ describe("browser tools", () => {
   it("changes only the part of the look it's asked to", async () => {
     const { call, done } = setup();
     await call("nok_browser_open", { url: "localhost:3000" });
-    await call("nok_browser_look", { theme: "dark" });
+    await call("nok_browser_screen_size", { theme: "dark" });
     const looks = done.flatMap((c) => (c.action.kind === "look" ? c.action.look : []));
     expect(looks).toEqual([{ theme: "dark" }]);
   });

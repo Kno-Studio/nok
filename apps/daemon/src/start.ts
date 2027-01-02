@@ -118,6 +118,7 @@ async function start(options: DaemonOptions, dbPath: string): Promise<RunningDae
     },
     reposFor: (spaceId) => labelRepos(spaces.repoPaths(spaceId)),
     readMemory: (spaceId) => readLayeredMemory({ profileId: profileOf(spaceId)?.id }),
+    checksChanges: (spaceId) => spaces.checksChanges(spaceId),
     gitIdentity: (spaceId) => profileOf(spaceId)?.git ?? null,
     canFullAccess: (spaceId) => spaces.isTrusted(spaceId),
     rules: createRuleStore({ isTrusted: (path) => spaces.isRepoTrusted(path) }),

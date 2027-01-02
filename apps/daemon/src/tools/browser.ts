@@ -343,7 +343,7 @@ export function browserTools(relay: BrowserRelay, scope: ToolScope): RegisterToo
     );
 
     server.registerTool(
-      "nok_browser_look",
+      "nok_browser_screen_size",
       {
         title: "Change the screen or theme",
         description:

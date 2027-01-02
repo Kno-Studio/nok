@@ -24,6 +24,7 @@ export const spaceMethods = {
       name: SpaceName.optional(),
       repoPaths: RepoPaths.optional(),
       profileId: ProfileId.optional(),
+      checkChanges: z.boolean().optional(),
     }),
     result: Space,
   },

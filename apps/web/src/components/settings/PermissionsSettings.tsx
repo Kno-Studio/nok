@@ -41,6 +41,19 @@ function SpaceRules({ space }: { space: Space }) {
   return (
     <SettingGroup title={space.name}>
       <SpaceDefaultMode space={space} />
+      <SettingRow
+        label="Check changes in the browser"
+        hint="The agent tries what it changed before it finishes. This takes longer and uses more of your plan."
+        control={
+          <Switch
+            aria-label={`Check changes to ${space.name} in the browser`}
+            checked={space.checkChanges}
+            onCheckedChange={(checkChanges) =>
+              session.run(session.updateSpace({ spaceId: space.id, checkChanges }))
+            }
+          />
+        }
+      />
       {error && (
         <div className="px-4 py-3">
           <NoticeRow tone="danger">{error}</NoticeRow>

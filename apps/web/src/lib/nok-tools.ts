@@ -73,7 +73,7 @@ const TOOLS: Record<string, Wording> = {
     verbs: ["Look at", "Looked at"],
     target: (i) => (i.request ? "a network request" : "the network requests"),
   },
-  nok_browser_look: {
+  nok_browser_screen_size: {
     kind: "web",
     verbs: ["Try", "Tried"],
     target: (i) => [str(i.screen), str(i.theme)].filter(Boolean).join(", ") || "another screen",

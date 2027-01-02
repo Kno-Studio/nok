@@ -67,7 +67,7 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 - [x] Point at something on a page and tell the agent
 - [x] See which dev servers are running
 - [x] Agents see network requests and the console
-- [ ] Agents can check their changes in the browser
+- [x] Agents can check their changes in the browser
 
 ### After the beta
 

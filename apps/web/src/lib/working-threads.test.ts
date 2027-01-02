@@ -8,6 +8,7 @@ const space = (id: string, profileId = "pr_personal"): Space => ({
   name: id,
   profileId,
   repos: [],
+  checkChanges: false,
 });
 
 const state = (threads: Partial<ThreadState>[]): ThreadsState => ({
