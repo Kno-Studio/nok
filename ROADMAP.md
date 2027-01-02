@@ -61,8 +61,8 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 
 ### A better browser
 
-- [ ] Agents use pages with a real mouse and keyboard
-- [ ] Tabs, and windows that pages open
+- [x] Agents use pages with a real mouse and keyboard
+- [x] Tabs, and windows that pages open
 - [ ] Phone sizes and dark mode
 - [ ] Point at something on a page and tell the agent
 - [ ] See which dev servers are running

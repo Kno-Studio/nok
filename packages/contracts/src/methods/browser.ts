@@ -3,11 +3,16 @@ import { Ok, SpaceId, ThreadId } from "../common.ts";
 
 const Ref = z.number().int().positive();
 
-/** What an agent asks of its thread's browser tab. The desktop app carries it out. */
+const TabId = z.string().min(1).max(40);
+
+/** What an agent asks of its thread's browser. The desktop app carries it out. */
 export const BrowserAction = z.discriminatedUnion("kind", [
   /** Where the tab is now, and nothing from the page. */
   z.object({ kind: z.literal("state") }),
-  z.object({ kind: z.literal("open"), url: z.url() }),
+  z.object({ kind: z.literal("open"), url: z.url(), newTab: z.boolean().optional() }),
+  z.object({ kind: z.literal("tabs") }),
+  z.object({ kind: z.literal("switch_tab"), tab: TabId }),
+  z.object({ kind: z.literal("close_tab"), tab: TabId }),
   z.object({ kind: z.literal("read") }),
   z.object({
     kind: z.literal("click"),
@@ -56,10 +61,21 @@ export const BrowserCommand = z.object({
 });
 export type BrowserCommand = z.infer<typeof BrowserCommand>;
 
+/** A tab of the thread's, as its agent knows it. */
+export const BrowserTab = z.object({
+  id: TabId,
+  url: z.string().nullable(),
+  title: z.string(),
+  /** The one the agent is using. */
+  current: z.boolean(),
+});
+export type BrowserTab = z.infer<typeof BrowserTab>;
+
 export const BrowserResult = z.object({
   url: z.string(),
   title: z.string(),
   text: z.string().optional(),
+  tabs: z.array(BrowserTab).optional(),
   /** What happened on the way, such as a question the page asked. */
   notes: z.array(z.string()).optional(),
   image: z.object({ mime: z.string(), data: z.string() }).optional(),

@@ -1,7 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { BrowserPush, BrowserResult, PermissionMode } from "@nok/contracts";
+import type { BrowserPush, BrowserResult, BrowserTab, PermissionMode } from "@nok/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 import { createBrowserRelay, NO_BROWSER } from "../../src/browser/relay.ts";
 import { browserTools } from "../../src/tools/browser.ts";
@@ -15,6 +15,7 @@ function setup(
     redirects?: Record<string, string>;
     roots?: string[];
     notes?: string[];
+    tabs?: BrowserTab[];
   } = {},
 ) {
   const done: BrowserPush["command"][] = [];
@@ -25,6 +26,7 @@ function setup(
       const { action } = command;
       if (action.kind === "open") url = options.redirects?.[action.url] ?? action.url;
       const result: BrowserResult = { url, title: "Shop", text: `page at ${url}` };
+      if (action.kind === "tabs") result.tabs = options.tabs;
       if (action.kind === "click") result.notes = options.notes;
       if (action.kind === "screenshot") result.image = { mime: "image/jpeg", data: "aaaa" };
       queueMicrotask(() => {
@@ -109,6 +111,33 @@ describe("browser tools", () => {
     await call("nok_browser_read", { site: "https://pay.example" });
     expect(asked.map((r) => r.input)).toEqual([{ url: "https://pay.example/" }]);
     expect(done.at(-1)?.frames).toEqual(["https://pay.example"]);
+  });
+
+  it("lists tabs without saying where the user is on other sites", async () => {
+    const tab = (id: string, url: string | null, title: string, current = false) => {
+      return { id, url, title, current };
+    };
+    const { call } = setup({
+      tabs: [
+        tab("main", "http://localhost:3000/", "Shop", true),
+        tab("b", "https://mail.example/inbox", "3 unread"),
+        tab("c", null, ""),
+      ],
+    });
+    const { text } = await call("nok_browser_tabs");
+    expect(text.split("\n")).toEqual([
+      "main (yours): http://localhost:3000/ Shop",
+      "b: a site you haven't used yet",
+      "c: empty",
+    ]);
+  });
+
+  it("reads a tab it switches to", async () => {
+    const { call, asked, done } = setup();
+    await call("nok_browser_open", { url: "localhost:3000" });
+    expect((await call("nok_browser_switch_tab", { tab: "main" })).isError).toBe(false);
+    expect(asked).toEqual([]);
+    expect(done.some((c) => c.action.kind === "switch_tab")).toBe(true);
   });
 
   describe("files", () => {

@@ -50,7 +50,7 @@ export function Workbench({ pane, thread }: { pane: ToolPane; thread?: ThreadSta
       case "terminal":
         return <TerminalView scope={scope} terminalId={tab.terminalId} />;
       case "browser":
-        return <BrowserPane scope={scope} url={tab.url} />;
+        return <BrowserPane scope={scope} id={tab.id} url={tab.url} />;
     }
   };
 

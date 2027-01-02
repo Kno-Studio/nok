@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { BrowserTabNews } from "@nok/client-runtime";
 import type { BrowserAction, BrowserResult } from "@nok/contracts";
 import { app, BrowserWindow, dialog, webContents } from "electron";
 import { createBrowserHost } from "../../src/browser/host.ts";
@@ -27,14 +28,17 @@ async function main() {
     signal?.addEventListener("abort", () => boxes.delete(message));
     return new Promise(() => {});
   }) as typeof dialog.showMessageBox;
+  const news: BrowserTabNews[] = [];
   const host = createBrowserHost({
     window: () => win,
     appOrigins: ["nok://app"],
     onPage: () => {},
+    onTab: (n) => news.push(n),
   });
+  let tab = "t1";
 
   const run = async (action: BrowserAction, frames: string[] = []): Promise<BrowserResult> => {
-    const answer = await host.run("t1", { action, origin, frames });
+    const answer = await host.run(tab, { action, origin, frames });
     if ("error" in answer) throw new Error(answer.error);
     return answer.result;
   };
@@ -128,6 +132,27 @@ async function main() {
     },
     "says what is in the way": async () => {
       await assert.rejects(click('"Under"'), /covers that: "Cookie notice"/);
+    },
+    "a sign-in window, which answers the page and closes": async () => {
+      assert.match((await click('"Sign in"')).notes?.join() ?? "", /opened a new tab/);
+      const opened = news.at(-1);
+      assert(opened?.kind === "opened" && opened.opener === "t1" && opened.byAgent);
+      tab = opened.tab;
+      await sees("Continue as Ada");
+      assert.match((await click("Continue as Ada")).notes?.join() ?? "", /closed itself/);
+      assert.deepEqual(news.at(-1), { kind: "gone", tab, closed: true });
+      tab = "t1";
+      await sees("signed in as ada");
+    },
+    "a link to a new tab": async () => {
+      await click("Help");
+      const opened = news.at(-1);
+      assert(opened?.kind === "opened");
+      tab = opened.tab;
+      await sees("# Help");
+      tab = "t1";
+      host.close(opened.tab);
+      assert.deepEqual(news.at(-1), { kind: "gone", tab: opened.tab, closed: false });
     },
     "scrolling to the end": async () => {
       await run({ kind: "scroll", to: "bottom" });

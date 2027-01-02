@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   activeIn,
   addTerminal,
+  browserTabs,
   closeTab,
   DEFAULT_TABS,
   keepFile,
   movedPage,
+  newBrowserId,
   openBrowser,
   openFile,
   openTab,
@@ -14,6 +16,7 @@ import {
   syncTerminals,
   type Tab,
   type TabSet,
+  tabForUrl,
   tabId,
 } from "./workbench-tabs";
 
@@ -80,9 +83,9 @@ describe("terminals", () => {
 
 describe("the Browser tab", () => {
   it("is one per thread, and remembers its page", () => {
-    const opened = openBrowser(DEFAULT_TABS, "http://localhost:3000/");
-    const moved = movedPage(opened, "http://localhost:3000/cart", "Cart");
-    const again = openBrowser(moved, null);
+    const opened = openBrowser(DEFAULT_TABS, { url: "http://localhost:3000/" });
+    const moved = movedPage(opened, undefined, "http://localhost:3000/cart", "Cart");
+    const again = openBrowser(moved);
     expect(again.tabs.filter((t) => t.kind === "browser")).toEqual([
       { kind: "browser", url: "http://localhost:3000/cart", title: "Cart" },
     ]);
@@ -90,7 +93,41 @@ describe("the Browser tab", () => {
   });
 
   it("can open behind the tab on screen", () => {
-    expect(openBrowser(DEFAULT_TABS, "http://localhost:3000/", true).active).toBe("changes");
+    expect(openBrowser(DEFAULT_TABS, { url: "http://localhost:3000/", behind: true }).active).toBe(
+      "changes",
+    );
+  });
+});
+
+describe("several browser tabs", () => {
+  const shop = openBrowser(DEFAULT_TABS, { url: "http://localhost:3000/cart" });
+  const two = openBrowser(shop, { id: "b", url: "https://docs.example/" });
+
+  it("gives every tab but the first an id", () => {
+    expect(newBrowserId(DEFAULT_TABS)).toBeUndefined();
+    expect(newBrowserId(shop)).toMatch(/./);
+    expect(newBrowserId(closeTab(two, "browser"))).toBeUndefined();
+  });
+
+  it("moves only the tab whose page moved", () => {
+    const moved = movedPage(two, "b", "https://docs.example/a", "A");
+    expect(browserTabs(moved).map((t) => t.url)).toEqual([
+      "http://localhost:3000/cart",
+      "https://docs.example/a",
+    ]);
+  });
+
+  it("sends an address to the tab on its site, then to an empty one", () => {
+    expect(tabForUrl(two, "http://localhost:3000/")?.id).toBeUndefined();
+    expect(tabForUrl(two, "https://docs.example/b")?.id).toBe("b");
+    expect(tabForUrl(two, "http://localhost:4000/")).toBeUndefined();
+    expect(tabForUrl(openBrowser(two, { id: "c" }), "http://localhost:4000/")?.id).toBe("c");
+  });
+
+  it("puts a page's new window next to it, and goes back when it closes", () => {
+    const popped = openBrowser(two, { id: "p", url: "https://id.example/", after: "browser" });
+    expect(popped.tabs.map(tabId).slice(-3)).toEqual(["browser", "browser:p", "browser:b"]);
+    expect(closeTab(popped, "browser:p", undefined, "browser").active).toBe("browser");
   });
 });
 

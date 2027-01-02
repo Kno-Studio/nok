@@ -8,7 +8,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNativeView } from "@/hooks/useNativeView";
 import { openInBrowser } from "@/lib/open-link";
 import { browserBridge, usePage } from "@/state/browser";
-import { type Scope, scopeKey } from "@/state/workbench";
+import { pageKey, type Scope } from "@/state/workbench";
 
 const isPage = (url: string | undefined) => url !== undefined && /^https?:/.test(url);
 
@@ -39,10 +39,18 @@ function BarButton({
 }
 
 /** A web page the user and the thread's agent both see and use. Only the desktop app has it. */
-export function BrowserPane({ scope, url }: { scope: Scope; url: string | null }) {
+export function BrowserPane({
+  scope,
+  id,
+  url,
+}: {
+  scope: Scope;
+  id: string | undefined;
+  url: string | null;
+}) {
   const bridge = browserBridge();
-  const tab = scopeKey(scope);
-  const page = usePage(scope);
+  const tab = pageKey(scope, id);
+  const page = usePage(scope, id);
   const host = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState<string | null>(null);

@@ -14,8 +14,15 @@ export type Tab =
   | ({ kind: "file"; preview: boolean } & FileTarget)
   /** `job` is an agent's background command, which can't be started again. */
   | { kind: "terminal"; terminalId: string; number: number; job: boolean }
-  /** The page it was on, to bring back after a restart. */
-  | { kind: "browser"; url: string | null; title?: string };
+  | BrowserTab;
+
+/** `url` is the page it was on, to bring back after a restart. The first one needs no id. */
+export interface BrowserTab {
+  kind: "browser";
+  id?: string;
+  url: string | null;
+  title?: string;
+}
 
 export interface TabSet {
   tabs: Tab[];
@@ -32,6 +39,7 @@ export const DEFAULT_TABS: TabSet = {
 export function tabId(tab: Tab): string {
   if (tab.kind === "file") return `file:${tab.repo}/${tab.path}`;
   if (tab.kind === "terminal") return `terminal:${tab.terminalId}`;
+  if (tab.kind === "browser" && tab.id) return `browser:${tab.id}`;
   return tab.kind;
 }
 
@@ -43,20 +51,60 @@ export function openTab(set: TabSet, tab: Tab): TabSet {
   return { ...set, tabs: find(set, id) < 0 ? [...set.tabs, tab] : set.tabs, active: id };
 }
 
-/** Shows the Browser tab, or only adds it when `behind`. A URL replaces the one it was on. */
-export function openBrowser(set: TabSet, url: string | null, behind = false): TabSet {
-  const at = find(set, "browser");
-  const active = behind ? set.active : "browser";
-  if (at < 0) return { ...set, tabs: [...set.tabs, { kind: "browser", url }], active };
-  return url === null ? { ...set, active } : { ...movedPage(set, url), active };
+export const browserTabs = (set: TabSet) => set.tabs.filter((t) => t.kind === "browser");
+
+const originOf = (url: string | null) => (url && URL.canParse(url) ? new URL(url).origin : null);
+
+/** The latest Browser tab to have been looked at. */
+export function latestBrowser(set: TabSet): BrowserTab | undefined {
+  const tab = activeIn(set, ["browser"]);
+  return tab?.kind === "browser" ? tab : undefined;
 }
 
-/** Remembers where the Browser tab is. */
-export function movedPage(set: TabSet, url: string, title?: string): TabSet {
-  const at = find(set, "browser");
+/** The tab an address goes to: the one on that site, or an empty one. Undefined asks for a new one. */
+export function tabForUrl(set: TabSet, url: string): BrowserTab | undefined {
+  const latest = latestBrowser(set);
+  const all = latest ? [latest, ...browserTabs(set)] : [];
+  return all.find((t) => originOf(t.url) === originOf(url)) ?? all.find((t) => t.url === null);
+}
+
+/** The first Browser tab goes without an id, as the only one always did. */
+export const newBrowserId = (set: TabSet): string | undefined =>
+  browserTabs(set).some((t) => !t.id) ? crypto.randomUUID().slice(0, 8) : undefined;
+
+/** Shows a Browser tab, or only adds it when `behind`. A URL replaces the one it was on. */
+export function openBrowser(
+  set: TabSet,
+  { id, url = null, behind = false, after }: OpenBrowser = {},
+): TabSet {
+  const tab: BrowserTab = { kind: "browser", ...(id && { id }), url };
+  const active = behind ? set.active : tabId(tab);
+  if (find(set, tabId(tab)) >= 0) {
+    return url === null ? { ...set, active } : { ...movedPage(set, id, url), active };
+  }
+  const at = after === undefined ? -1 : find(set, after);
+  return { ...set, tabs: set.tabs.toSpliced(at < 0 ? set.tabs.length : at + 1, 0, tab), active };
+}
+
+export interface OpenBrowser {
+  id?: string;
+  url?: string | null;
+  behind?: boolean;
+  /** The tab whose page opened it. */
+  after?: string;
+}
+
+/** Remembers where a Browser tab is. */
+export function movedPage(
+  set: TabSet,
+  id: string | undefined,
+  url: string,
+  title?: string,
+): TabSet {
+  const at = set.tabs.findIndex((t) => t.kind === "browser" && t.id === id);
   const was = set.tabs[at];
   if (was?.kind !== "browser" || (was.url === url && was.title === title)) return set;
-  return { ...set, tabs: set.tabs.with(at, { kind: "browser", url, title }) };
+  return { ...set, tabs: set.tabs.with(at, { ...was, url, title }) };
 }
 
 export function openFile(set: TabSet, { repo, path, line }: FileTarget): TabSet {
@@ -103,11 +151,18 @@ export type Together = (kind: Tab["kind"]) => Tab["kind"][];
  * Closing the active tab moves to the one that takes its place in its pane, or the pane's new last
  * one. Without any left there, it moves to the latest tab elsewhere.
  */
-export function closeTab(set: TabSet, id: string, together?: Together): TabSet {
+export function closeTab(
+  set: TabSet,
+  id: string,
+  together?: Together,
+  /** Where to go instead, if it is open. */
+  back?: string,
+): TabSet {
   const at = find(set, id);
   if (at < 0) return set;
   const tabs = set.tabs.toSpliced(at, 1);
   if (set.active !== id) return { ...set, tabs };
+  if (back && back !== id && find(set, back) >= 0) return { ...set, tabs, active: back };
   const kind = set.tabs[at]?.kind;
   const mates = kind && together?.(kind);
   const near = (t: Tab) => !mates || mates.includes(t.kind);

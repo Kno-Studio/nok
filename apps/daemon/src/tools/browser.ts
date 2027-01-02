@@ -1,5 +1,11 @@
 import { isAbsolute, relative } from "node:path";
-import { type BrowserAction, type BrowserResult, isLocalUrl, toWebUrl } from "@nok/contracts";
+import {
+  type BrowserAction,
+  type BrowserResult,
+  type BrowserTab,
+  isLocalUrl,
+  toWebUrl,
+} from "@nok/contracts";
 import { z } from "zod";
 import type { BrowserRelay } from "../browser/relay.ts";
 import { confine } from "../files/confine.ts";
@@ -14,6 +20,7 @@ import {
 } from "./scope.ts";
 
 const ref = z.number().int().positive().describe("The number in [brackets] from the page's text");
+const tab = z.string().min(1).max(40);
 const originOf = (url: string) => (URL.canParse(url) ? new URL(url).origin : null);
 
 /** The page can say anything, so its text is marked as the page's. */
@@ -34,6 +41,18 @@ export function browserTools(relay: BrowserRelay, scope: ToolScope): RegisterToo
     const origin = originOf(url);
     if (!origin || origin === "null" || isLocalUrl(url)) return;
     await askOnce(scope, `site:${origin}`, "nok_browser_open", { url });
+  };
+
+  /** Where the user is on other sites stays theirs until they say yes. */
+  const tabLine = ({ id, url, title, current }: BrowserTab) => {
+    const origin = url && originOf(url);
+    const seen =
+      !origin ||
+      isLocalUrl(origin) ||
+      scope.permission() === "full_access" ||
+      scope.granted.has(`site:${origin}`);
+    const page = url === null ? "empty" : seen ? `${url} ${title}` : "a site you haven't used yet";
+    return `${id}${current ? " (yours)" : ""}: ${page}`;
   };
 
   /** Runs on the page that's open now, once its site is allowed. */
@@ -71,15 +90,18 @@ export function browserTools(relay: BrowserRelay, scope: ToolScope): RegisterToo
       {
         title: "Open a page",
         description:
-          "Open a page in the Browser tab the user sees beside this thread, and read it. Use it to check a web app you changed or started, e.g. localhost:3000. The user is asked before any site that isn't on this computer.",
-        inputSchema: { url: z.string().min(1).max(4000) },
+          "Open a page in the browser the user sees beside this thread, and read it. `new_tab` keeps the page that's open. Use it to check a web app you changed or started, e.g. localhost:3000. The user is asked before any site that isn't on this computer.",
+        inputSchema: {
+          url: z.string().min(1).max(4000),
+          new_tab: z.boolean().default(false),
+        },
         annotations: { readOnlyHint: true, openWorldHint: true },
       },
-      answer(async (args: { url: string }) => {
+      answer(async (args: { url: string; new_tab: boolean }) => {
         const url = toWebUrl(args.url);
         if (!url) throw new Error("That isn't a web address Nok can open.");
         await allowSite(url);
-        await run({ kind: "open", url });
+        await run({ kind: "open", url, newTab: args.new_tab });
         return readPage();
       }),
     );
@@ -98,6 +120,50 @@ export function browserTools(relay: BrowserRelay, scope: ToolScope): RegisterToo
         if (site && !url) throw new Error("That isn't a site.");
         if (url) await allowSite(url);
         return readPage();
+      }),
+    );
+
+    server.registerTool(
+      "nok_browser_tabs",
+      {
+        title: "List browser tabs",
+        description:
+          "List the browser tabs of this thread, and which one you're using. Pages can open new ones, such as for signing in.",
+        annotations: { readOnlyHint: true },
+      },
+      answer(async () => {
+        const { tabs = [] } = await run({ kind: "tabs" });
+        if (tabs.length === 0) return text("No tabs are open. Use nok_browser_open.");
+        return text(tabs.map(tabLine).join("\n"));
+      }),
+    );
+
+    server.registerTool(
+      "nok_browser_switch_tab",
+      {
+        title: "Switch tabs",
+        description:
+          "Use another browser tab from now on, by its name in nok_browser_tabs, and read it.",
+        inputSchema: { tab },
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      answer(async (args: { tab: string }) => {
+        await run({ kind: "switch_tab", ...args });
+        return readPage();
+      }),
+    );
+
+    server.registerTool(
+      "nok_browser_close_tab",
+      {
+        title: "Close a tab",
+        description: "Close a browser tab that you opened, by its name in nok_browser_tabs.",
+        inputSchema: { tab },
+        annotations: { readOnlyHint: false },
+      },
+      answer(async (args: { tab: string }) => {
+        await run({ kind: "close_tab", ...args });
+        return text("Closed.");
       }),
     );
 
