@@ -27,3 +27,24 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+
+  # Builds the Mac app and has it answer one message, with a fake agent and temporary data.
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @nok/desktop pack:mac
+      - run: pnpm --filter @nok/desktop smoke
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-screenshot
+          path: ${{ runner.temp }}/nok-smoke.png
+          if-no-files-found: ignore
