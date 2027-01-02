@@ -4,6 +4,10 @@ import { createLogger } from "./log.ts";
 import { startDaemon } from "./start.ts";
 
 const token = process.env.NOK_TOKEN || randomBytes(24).toString("hex");
+const fail = (err: unknown): never => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+};
 const daemon = await startDaemon({
   port: Number(process.env.NOK_PORT ?? DAEMON_DEFAULT_PORT),
   token,
@@ -15,7 +19,7 @@ const daemon = await startDaemon({
   },
   worktreesDir: process.env.NOK_WORKTREES_DIR,
   log: createLogger({ name: "daemon.log" }),
-});
+}).catch(fail);
 console.log(`${PRODUCT_NAME} daemon listening on ${daemon.url}`);
 if (!process.env.NOK_TOKEN) console.log(`Token for this run: ${token} (set NOK_TOKEN to fix it)`);
 if (process.env.NOK_CLAUDE_COMMAND) {

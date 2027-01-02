@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import * as tar from "tar";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCli, USAGE } from "../../src/cli.ts";
+import { lockData } from "../../src/db/lock.ts";
 import { type Db, openDb } from "../../src/db/open.ts";
 import { threads, trustedRepos } from "../../src/db/schema.ts";
 import { exportData } from "../../src/transfer/export.ts";
@@ -117,6 +118,31 @@ describe("import", () => {
     const dir = tempDir();
     expect((await importData(file, { home: dir })).backup).toBeNull();
     expect(read(join(dir, ".nok")).threads).toEqual(["th_new"]);
+  });
+
+  it("refuses while a daemon holds the lock, and an export still works", async () => {
+    const file = await exported();
+    const to = home("th_old");
+    to.stop();
+    const lock = lockData(join(to.nok, "nok.db"));
+    await expect(importData(file, { home: to.dir })).rejects.toThrow(/already running/);
+    const saved = await exportData(join(tempDir(), "x.tar.gz"), { home: to.dir });
+    expect(saved.counts.threads).toBe(1);
+    lock.release();
+    await importData(file, { home: to.dir });
+    expect(read(to.nok).threads).toEqual(["th_new"]);
+  });
+
+  it("lets Nok start once it's done, or has failed", async () => {
+    const to = home("th_old");
+    to.stop();
+    const path = join(to.nok, "nok.db");
+    await expect(
+      importData(await archive({ "readme.md": "hi" }), { home: to.dir }),
+    ).rejects.toThrow(/isn't a Nok export/);
+    lockData(path, { waitMs: 0 }).release();
+    await importData(await exported(), { home: to.dir });
+    lockData(path, { waitMs: 0 }).release();
   });
 
   it("refuses while a daemon has the database open", async () => {
