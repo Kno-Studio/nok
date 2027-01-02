@@ -24,8 +24,9 @@ it("asks for a look in the browser only when that's on, and there are tools for 
 
 it("only names tools that exist, and none when there are none", () => {
   const named =
-    briefFor({ repos, worktree: false, tools: true, check: true }).match(/nok_[a-z]+_[a-z]+/g) ??
-    [];
+    briefFor({ repos, worktree: false, tools: true, check: true }).match(
+      /\bnok_\w+\b(?! tools)/g,
+    ) ?? [];
   expect(named.length).toBeGreaterThan(2);
   for (const name of named) expect(NOK_TOOLS).toContain(name);
   expect(briefFor({ repos, worktree: false, tools: false })).not.toContain("nok_");
