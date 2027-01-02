@@ -14,6 +14,7 @@ import { anyDialogOpen } from "@/lib/dialogs";
 import { digitIndex } from "@/shortcuts/registry";
 import { useShortcuts } from "@/shortcuts/useShortcuts";
 import { useBrowserFeed } from "@/state/browser";
+import { closeOne } from "@/state/close";
 import { stopDictation, toggleDictation } from "@/state/dictation";
 import { toggleSidebar } from "@/state/layout";
 import { openFolder } from "@/state/projects";
@@ -60,6 +61,8 @@ export function Shell() {
     workbench: toggleWorkbench,
     terminal: () => void toggleTerminal(),
     "find-file": findFile,
+    // Holding the keys down would close everything.
+    close: (e) => e?.repeat || closeOne(),
     "switch-profile": (e) => {
       const profile = e ? session.getState().profiles?.[digitIndex(e)] : undefined;
       if (!profile) return false;

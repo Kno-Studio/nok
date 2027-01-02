@@ -48,6 +48,10 @@ export interface Placed {
 
 export interface Splitter {
   key: string;
+  /** A closed one waits where its pane folded, so that it slides along when the pane opens. */
+  open: boolean;
+  /** Which way it folded with its pane. */
+  folded: Axis | null;
   /** The node that a drag sizes, or the sidebar. */
   target: number[] | typeof SIDEBAR;
   /** `row` when the panes sit side by side, so the line is upright. */
@@ -132,6 +136,8 @@ function facing(node: PaneNode, axis: Axis, end: "start" | "end"): Leaf[] {
 
 const onlyThread = (list: Leaf[]) => list.length > 0 && list.every((leaf) => leaf.id === THREAD);
 
+const flat = (axis: Axis) => (axis === "row" ? { width: 0 } : { height: 0 });
+
 const along = (axis: Axis, box: Box, at: number, length: number): Box =>
   axis === "row" ? { ...box, x: at, width: length } : { ...box, y: at, height: length };
 
@@ -149,6 +155,32 @@ export function arrange(
   const panes: Record<string, Placed> = {};
   const splitters: Splitter[] = [];
   const sizes: Record<string, number> = {};
+
+  const shut = (path: number[], i: number, axis: Axis, box: Box, folded: Axis, quiet: boolean) =>
+    splitters.push({
+      key: [...path, i].join("."),
+      open: false,
+      folded,
+      target: [...path, i],
+      axis,
+      box,
+      value: 0,
+      min: 0,
+      max: 0,
+      toward: 1,
+      quiet,
+    });
+  const isQuiet = (before: PaneNode, after: PaneNode, axis: Axis) =>
+    onlyThread(facing(before, axis, "end")) || onlyThread(facing(after, axis, "start"));
+
+  /** The edges inside a hidden node fold with it. */
+  const shutInside = (node: PaneNode, box: Box, path: number[], axis: Axis) => {
+    if (!isSplit(node)) return;
+    node.children.forEach((child, i) => {
+      if (i > 0) shut(path, i, node.axis, { ...box, ...flat(node.axis) }, axis, false);
+      shutInside(child, box, [...path, i], axis);
+    });
+  };
 
   const hide = (node: PaneNode, box: Box, axis: Axis, anchor: Anchor) => {
     const size = Math.max(node.size, TOOLS_MIN[axis]);
@@ -185,8 +217,15 @@ export function arrange(
       const size = lengths[i] ?? 0;
       const own: Anchor = { ...anchor, [row ? "x" : "y"]: i < at ? "end" : "start" };
       const childBox = along(axis, box, start, size);
+      const edge = along(axis, box, start, 0);
+      const previous = children[i - 1];
+      const shutEdge = () => {
+        if (previous && !floating) shut(path, i, axis, edge, axis, isQuiet(previous, child, axis));
+      };
       if (!isOpen(child)) {
         hide(child, childBox, axis, own);
+        shutEdge();
+        if (!floating) shutInside(child, childBox, [...path, i], axis);
         return;
       }
       sizes[[...path, i].join(".")] = size;
@@ -197,16 +236,21 @@ export function arrange(
         const value = lengths[sized] ?? 0;
         const min = minOf(children[sized] ?? child, axis);
         splitters.push({
-          key: [...path, sized].join("."),
+          // By its place among the children, as which one it sizes depends on what's open.
+          key: [...path, i].join("."),
+          open: true,
+          folded: null,
           target: [...path, sized],
           axis,
-          box: along(axis, box, start, 0),
+          box: edge,
           value,
           min: Math.min(min, value),
           max: value + give,
           toward: sized < i ? 1 : -1,
-          quiet: onlyThread(facing(last, axis, "end")) || onlyThread(facing(child, axis, "start")),
+          quiet: isQuiet(last, child, axis),
         });
+      } else {
+        shutEdge();
       }
       place(child, childBox, [...path, i], row && i !== at ? 0 : spare, own, floating);
       start += size;
@@ -244,7 +288,8 @@ export function arrange(
       content: { width: area.width, height: area.height },
       floating: true,
     };
-    splitters.length = 0;
+    // They stay where they are until the pane covers them.
+    for (const splitter of splitters) splitter.open = false;
   }
 
   const edge = onLeft ? 0 : width;
@@ -256,18 +301,18 @@ export function arrange(
     folded: sidebar.open ? null : "row",
     floating: false,
   };
-  if (sidebar.open) {
-    splitters.push({
-      key: SIDEBAR,
-      target: SIDEBAR,
-      axis: "row",
-      box: { x: Math.abs(edge - shown), y: 0, width: 0, height },
-      value: sidebarWidth,
-      min: SIDEBAR_WIDTH.min,
-      max: SIDEBAR_WIDTH.max,
-      toward: onLeft ? 1 : -1,
-      quiet: onlyThread(facing(layout.root, "row", onLeft ? "start" : "end")),
-    });
-  }
+  splitters.push({
+    key: SIDEBAR,
+    open: sidebar.open,
+    folded: sidebar.open ? null : "row",
+    target: SIDEBAR,
+    axis: "row",
+    box: { x: Math.abs(edge - shown), y: 0, width: 0, height },
+    value: sidebarWidth,
+    min: SIDEBAR_WIDTH.min,
+    max: SIDEBAR_WIDTH.max,
+    toward: onLeft ? 1 : -1,
+    quiet: onlyThread(facing(layout.root, "row", onLeft ? "start" : "end")),
+  });
   return { width, height, area, panes, splitters, sizes, compact };
 }

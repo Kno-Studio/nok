@@ -13,6 +13,10 @@ interface PickUpProps {
   onPick: (session: AgentSession) => void;
 }
 
+/** Clears the moving scene from behind the list, with soft edges. */
+const CLEARING =
+  "relative isolate before:absolute before:-inset-x-8 before:-inset-y-4 before:-z-10 before:bg-canvas before:blur-xl";
+
 const repoOf = (space: Space, cwd: string) => repoHolding(space, cwd)?.name ?? "";
 
 /** An agent's own session, to carry on in Nok. */
@@ -44,14 +48,14 @@ export function SessionRow({
 export function PickUp({ sessions, space, onPick }: PickUpProps) {
   if (sessions === null) {
     return (
-      <Loading label="Loading recent sessions" className="pt-5">
+      <Loading label="Loading recent sessions" className={`${CLEARING} pt-5`}>
         <SkeletonRows rows={3} icon meta />
       </Loading>
     );
   }
   if (sessions.length === 0) return null;
   return (
-    <section aria-label="Pick up" className="flex flex-col gap-1">
+    <section aria-label="Pick up" className={`${CLEARING} flex flex-col gap-1`}>
       <h2 className="px-2 text-xs text-fg-3">Pick up a recent session</h2>
       <ul className="flex flex-col">
         {sessions.slice(0, 6).map((s) => (

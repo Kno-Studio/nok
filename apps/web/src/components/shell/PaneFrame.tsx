@@ -3,8 +3,16 @@ import { PanelLeft, PanelRight } from "lucide-react";
 import { type ReactNode, useCallback, useMemo, useRef } from "react";
 import { usePanesSliding } from "@/hooks/usePanesSliding";
 import { useWindowSize } from "@/hooks/useWindowSize";
-import { arrange, type Placed, type Splitter } from "@/lib/arrange";
-import { type Layout, paneById, SIDEBAR, THREAD, type ToolPane, toolPanes } from "@/lib/layout";
+import { arrange, type Box, type Placed, type Splitter } from "@/lib/arrange";
+import {
+  type Axis,
+  type Layout,
+  paneById,
+  SIDEBAR,
+  THREAD,
+  type ToolPane,
+  toolPanes,
+} from "@/lib/layout";
 import { paneName } from "@/lib/tools";
 import { workPanes } from "@/lib/work-panes";
 import { useDockBoard } from "@/state/dock-drag";
@@ -23,16 +31,17 @@ interface PaneFrameProps {
 const AT_START = "left-window-inset pl-2";
 const AT_END = "right-0 pr-2";
 
+const foldBox = (box: Box, { x, y, width, height }: Box, axis: Axis | null): Box =>
+  axis === "row" ? { ...box, y, height } : { ...box, x, width };
+
 /** A hidden pane folds from where it last was, even if its neighbours have moved since. */
 function folded(placed: Placed, last: Placed | undefined): Placed {
   if (placed.open || !last) return placed;
-  const { box, folded } = placed;
-  const { x, y, width, height } = last.box;
   return {
     ...placed,
     anchor: last.anchor,
     content: last.content,
-    box: folded === "row" ? { ...box, y, height } : { ...box, x, width },
+    box: foldBox(placed.box, last.box, placed.folded),
   };
 }
 
@@ -63,6 +72,11 @@ export function PaneFrame({ sidebar, main, tools }: PaneFrameProps) {
   const expanded = wanted && now.panes[wanted]?.open ? wanted : null;
   const sliding = usePanesSliding(layout, expanded);
   const last = useRef<Record<string, Placed>>({});
+  const lastEdges = useRef<Record<string, Box>>({});
+  // A pane that was expanded stays on top until it's back in its place.
+  const lifted = useRef<string | null>(null);
+  if (expanded) lifted.current = expanded;
+  else if (!sliding) lifted.current = null;
   const host = useRef<HTMLDivElement>(null);
   useDockBoard(
     host,
@@ -89,7 +103,7 @@ export function PaneFrame({ sidebar, main, tools }: PaneFrameProps) {
         open={placed.open}
         covered={expanded !== null && id !== expanded && id !== SIDEBAR}
         sliding={sliding}
-        floating={placed.floating}
+        floating={placed.floating || (sliding && id === lifted.current)}
         className={id === THREAD ? "bg-canvas" : "bg-raised"}
       >
         <Corners top={y === 0} start={y === 0 && x === 0} end={y === 0 && x + wide === width}>
@@ -97,6 +111,12 @@ export function PaneFrame({ sidebar, main, tools }: PaneFrameProps) {
         </Corners>
       </Pane>
     );
+  };
+
+  const edgeBox = ({ key, open, folded, box }: Splitter) => {
+    if (open) lastEdges.current[key] = box;
+    const before = lastEdges.current[key];
+    return folded && before ? foldBox(box, before, folded) : box;
   };
 
   return (
@@ -116,7 +136,8 @@ export function PaneFrame({ sidebar, main, tools }: PaneFrameProps) {
           key={splitter.key}
           label={edgeLabel(layout, splitter)}
           axis={splitter.axis}
-          box={splitter.box}
+          box={edgeBox(splitter)}
+          open={splitter.open}
           value={splitter.value}
           min={splitter.min}
           max={splitter.max}

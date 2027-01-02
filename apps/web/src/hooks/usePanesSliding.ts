@@ -27,5 +27,5 @@ export function usePanesSliding(layout: Layout, expanded: string | null): boolea
     const timer = setTimeout(() => setSliding(false), SLIDE_MS);
     return () => clearTimeout(timer);
   }, [sliding, key]);
-  return sliding;
+  return sliding || key !== seen;
 }

@@ -8,6 +8,7 @@ export type ShortcutId =
   | "workbench"
   | "terminal"
   | "find-file"
+  | "close"
   | "switch-profile"
   | "dictate"
   | "stop"
@@ -44,6 +45,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "workbench", keys: ["mod", "l"], label: "Toggle work panes", group: "Panes" },
   { id: "terminal", keys: ["mod", "j"], label: "Toggle terminal", group: "Panes" },
   { id: "find-file", keys: ["mod", "p"], label: "Go to file", group: "Panes" },
+  { id: "close", keys: ["mod", "w"], label: "Close tab, pane, thread, window", group: "Panes" },
   // "digit" is any of 1–9; the handler reads which one from the event. Not in the desktop menu.
   {
     id: "switch-profile",

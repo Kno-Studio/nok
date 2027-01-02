@@ -125,7 +125,27 @@ describe("arrange", () => {
   it("covers everything but the sidebar with an expanded pane", () => {
     const now = arrange(preset("stacked"), W, H, "terminal");
     expect(box(now, "terminal")).toEqual({ x: 256, y: 0, width: W - 256, height: H });
-    expect(now.splitters.map((s) => s.key)).toEqual([SIDEBAR]);
+    expect(now.splitters.filter((s) => s.open).map((s) => s.key)).toEqual([SIDEBAR]);
+  });
+
+  it("keeps the same edges, in the same order, whatever is open", () => {
+    for (const { layout } of PRESETS) {
+      const keys = arrange(layout, W, H).splitters.map((s) => s.key);
+      const shut = setOpen(layout, () => false);
+      const bare = { ...shut, sidebar: { ...shut.sidebar, open: false } };
+      const now = arrange(bare, W, H).splitters;
+      expect(now.map((s) => s.key).sort()).toEqual([...keys].sort());
+      expect(now.every((s) => !s.open)).toBe(true);
+    }
+  });
+
+  it("leaves a shut edge where its pane folded", () => {
+    const shut = setOpen(preset("classic"), () => false);
+    const now = arrange({ ...shut, sidebar: { ...shut.sidebar, open: false } }, W, H);
+    const at = Object.fromEntries(now.splitters.map((s) => [s.key, s.box.x]));
+    expect(at[SIDEBAR]).toBe(0);
+    expect(at["1"]).toBe(box(now, "tools").x);
+    expect(at["1"]).toBe(W);
   });
 
   it("sizes one pane per splitter, within what the filling pane can give", () => {

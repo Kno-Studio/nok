@@ -57,7 +57,7 @@ export function buildMenu({ run, checkUpdates, dev }: MenuContext): Menu {
         ...(mac
           ? []
           : [item("settings"), { type: "separator" as const }, { role: "quit" as const }]),
-        ...(mac ? [{ type: "separator" as const }, { role: "close" as const }] : []),
+        ...(mac ? [{ type: "separator" as const }, item("close", "Close")] : []),
       ],
     },
     { role: "editMenu" },
@@ -85,7 +85,10 @@ export function buildMenu({ run, checkUpdates, dev }: MenuContext): Menu {
           : []),
       ],
     },
-    { role: "windowMenu" },
+    // Elsewhere the built-in one has its own Ctrl+W, which closes the whole window.
+    mac
+      ? { role: "windowMenu" }
+      : { label: "Window", submenu: [{ role: "minimize" }, { role: "zoom" }] },
     {
       role: "help",
       submenu: [
