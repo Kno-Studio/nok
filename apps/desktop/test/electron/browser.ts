@@ -10,6 +10,7 @@ import { app, BrowserWindow, dialog, nativeImage, webContents } from "electron";
 import { createBrowserHost } from "../../src/browser/host.ts";
 import { serveSite } from "./site.ts";
 
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const temp = mkdtempSync(join(tmpdir(), "nok-browser-"));
 app.setPath("userData", join(temp, "electron"));
 
@@ -177,6 +178,55 @@ async function main() {
       await run({ kind: "look", look: { size: "fit", theme: "light" } });
       await sees("wide, light");
     },
+    "the user points at things": async () => {
+      host.place(tab, { x: 300, y: 50, width: 600, height: 700 });
+      const contents = webContents.getAllWebContents().find((c) => c.getURL() === site.url);
+      assert(contents);
+      const at = (selector: string) =>
+        contents.executeJavaScript(
+          `scrollTo(0, 0); (({x, y, width, height}) => ({x: x + width / 2, y: y + height / 2}))(document.querySelector("${selector}").getBoundingClientRect())`,
+        ) as Promise<{ x: number; y: number }>;
+      const mouse = (type: string, p: { x: number; y: number }, buttons = 0) =>
+        contents.debugger.sendCommand("Input.dispatchMouseEvent", {
+          ...{ type, ...p, buttons, clickCount: 1 },
+          button: type === "mouseMoved" && !buttons ? "none" : "left",
+        });
+      const point = async (what: "element" | "area", move: () => Promise<void>) => {
+        const answer = host.point(tab, what);
+        await pause(300);
+        await move();
+        return answer;
+      };
+      const click = (p: { x: number; y: number }) => async () => {
+        await mouse("mouseMoved", p);
+        await pause(100);
+        // These may go unanswered, so nothing waits for them.
+        void mouse("mousePressed", p);
+        void mouse("mouseReleased", p);
+      };
+      const before = (await read()).split("bought, real").length;
+      const buy = await point("element", click(await at("#buy")));
+      assert.equal(buy?.label, "button “Buy”");
+      assert.equal(buy?.selector, "#buy");
+      assert((buy?.image?.length ?? 0) > 500);
+      assert.equal((await read()).split("bought, real").length, before, "it clicked the page");
+      const frame = await at("iframe");
+      const pay = await point("element", click({ x: frame.x - 130, y: frame.y - 20 }));
+      assert.match(pay?.label ?? "", /^button “Pa/);
+      const card = await at("#card");
+      const area = await point("area", async () => {
+        void mouse("mousePressed", { x: card.x - 20, y: card.y - 10 }, 1);
+        void mouse("mouseMoved", { x: card.x + 10, y: card.y + 5 }, 1);
+        void mouse("mouseMoved", { x: card.x + 20, y: card.y + 10 }, 1);
+        void mouse("mouseReleased", { x: card.x + 20, y: card.y + 10 });
+      });
+      assert.equal(area?.label, "Area in div “Card”");
+      const none = host.point(tab, "element");
+      await pause(200);
+      await host.point(tab, null);
+      assert.equal(await none, null);
+      host.place(tab, null);
+    },
     "a picture": async () => {
       const { image } = await run({ kind: "screenshot" });
       assert((image?.data.length ?? 0) > 5000);
@@ -200,9 +250,9 @@ async function main() {
 }
 
 const late = setTimeout(() => {
-  console.log("FAIL  took longer than a minute");
+  console.log("FAIL  took too long");
   app.exit(1);
-}, 60_000);
+}, 40_000);
 
 app
   .whenReady()

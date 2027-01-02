@@ -155,6 +155,20 @@ export function createReader(tools: Devtools) {
       const { objectId } = await tools.evaluate(frame, `nokRefs[${ref - 1}]`, false);
       return { objectId, session: frame.session };
     },
+    /** From the window of a connection's outermost frame to the whole page's. */
+    async fromSession(session: string | undefined, spot: Spot): Promise<Spot> {
+      const frame = (await tools.frames()).find((f) => f.session === session);
+      return frame ? onPage(frame, spot) : spot;
+    },
+    async viewport() {
+      const [page] = await tools.frames();
+      return inFrame(page as Frame, { kind: "size" });
+    },
+    /** For the user's own pointing, never an agent's. */
+    async evaluate<T>(expression: string): Promise<T> {
+      const [page] = await tools.frames();
+      return (await tools.evaluate(page as Frame, expression)).value as T;
+    },
     async size(command: Sites) {
       const { all } = await usable(command);
       return inFrame(all[0] as Frame, { kind: "size" });

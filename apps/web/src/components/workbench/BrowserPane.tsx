@@ -8,8 +8,9 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import { useNativeView } from "@/hooks/useNativeView";
 import { openInBrowser } from "@/lib/open-link";
 import { browserBridge, usePage } from "@/state/browser";
-import { pageKey, type Scope } from "@/state/workbench";
+import { pageKey, type Scope, scopeKey } from "@/state/workbench";
 import { LookMenu } from "./LookMenu";
+import { PointButton, PointHint, usePointing } from "./PointButton";
 
 const isPage = (url: string | undefined) => url !== undefined && /^https?:/.test(url);
 
@@ -70,6 +71,7 @@ export function BrowserPane({
   const open = isPage(page?.url);
   const error = page && !page.loading ? page.error : null;
   const still = useNativeView(host, tab, open && !error);
+  const pointing = usePointing(tab, scopeKey(scope));
   const look = page?.look ?? DEFAULT_LOOK;
   const address = open ? (page?.url ?? "") : (url ?? "");
 
@@ -143,6 +145,11 @@ export function BrowserPane({
             }}
           />
         </form>
+        <PointButton
+          on={pointing.what !== null}
+          disabled={!open || error !== null}
+          onClick={() => pointing.point(pointing.what ? null : "element")}
+        />
         <LookMenu look={look} disabled={!open} onChange={(next) => bridge.look(tab, next)} />
         <BarButton
           label="Open in your browser"
@@ -152,6 +159,7 @@ export function BrowserPane({
           <ExternalLink />
         </BarButton>
       </div>
+      {pointing.what && <PointHint what={pointing.what} point={pointing.point} />}
       <div
         className={cn(
           "@container-size relative min-h-0 flex-1",

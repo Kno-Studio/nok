@@ -64,7 +64,7 @@ What works today, and what's left. To ask for something, [open an issue](https:/
 - [x] Agents use pages with a real mouse and keyboard
 - [x] Tabs, and windows that pages open
 - [x] Phone sizes and dark mode
-- [ ] Point at something on a page and tell the agent
+- [x] Point at something on a page and tell the agent
 - [ ] See which dev servers are running
 - [ ] Agents see network requests and the console
 - [ ] Agents can check their changes in the browser

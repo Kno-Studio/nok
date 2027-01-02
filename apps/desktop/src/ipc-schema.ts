@@ -27,6 +27,8 @@ export const Area = z.object({ x: Pixels, y: Pixels, width: Pixels, height: Pixe
 
 export const BrowserMove = z.enum(["back", "forward", "reload", "stop"]);
 
+export const PointAt = z.enum(["element", "area"]);
+
 export const WebAddress = z
   .url()
   .max(8000)

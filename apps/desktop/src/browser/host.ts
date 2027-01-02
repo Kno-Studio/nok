@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import type { Area, BrowserMove, BrowserPage, BrowserTabNews } from "@nok/client-runtime";
+import type {
+  Area,
+  BrowserMove,
+  BrowserPage,
+  BrowserTabNews,
+  PointAt,
+  Pointed,
+} from "@nok/client-runtime";
 import {
   type BrowserCommand,
   type BrowserLook,
@@ -19,6 +26,7 @@ import { createDevtools, type Devtools } from "./devtools.ts";
 import { createInput } from "./input.ts";
 import { createReader, type Reader } from "./page.ts";
 import type { Spot } from "./page-script.ts";
+import { createPointer } from "./point.ts";
 import { mayOpen } from "./rules.ts";
 
 /** Kept apart from the app's own storage, and from the user's real browser. */
@@ -56,6 +64,7 @@ export interface Open {
   devtools: Devtools;
   reader: Reader;
   input: ReturnType<typeof createInput>;
+  pointer: ReturnType<typeof createPointer>;
   /** What an agent is doing now; null while the page is the user's. */
   acting: BrowserCommand["action"] | null;
   /** The user was in the app itself when the agent began. */
@@ -156,6 +165,7 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
       if (!e.isMainFrame || e.isSameDocument) return;
       open.error = null;
       open.problems = [];
+      open.pointer.stop();
     });
     page.on("did-fail-load", (_e, code, description, _url, isMainFrame) => {
       if (!isMainFrame || code === ABORTED) return;
@@ -262,7 +272,8 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
     return view.webContents;
   }
 
-  function forget(tab: string, { view }: Open, closed: boolean) {
+  function forget(tab: string, { view, pointer }: Open, closed: boolean) {
+    pointer.stop();
     pages.delete(tab);
     window()?.contentView.removeChildView(view);
     onTab({ kind: "gone", tab, closed });
@@ -292,6 +303,7 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
     view.setBounds({ x: 0, y: 0, ...OFF_SCREEN });
     window()?.contentView.addChildView(view);
     const devtools = createDevtools(view.webContents);
+    const reader = createReader(devtools);
     const open: Open = {
       view,
       opener,
@@ -301,7 +313,8 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
       problems: [],
       shown: false,
       devtools,
-      reader: createReader(devtools),
+      reader,
+      pointer: createPointer(devtools, reader, () => view.webContents.getURL()),
       input: createInput(devtools, () => scaleOf(view, open.look)),
       acting: null,
       typing: false,
@@ -421,6 +434,20 @@ export function createBrowserHost({ window, appOrigins, onPage, onTab }: Browser
       else page?.stop();
     },
     close,
+    /** Waits for the user to point at something; null when they don't. */
+    async point(tab: string, what: PointAt | null): Promise<Pointed | null> {
+      const open = pages.get(tab);
+      if (!open) return null;
+      if (!what) {
+        open.pointer.stop();
+        return null;
+      }
+      open.view.webContents.focus();
+      const found = await open.pointer.start(what);
+      // The user writes about it next.
+      if (found) window()?.webContents.focus();
+      return found;
+    },
     async still(tab: string): Promise<string | null> {
       const open = pages.get(tab);
       if (!open?.shown) return null;
