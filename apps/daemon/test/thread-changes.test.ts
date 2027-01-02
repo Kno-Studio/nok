@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { RunTurn } from "../src/adapters/types.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
 import { gitRepo, sh, tempDir } from "./helpers/git-repo.ts";
+import { historyOf } from "./helpers/history.ts";
 
 /** A turn that edits `file` in the first repo through an "edit tool". */
 const editing = (file: string, content: string): RunTurn =>
@@ -223,7 +224,7 @@ describe("worktree mode", () => {
       ...second.options,
       worktreesDir: first.options.worktreesDir,
     });
-    threads.restore(history);
+    threads.restore(historyOf(history));
     threads.send(id, "more");
     await second.settled();
     expect(second.published.some((p) => p.kind === "thread_workspace")).toBe(false);

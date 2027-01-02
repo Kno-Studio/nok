@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createFakeAdapter } from "../src/adapters/fake.ts";
 import { buildHandoff } from "../src/orchestrator/handoff.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
+import { historyOf } from "./helpers/history.ts";
 
 const claudeTurn: AgentEvent[] = [
   { type: "session_started", provider: "claude", sessionId: "claude-1" },
@@ -127,7 +128,7 @@ describe("switching agents mid-thread", () => {
     first.threads.setModel(threadId, "default", "codex");
 
     const second = setup();
-    second.threads.restore(first.published.map((p, seq) => ({ ...p, seq }) as never));
+    second.threads.restore(historyOf(first.published.map((p, seq) => ({ ...p, seq }) as never)));
     second.threads.send(threadId, "go on");
     await second.idle();
     expect(second.codex.inputs[0]?.resumeSessionId).toBeUndefined();

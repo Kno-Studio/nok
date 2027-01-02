@@ -1,6 +1,8 @@
 import type { AgentEvent, UnsequencedPush as ThreadPush } from "@nok/contracts";
 import { describe, expect, it } from "vitest";
 import type { ApprovalDecision, RunTurn } from "../src/adapters/types.ts";
+import { createEventStore } from "../src/db/event-store.ts";
+import { openDb } from "../src/db/open.ts";
 import { createPushLog } from "../src/orchestrator/push-log.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
 
@@ -160,15 +162,15 @@ describe("approvals", () => {
 
 describe("push log", () => {
   it("keeps pushes in order and drops deltas once their message lands", () => {
-    const log = createPushLog();
+    const log = createPushLog(createEventStore(openDb(":memory:")));
     const ev = (event: AgentEvent): ThreadPush => ({ kind: "event", threadId: "t", event });
     log.append(ev({ type: "message_delta", messageId: "m1", text: "Hi" }));
     log.append(ev({ type: "message_delta", messageId: "m2", text: "x" }));
     log.append(ev({ type: "message", messageId: "m1", role: "assistant", text: "Hi." }));
-    expect(log.snapshot().seq).toBe(3);
+    expect(log.list().seq).toBe(3);
     expect(
       log
-        .snapshot()
+        .thread("t")
         .pushes.map((p) =>
           p.kind === "event"
             ? `${p.event.type}:${"messageId" in p.event ? p.event.messageId : ""}`

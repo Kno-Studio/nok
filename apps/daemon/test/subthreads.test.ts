@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { RunTurn, Subagent, SubagentHandle } from "../src/adapters/types.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
 import { gitRepo } from "./helpers/git-repo.ts";
+import { historyOf } from "./helpers/history.ts";
 
 const SUBAGENT: Subagent = { toolCallId: "call_1", title: "Check auth", prompt: "Check the auth." };
 
@@ -128,7 +129,7 @@ describe("sub-threads", () => {
     const history = published.map((m, i) => ({ ...m, seq: i + 1 })) as ThreadPush[];
     const after: UnsequencedPush[] = [];
     const later = createThreadManager({ publish: (m) => after.push(m) });
-    later.restore(history);
+    later.restore(historyOf(history));
     const failed = after.flatMap((m) => (m.kind === "thread_status" ? [m.threadId] : []));
     expect(failed.sort()).toEqual([mainId, childId].sort());
     expect(() => later.send(childId, "hi")).toThrow("main thread");

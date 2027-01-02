@@ -2,6 +2,7 @@ import type { AgentEvent, AgentId, ThreadPush, UnsequencedPush } from "@nok/cont
 import { describe, expect, it, vi } from "vitest";
 import type { RunTurn, TurnInput } from "../src/adapters/types.ts";
 import { createThreadManager } from "../src/orchestrator/threads.ts";
+import { historyOf } from "./helpers/history.ts";
 
 const started = (agent: AgentId): AgentEvent => ({
   type: "session_started",
@@ -57,7 +58,7 @@ function setup(history: UnsequencedPush[] = []) {
     publish: (msg) => published.push(msg),
   });
   if (history.length > 0) {
-    threads.restore(history.map((push, i) => ({ ...push, seq: i + 1 }) as ThreadPush));
+    threads.restore(historyOf(history.map((push, i) => ({ ...push, seq: i + 1 }) as ThreadPush)));
   }
   const status = () => published.findLast((p) => p.kind === "thread_status")?.status;
   const settled = (as = "idle") => vi.waitFor(() => expect(status()).toBe(as));

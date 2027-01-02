@@ -2,6 +2,7 @@ import type { ServerMessage } from "@nok/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { createFakeAdapter } from "../src/adapters/fake.ts";
+import { createEventStore } from "../src/db/event-store.ts";
 import { openDb } from "../src/db/open.ts";
 import { createHandler } from "../src/handlers.ts";
 import { createHub } from "../src/hub.ts";
@@ -19,7 +20,6 @@ let server: DaemonServer;
 
 beforeEach(async () => {
   const hub = createHub();
-  const log = createPushLog();
   const repo = (path: string) => ({
     path,
     name: path.split("/").pop() ?? path,
@@ -27,6 +27,7 @@ beforeEach(async () => {
     git: true,
   });
   const db = openDb(":memory:");
+  const log = createPushLog(createEventStore(db));
   const profiles = createProfileStore(db, { home: "/home/nok" });
   const spaces = createSpaceStore(db, {
     inspect: async (path) => repo(path),

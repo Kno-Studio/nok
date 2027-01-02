@@ -231,8 +231,10 @@ export function createHandler({
         spaces.trust(req.params.path, req.params.trusted);
         await spacesChanged();
         return { ok: true };
-      case "threads.snapshot":
-        return log.snapshot();
+      case "threads.list":
+        return log.list();
+      case "thread.events":
+        return log.thread(req.params.threadId);
       case "spaces.list":
         return { spaces: await spaces.list() };
       case "space.create": {

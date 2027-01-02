@@ -9,6 +9,7 @@ import { type Db, openDb } from "../../src/db/open.ts";
 import { threadEvents, threads as threadsTable } from "../../src/db/schema.ts";
 import { createPushLog } from "../../src/orchestrator/push-log.ts";
 import { createThreadManager } from "../../src/orchestrator/threads.ts";
+import { pushesIn } from "../helpers/history.ts";
 
 const image = (n: number) => `${String(n).repeat(32)}.png`;
 
@@ -70,7 +71,7 @@ describe("deleting a thread", () => {
 
     expect(savedThreads()).toEqual(["b"]);
     expect(savedRows().map((r) => r.threadId)).toEqual(["b"]);
-    expect(log.snapshot().pushes.map((p) => p.threadId)).toEqual(["b"]);
+    expect(pushesIn(log).map((p) => p.threadId)).toEqual(["b"]);
   });
 
   it("leaves nothing to read in the database's files", () => {
@@ -114,7 +115,7 @@ describe("deleting a thread", () => {
     log.append(deleted("a"));
     log.append({ kind: "thread_committed", threadId: "a", commits: [] });
     expect(savedRows()).toEqual([]);
-    expect(open().snapshot().pushes).toEqual([]);
+    expect(pushesIn(open())).toEqual([]);
   });
 
   it("tells clients about the delete, and nothing about the thread after it", () => {
@@ -150,7 +151,7 @@ describe("numbering", () => {
     const before = log.append(last)?.seq as number;
 
     const again = open();
-    expect(again.snapshot().seq).toBeGreaterThanOrEqual(before);
+    expect(again.list().seq).toBeGreaterThanOrEqual(before);
     expect(again.append(said("b", "m3", "three"))?.seq).toBeGreaterThan(before);
   });
 
@@ -158,7 +159,7 @@ describe("numbering", () => {
     const log = open();
     let last = 0;
     for (let i = 0; i < 2_500; i++) last = log.append(delta)?.seq as number;
-    expect(open().snapshot().seq).toBeGreaterThanOrEqual(last);
+    expect(open().list().seq).toBeGreaterThanOrEqual(last);
   });
 });
 
@@ -206,13 +207,12 @@ describe("deleting a thread others are built from", () => {
       const log = open();
       const adapter = createFakeAdapter(turn);
       const threads = createThreadManager({ runTurn: adapter, publish: (p) => log.append(p) });
-      threads.restore(log.snapshot().pushes);
+      threads.restore(log);
       const turns = (n: number) =>
         expect
           .poll(
             () =>
-              log.snapshot().pushes.filter((p) => p.kind === "thread_status" && p.status === "idle")
-                .length,
+              pushesIn(log).filter((p) => p.kind === "thread_status" && p.status === "idle").length,
           )
           .toBe(n);
       return { log, adapter, threads, turns };
@@ -223,13 +223,11 @@ describe("deleting a thread others are built from", () => {
     await first.turns(1);
     first.threads.send(id, "second question");
     await first.turns(2);
-    const second = first.log
-      .snapshot()
-      .pushes.flatMap((p) =>
-        p.kind === "event" && p.event.type === "message" && p.event.text === "second question"
-          ? [p.event.messageId]
-          : [],
-      )[0] as string;
+    const second = pushesIn(first.log).flatMap((p) =>
+      p.kind === "event" && p.event.type === "message" && p.event.text === "second question"
+        ? [p.event.messageId]
+        : [],
+    )[0] as string;
     const fork = first.threads.fork(id, second);
     first.threads.delete(id);
 
@@ -248,9 +246,8 @@ describe("deleting a thread others are built from", () => {
     log.append(edited("s", "/repo/a.ts"));
     log.append(deleted("s"));
     expect(
-      log
-        .snapshot()
-        .pushes.filter((p) => p.threadId === "s")
+      createEventStore(db)
+        .events(["s"])
         .map((p) => (p.kind === "event" ? p.event.type : p.kind)),
     ).toEqual(["thread_parent", "file_edit", "thread_deleted"]);
 
